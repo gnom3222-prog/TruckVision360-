@@ -703,6 +703,11 @@ function obstacleEnvelopePolygon(obstacle){
 function clearanceMeasurementReserve(){return 2*Math.max(0,cfg.measurementUncertainty);}
 
 function assessScene(q=state){
+ const activeObstacles=showObstacles?sceneObstacles():[];
+ const wheelTrackCalibration=activeObstacles.length&&typeof physics.wheelClearanceGeometryStatus==='function'?
+  physics.wheelClearanceGeometryStatus(cfg,[q]):
+  (activeObstacles.length?{status:'diagnostic-unavailable',errors:['Проверка измеренных колей недоступна.']}:{status:'not-required',errors:[]});
+ const wheelTrackCalibrationIncomplete=activeObstacles.length>0&&wheelTrackCalibration.errors.length>0;
  const nominalParts=vehicleCollisionParts(q,0);
  const boundedParts=vehicleCollisionParts(q,cfg.vehicleFootprintUncertainty);
  let nearest={
@@ -712,7 +717,7 @@ function assessScene(q=state){
  let collision=false,collisionDetail=null;
 
  if(showObstacles){
-  for(const obstacle of sceneObstacles()){
+  for(const obstacle of activeObstacles){
    const nominalObstacle=obstaclePolygon(obstacle);
    const boundedObstacle=obstacleEnvelopePolygon(obstacle);
    for(let i=0;i<boundedParts.length;i++){
@@ -739,6 +744,7 @@ function assessScene(q=state){
  return{
   nearest,collision,collisionDetail,
   obstacleChecksEnabled:showObstacles,
+  wheelTrackCalibration,wheelTrackCalibrationIncomplete,
   beta:Math.abs(norm(q.psi-q.psiT))*180/Math.PI
  };
 }
@@ -763,10 +769,22 @@ function updateAssistant(){
 
   if(a.collision){
    const hit=a.collisionDetail||a.nearest;
-   message='Стоп! Расчётные контуры '+(hit.vehiclePart||'автопоезда')+
+   message='Стоп! Номинальные расчётные контуры '+(hit.vehiclePart||'автопоезда')+
     (hit.component?' · '+hit.component:'')+
     ' пересекаются с препятствием '+hit.name+'. Остановитесь и измените траекторию.';
+   if(a.wheelTrackCalibrationIncomplete)message+=' Колеи не откалиброваны; расчёт не подтверждает фактический зазор.';
    color='#ff8585';
+  }else if(a.wheelTrackCalibrationIncomplete){
+   const trackReasons=a.wheelTrackCalibration.errors.slice(0,3).join(' ');
+   message='Зазор до препятствий не подтверждён: колёсная геометрия не откалибрована. '+
+    trackReasons+(a.wheelTrackCalibration.errors.length>3?' Имеются и другие незаданные колеи или допуски.':'')+
+    ' Числовое значение зазора не показывается; проверьте фактическое пространство.';
+   if(a.beta>=ARTICULATION_STOP_DEMO_DEG){
+    message+=' Дополнительно: большой угол сочленения '+a.beta.toFixed(0)+'°; не продолжайте резкий задний ход.';
+   }else if(a.beta>=ARTICULATION_WARNING_DEG){
+    message+=' Дополнительно: угол сочленения '+a.beta.toFixed(0)+'° требует внимания.';
+   }
+   color='#ffd18b';
   }else if(Number.isFinite(effectiveClearance)&&effectiveClearance<=0){
    message='Заданная оболочка погрешности пересекается с контуром. '+partText+
     'Объект: '+a.nearest.name+'. Номинальный зазор '+a.nearest.distance.toFixed(2)+
@@ -2504,13 +2522,19 @@ function updateReadouts(){
  const cockpitClearance=$('cockpitClearance');
  if(cockpitClearance){
   const assessment=assessScene();
-  const partClearances=clearanceForVehicleParts(state);
-  const nearestPart=partClearances.reduce((best,item)=>item.effective<best.effective?item:best,partClearances[0]||{effective:Infinity});
-  const effectiveClearance=nearestPart.effective;
-  cockpitClearance.textContent=Number.isFinite(effectiveClearance)?effectiveClearance.toFixed(2)+' м':'—';
-  cockpitClearance.style.color=!showObstacles?'#9bb2c3':assessment.collision||effectiveClearance<=0||effectiveClearance<0.45?'#ff6262':effectiveClearance<1?'#ffc45f':'#42d6a0';
   const nearestLabel=$('cockpitNearest');
-  if(nearestLabel)nearestLabel.textContent=showObstacles&&Number.isFinite(effectiveClearance)?nearestPart.name+' · '+nearestPart.vehiclePart+' · после допусков':'Проверка препятствий отключена';
+  if(assessment.wheelTrackCalibrationIncomplete){
+   cockpitClearance.textContent='—';
+   cockpitClearance.style.color=assessment.collision?'#ff6262':'#ffc45f';
+   if(nearestLabel)nearestLabel.textContent='Колеи не откалиброваны; зазор не подтверждён'+(assessment.collision?' · номинальное пересечение':'');
+  }else{
+   const partClearances=clearanceForVehicleParts(state);
+   const nearestPart=partClearances.reduce((best,item)=>item.effective<best.effective?item:best,partClearances[0]||{effective:Infinity});
+   const effectiveClearance=nearestPart.effective;
+   cockpitClearance.textContent=Number.isFinite(effectiveClearance)?effectiveClearance.toFixed(2)+' м':'—';
+   cockpitClearance.style.color=!showObstacles?'#9bb2c3':assessment.collision||effectiveClearance<=0||effectiveClearance<0.45?'#ff6262':effectiveClearance<1?'#ffc45f':'#42d6a0';
+   if(nearestLabel)nearestLabel.textContent=showObstacles&&Number.isFinite(effectiveClearance)?nearestPart.name+' · '+nearestPart.vehiclePart+' · после допусков':'Проверка препятствий отключена';
+  }
  }
  const cockpitStatus=$('cockpitStatus');
  if(cockpitStatus)cockpitStatus.textContent=perceptionFrameTimestamp?'Датчики передали '+perceptionObstacles.length+' объектов':'Система готова · демонстрационный режим';
