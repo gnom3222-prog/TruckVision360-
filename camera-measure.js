@@ -438,7 +438,7 @@ if(obstacleRepeatabilityVerticalMeasurement&&(
 }
 if(!obstacleRepeatabilityVerticalMeasurement)obstacleRepeatabilityVerticalMeasurement=verticalMeasurement;
 if(!obstacleRepeatabilityMeasurementConfig)obstacleRepeatabilityMeasurementConfig=measurementConfig;
-obstacleReadings.push({width:measurement.width,height:measurement.height,sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight});
+obstacleReadings.push({frameId:frameCaptureId,capturedAt:frameCapturedAt,videoTimeSeconds:frameCaptureTime,frameWidth:v.videoWidth,frameHeight:v.videoHeight,width:measurement.width,height:measurement.height,sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight});
 lastObstacleMeasurementFrameId=frameCaptureId;
 lastObstacleFrameTime=frameCaptureTime;
 if(obstacleReadings.length<3){
@@ -455,7 +455,31 @@ if(!repeatability.withinTolerance){
  mode=null;pts=[];draw();return;
 }
 const applyObstacle=window.TruckVisionAddCameraObstacle;
-if(typeof applyObstacle!=='function'||applyObstacle(measurement,mapPose.anchor,mapPose.headingDeg*Math.PI/180,mapPose.name,mapPose.poseUncertainty,repeatability,verticalMeasurement)!==true){
+const obstacleMeasurementProvenance={
+ schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
+ recordedAt:new Date().toISOString(),
+ camera:cameraCaptureInfo?{...cameraCaptureInfo,videoWidth:v.videoWidth,videoHeight:v.videoHeight}:null,
+ reference:{...obstacleRepeatabilityMeasurementConfig},
+ samples:obstacleReadings.map(sample=>({...sample})),
+ measurement:{
+  width:measurement.width,height:measurement.height,
+  sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight,
+  nonlinearSensitivityModel:measurement.nonlinearSensitivityModel,
+  jointSensitivityModel:measurement.jointSensitivityModel,
+  jointSensitivityChecks:measurement.jointSensitivityChecks,
+  jointMismatchWidth:measurement.jointMismatchWidth,
+  jointMismatchHeight:measurement.jointMismatchHeight
+ },
+ repeatability:{...repeatability},
+ mapRegistration:{
+  positionSource:'operator-manual',headingSource:'operator-manual',name:mapPose.name,
+  anchor:{...mapPose.anchor},headingDeg:mapPose.headingDeg,
+  poseUncertainty:{...mapPose.poseUncertainty}
+ },
+ verticalMeasurement:{...verticalMeasurement},
+ imagesStored:false,deviceIdentifiersStored:false,independenceClaimed:false
+};
+if(typeof applyObstacle!=='function'||applyObstacle(measurement,mapPose.anchor,mapPose.headingDeg*Math.PI/180,mapPose.name,mapPose.poseUncertainty,repeatability,verticalMeasurement,obstacleMeasurementProvenance)!==true){
  obstacleRepeatabilityComplete=true;
  throw Error('Препятствие не прошло проверку повторяемости, неопределённости и геометрии привязки. Оно не добавлено на карту.');
 }
