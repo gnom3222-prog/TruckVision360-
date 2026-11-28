@@ -706,8 +706,8 @@ function assessScene(q=state){
  const activeObstacles=showObstacles?sceneObstacles():[];
  const clearanceGeometryCalibration=activeObstacles.length&&typeof physics.obstacleClearanceGeometryStatus==='function'?
   physics.obstacleClearanceGeometryStatus(cfg,[q]):
-  (activeObstacles.length?{status:'diagnostic-unavailable',errors:['Проверка измеренных колей недоступна.']}:{status:'not-required',errors:[]});
- let calibrationErrors=Array.isArray(clearanceGeometryCalibration.errors)?[...clearanceGeometryCalibration.errors]:['Проверка измеренных колей недоступна.'];
+  (activeObstacles.length?{status:'diagnostic-unavailable',errors:['Проверка геометрии автопоезда недоступна.']}:{status:'not-required',errors:[]});
+ let calibrationErrors=Array.isArray(clearanceGeometryCalibration.errors)?[...clearanceGeometryCalibration.errors]:['Проверка геометрии автопоезда недоступна.'];
  let nominalParts,boundedParts;
  try{
   nominalParts=vehicleCollisionParts(q,0);
@@ -792,7 +792,7 @@ function updateAssistant(){
   }else if(a.clearanceGeometryCalibrationIncomplete){
    const trackReasons=a.clearanceGeometryCalibration.errors.slice(0,3).join(' ');
    message='Зазор до препятствий не подтверждён: геометрия автопоезда не откалибрована. '+
-    trackReasons+(a.clearanceGeometryCalibration.errors.length>3?' Имеются и другие незаданные колеи или допуски.':'')+
+    trackReasons+(a.clearanceGeometryCalibration.errors.length>3?' Имеются и другие незаданные размеры или допуски.':'')+
     ' Числовое значение зазора не показывается; проверьте фактическое пространство.';
    if(a.beta>=ARTICULATION_STOP_DEMO_DEG){
     message+=' Дополнительно: большой угол сочленения '+a.beta.toFixed(0)+'°; не продолжайте резкий задний ход.';
@@ -927,7 +927,7 @@ function drawSweptCorridor(path,kind){
  if(kind==='planned'&&showObstacles&&sceneObstacles().length){
   const calibration=typeof physics.obstacleClearanceGeometryStatus==='function'?
    physics.obstacleClearanceGeometryStatus(cfg,path):
-   {errors:['Проверка измеренных колей недоступна.']};
+   {errors:['Проверка геометрии автопоезда недоступна.']};
   if(calibration.errors.length){
    const routeAdvice=$('routeAdvice');
    if(routeAdvice&&!routeAdvice.textContent.includes('Коридор не отрисован из-за неполной геометрической калибровки')){
@@ -1164,7 +1164,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  const clearanceGeometryCalibration=routeObstacles.length&&typeof physics.obstacleClearanceGeometryStatus==='function'?
   physics.obstacleClearanceGeometryStatus(cfg,path):
   (routeObstacles.length?
-   {status:'diagnostic-unavailable',errors:['Проверка измеренных колей недоступна.']}:
+   {status:'diagnostic-unavailable',errors:['Проверка геометрии автопоезда недоступна.']}:
    {status:'not-required',errors:[]});
  const clearanceGeometryCalibrationIncomplete=routeObstacles.length>0&&clearanceGeometryCalibration.errors.length>0;
  if(clearanceGeometryCalibrationIncomplete){
