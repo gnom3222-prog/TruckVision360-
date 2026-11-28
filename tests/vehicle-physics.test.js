@@ -1885,6 +1885,10 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  const spacingStatus=physics.obstacleClearanceGeometryStatus(missingAxleSpacing,[{steer:0}]);
  assert.equal(spacingStatus.status,'incomplete');
  assert.match(spacingStatus.errors.join(' '),/trailerAxleSpacing/);
+ const missingBodyBound={...calibrated};delete missingBodyBound.tractorBodyWidthUncertainty;
+ const bodyStatus=physics.obstacleClearanceGeometryStatus(missingBodyBound,[{steer:0}]);
+ assert.equal(bodyStatus.status,'incomplete');
+ assert.match(bodyStatus.errors.join(' '),/tractorBodyWidth/);
  const turning=physics.obstacleClearanceGeometryStatus({
   ...calibrated,tractorSteeringTrack:2.12,tractorSteeringTrackUncertainty:0.02
  },[{steer:0.2}]);
