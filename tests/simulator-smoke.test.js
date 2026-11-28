@@ -964,9 +964,15 @@ test('simulator exposes calibrated wheel tracks and invalidates a route when the
  elements.apply.onclick();
  assert.doesNotMatch(elements.routeAdvice.textContent,/Параметры не применены/,
   'an unmeasured steering pivot track may remain blank for the preliminary straight-ahead model');
+ assert.equal(elements.steer.disabled,true);
+ assert.equal(elements.left.disabled,true);
+ assert.equal(elements.right.disabled,true);
  elements.tractorSteeringTrack.value='2.12';
  elements.apply.onclick();
  assert.match(elements.routeAdvice.textContent,/Параметры модели изменены/);
+ assert.equal(elements.steer.disabled,false);
+ assert.equal(elements.left.disabled,false);
+ assert.equal(elements.right.disabled,false);
  elements.trailerTrack.value='2.65';
  elements.apply.onclick();
  assert.match(elements.routeAdvice.textContent,/Параметры модели изменены/);
