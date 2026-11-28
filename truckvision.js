@@ -10,6 +10,8 @@ let SCALE=26;
 const ARTICULATION_WARNING_DEG=45;
 const ARTICULATION_STOP_DEMO_DEG=55;
 
+const OPTIONAL_UNMEASURED_SUPPORT_TRACK_KEYS=new Set(['tractorFrontTrack','tractorRearTrack','trailerTrack']);
+
 const cfg={
  wheelbase:3.8,
  hitchOffset:0.575,
@@ -32,10 +34,10 @@ const cfg={
  mirrorOutboard:0,
  mirrorLongitudinal:3.0,
  mirrorLength:0.8,
- tractorFrontTrack:2.05,
+ tractorFrontTrack:null,
  tractorSteeringTrack:2.05,
- tractorRearTrack:2.05,
- trailerTrack:2.79,
+ tractorRearTrack:null,
+ trailerTrack:null,
  trailerAxle1Track:0,
  trailerAxle2Track:0,
  trailerAxle3Track:0,
@@ -259,7 +261,13 @@ function readSettings(){
   }
   const input=$(key);
   if(input){
-   if(String(input.value).trim()==='')return {ok:false,changed:false,errors:[key+': поле не должно быть пустым.']};
+   if(String(input.value).trim()===''){
+    if(OPTIONAL_UNMEASURED_SUPPORT_TRACK_KEYS.has(key)){
+     candidate[key]=null;
+     continue;
+    }
+    return {ok:false,changed:false,errors:[key+': поле не должно быть пустым.']};
+   }
    candidate[key]=Number(input.value);
   }
  }
@@ -435,6 +443,7 @@ function readSettings(){
  };
  for(const [key,range] of Object.entries(limits)){
   const value=candidate[key];
+  if(OPTIONAL_UNMEASURED_SUPPORT_TRACK_KEYS.has(key)&&(value===null||value===undefined))continue;
   if(!Number.isFinite(value)||value<range[0]||value>range[1]){
    errors.push(key+': допустимый диапазон '+range[0]+'–'+range[1]+'.');
   }
