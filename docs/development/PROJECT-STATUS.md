@@ -326,3 +326,25 @@ PR #62 "Record provenance for camera-measured obstacles" объединён в m
 Cloudflare Pages Preview v221 успешно опубликован на b38f0ff9: https://134a7319.truckvision360.pages.dev. Отдельная Cloudflare Workers сборка на 5083f337 завершилась FAILED (Build ID 2ebf2f09-5d99-4fbd-9ad2-82304fd18e3d); приватный журнал недоступен, точная причина не установлена. Не считать Workers успешно развёрнутым на основании Pages Preview.
 
 Изменения PR #62 добавляют session-local provenance для трёх кадров основания препятствия, связывают каждый sample с параметрами калибровки и проверяют nested sensitivity metadata. Это внутренняя согласованность, не аутентификация кадров и не доказательство точности. Реальные Safari/iPhone испытания, рулетка/лазер и калибровка конкретной фуры остаются незавершёнными. voice.js не менялся.
+
+
+## PR #63: раздельная неопределённость геометрии и исходной позы — 28 ноября 2026
+
+Аудит показал, что планировщик проверяет неопределённость физических параметров (wheelbase, hitch/kingpin, осевые размеры и другие активные диапазоны) и неопределённость исходной позы (X/Y и курсы тягача/полуприцепа) отдельными сценарными наборами. Совместное декартово произведение этих наборов не вычисляется. Это не новая ошибка интегратора, но существенное ограничение интерпретации устойчивой рекомендации.
+
+В PR #63 Planner Worker добавляет структурированный jointUncertaintyCoverage. При одновременной активности обоих наборов статус not-evaluated, crossProductScenarioCount=0, а UI выводит явное предупреждение в route advice, difficulty advice и карточке рекомендации. Если одновременно активных границ обоих типов нет, статус not-applicable. Расчёт траектории не меняется и новая гарантия безопасности не заявляется.
+
+Добавлен детерминированный тест Worker с заглушенным планировщиком, проверяющий activeParameterCount, число параметрических/pose сценариев и нулевое число совместных сценариев; существующий тест проверяет not-applicable. Синтаксические проверки planner-worker.js, truckvision.js, tests/planner-worker.test.js и sw.js прошли. PWA подготовлена к v222: truckvision.js?v=20261128-33, planner-worker.js?v=20261128-16, Service Worker truckvision360-v222. Полные CI и Pages Preview ожидаются после создания PR.
+
+Это раскрытие ограничения не выполняет совместный анализ и не заменяет полевые измерения. Реальный iPhone/Safari и калибровка конкретной фуры остаются незавершёнными. voice.js не менялся.
+
+
+PR #63 открыт: https://github.com/gnom3222-prog/TruckVision360-/pull/63. Полные GitHub Actions на новом PR HEAD ещё не появились в списке workflow runs; после последней синхронизации ветки ожидается запуск обоих workflow. До получения результатов PR не объединять.
+
+
+Проверка в инструментальном V8 harness на PR #63 выполнена: реальный planner-worker.js с заглушенными планировщиком/физикой вернул status=not-evaluated, activeParameterCount=1, parameterScenarioCount=2, poseScenarioCount=17 и crossProductScenarioCount=0; проверка завершилась PASS. Синтаксис четырёх изменённых JS-файлов также PASS. GitHub Actions workflow runs на PR HEAD не созданы/не возвращаются через доступный read-only Actions интерфейс; доступного workflow_dispatch действия нет. Поэтому полные Node test suites на точном PR HEAD не подтверждены, PR остаётся открытым.
+
+
+### Дополнение PR #63 — PWA v223
+
+Уточнён подсчёт jointUncertaintyCoverage.poseScenarioCount: учитываются только завершённые проверки исходной позы. При not-assessed/ошибке значение равно 0, даже если базовая структура результата содержит scenarioCount=17. Добавлен регрессионный сценарий. PWA cache обновлён до v223: truckvision.js?v=20261128-34, planner-worker.js?v=20261128-17, Service Worker truckvision360-v223. Полные GitHub Actions по-прежнему не подтверждены; доступный V8 harness и синтаксические проверки выполняются отдельно.
