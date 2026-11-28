@@ -889,3 +889,12 @@ MirrorOutboard — не обычная двусторонняя размерна
 Неиспользуемый общий допуск всё равно обязан быть конечным и неотрицательным: статус «резерв не активен» не разрешает отрицательные или нечисловые значения.
 
 PWA v213 также обновляет `planner-worker.js`: его `importScripts` загружает тот же `vehicle-physics.js?v=20261128-14`, что и основная страница. Это предотвращает смешивание новой проверки с закэшированной старой физикой внутри Worker.
+
+ 
+## Live clearance scope and fail-closed display (PWA v214)
+
+The live map now calls `obstacleClearanceGeometryStatus(params, [currentPose])` before displaying a numeric current-pose gap. If any active geometry or wheel-track interval is missing, invalid, or unbounded, the per-part live diagnostics return non-finite clearance values and a neutral visual state; the map says that clearance was not calculated. It does not reuse a nominal distance as if it were a confirmed gap.
+
+When the active geometry bounds are present, the live map label is explicitly **nominal current-pose clearance**. That display includes the current footprint/obstacle envelopes and the measurement reserve, but it is not a worst-case parameter-endpoint result. The route planner's separate vehicle-parameter scenario analysis remains the source for route-level sensitivity; its finite endpoint/pairwise screening is still not a continuous guarantee.
+
+The renderer also falls back to body outlines and suppresses wheel/collision overlays if a steering-geometry call throws. This keeps the map responsive without inventing a wheel envelope.
