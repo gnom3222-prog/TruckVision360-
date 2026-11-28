@@ -485,12 +485,18 @@ test('tire-group uncertainty is rejected until a measured nominal group width is
 });
 
 
-test('live assistant withholds numeric clearance when wheel tracks are uncalibrated',()=>{
- const {elements}=bootSimulator();
+test('live assistant and map withhold numeric clearance when vehicle geometry bounds are uncalibrated',()=>{
+ const {elements,windowObject}=bootSimulator();
  assert.match(elements.assistantAdvice.textContent,/Зазор до препятствий не подтверждён/);
  assert.match(elements.assistantAdvice.textContent,/геометрия автопоезда не откалибрована/);
  assert.equal(elements.cockpitClearance.textContent,'—');
  assert.match(elements.cockpitNearest.textContent,/Геометрия автопоезда не откалибрована; зазор не подтверждён/);
+ const diagnostics=windowObject.TruckVisionGetClearanceDiagnostics();
+ assert.equal(diagnostics.scene.clearanceGeometryCalibration.status,'incomplete');
+ assert.equal(diagnostics.parts.length,3);
+ assert.ok(diagnostics.parts.every(part=>!Number.isFinite(part.effective)));
+ assert.ok(diagnostics.parts.every(part=>part.clearanceScope==='not-calculated'));
+ assert.ok(diagnostics.parts.every(part=>part.color==='#8795a4'));
 });
 
 
@@ -510,6 +516,8 @@ test('current-pose and per-part clearance include vehicle and obstacle uncertain
  const baseline=getDiagnostics();
  assert.equal(baseline.parts.length,3);
  assert.ok(baseline.parts.every(part=>Number.isFinite(part.effective)));
+ assert.ok(baseline.parts.every(part=>part.clearanceScope==='nominal-current-pose'));
+ assert.ok(baseline.parts.every(part=>part.calibrationStatus==='bounded-operator-inputs'));
  assert.ok(baseline.parts.every(part=>part.geometryLowerBound<=part.distance+1e-9));
  elements.obstaclePositionUncertainty.value='0.80';
  elements.obstacleSizeUncertainty.value='0.40';
