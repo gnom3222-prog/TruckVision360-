@@ -933,6 +933,13 @@ test('invalid alternative-route indices fail closed and never keep a stale candi
 test('simulator applies measured mirror geometry and reports a mirror-side obstacle component',()=>{
  const {elements,windowObject}=bootSimulator();
  calibrateSyntheticClearanceGeometry(elements);
+ elements.mirrorOutboard.value='0';
+ elements.mirrorLongitudinal.value='0';
+ elements.mirrorLength.value='0';
+ elements.mirrorOutboardUncertainty.value='0';
+ elements.mirrorLongitudinalUncertainty.value='0';
+ elements.mirrorLengthUncertainty.value='0';
+ elements.apply.onclick();
  assert.equal(elements.mirrorOutboard.value,'0');
  assert.match(elements.assistantAdvice.textContent,/Геометрия зеркал не задана/);
  elements.mirrorOutboard.value='0.45';
