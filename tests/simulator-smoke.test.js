@@ -934,8 +934,8 @@ test('simulator applies measured mirror geometry and reports a mirror-side obsta
  const {elements,windowObject}=bootSimulator();
  calibrateSyntheticClearanceGeometry(elements);
  elements.mirrorOutboard.value='0';
- elements.mirrorLongitudinal.value='0';
- elements.mirrorLength.value='0';
+ // Keep the other mirror dimensions valid: zero mirrorLength is outside
+ // the physical parameter range and would make apply() reject the whole form.
  elements.mirrorOutboardUncertainty.value='0';
  elements.mirrorLongitudinalUncertainty.value='0';
  elements.mirrorLengthUncertainty.value='0';
@@ -1044,9 +1044,11 @@ test('route assessment names the individual trailer wheel that limits the swept 
  const {elements,windowObject}=simulator;
  calibrateSyntheticClearanceGeometry(elements);
  const p={
-  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
-  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
-  trailerTrack:2.79,tireLength:0.72,tireWidth:0.44
+  // Match the active synthetic simulator calibration exactly so the
+  // obstacle is placed at the first axle used by the live collision model.
+  wheelbase:3.8,hitchOffset:0.58,kingpinAxles:6.2,
+  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.31,
+  trailerTrack:2.70,tireLength:0.72,tireWidth:0.44
  };
  const firstAxle=physics.trailerAxlePoints({x:0,y:0,psi:0,psiT:0},p)[0];
  const frame=windowObject.TruckVisionSetPerceptionFrame({
