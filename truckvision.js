@@ -861,19 +861,72 @@ function sweptClearanceColor(pathIndex,polygons,obstaclePolygons){
 }
 
 function clearanceForVehicleParts(q=state){
- const nominalParts=vehicleCollisionParts(q,0);
- const boundedParts=vehicleCollisionParts(q,cfg.vehicleFootprintUncertainty);
- const obstacles=showObstacles?sceneObstacles().map(obstacle=>({
+ const obstacles=showObstacles?sceneObstacles():[];
+ let calibration={status:'not-required',errors:[]};
+ if(showObstacles&&obstacles.length){
+  if(typeof physics.obstacleClearanceGeometryStatus!=='function'){
+   calibration={status:'diagnostic-unavailable',errors:['Проверка геометрии автопоезда недоступна.']};
+  }else{
+   try{
+    calibration=physics.obstacleClearanceGeometryStatus(cfg,[q]);
+   }catch(error){
+    calibration={status:'incomplete',errors:[error&&error.message?error.message:String(error)]};
+   }
+  }
+ }
+ const fallbackGroups=[
+  {bodyIndex:0,vehiclePart:'тягач'},
+  {bodyIndex:1,vehiclePart:'кабина'},
+  {bodyIndex:2,vehiclePart:'полуприцеп'}
+ ];
+ const unavailable=(groups,reason)=>{
+  const source=Array.isArray(groups)&&groups.length?groups:fallbackGroups;
+  const errors=Array.isArray(reason)?reason.filter(Boolean):[];
+  const name=calibration.status==='incomplete'||calibration.status==='diagnostic-unavailable'
+   ?'геометрия не откалибрована':'геометрия не рассчитана';
+  return source.map((group,index)=>({
+   index,
+   bodyIndex:Number.isFinite(group.bodyIndex)?group.bodyIndex:index,
+   distance:NaN,geometryLowerBound:NaN,effective:NaN,
+   name,vehiclePart:group.vehiclePart||fallbackGroups[index]?.vehiclePart||'автопоезд',
+   component:null,color:'#8795a4',
+   clearanceScope:'not-calculated',
+   calibrationStatus:calibration.status,
+   calibrationErrors:errors
+  }));
+ };
+ let nominalParts,boundedParts;
+ try{
+  nominalParts=vehicleCollisionParts(q,0);
+  boundedParts=vehicleCollisionParts(q,cfg.vehicleFootprintUncertainty);
+ }catch(error){
+  return unavailable(null,[...(calibration.errors||[]),error&&error.message?error.message:String(error)]);
+ }
+ if(showObstacles&&obstacles.length&&calibration.status!=='bounded-operator-inputs'){
+  return unavailable(boundedParts,calibration.errors);
+ }
+ if(!obstacles.length){
+  const name=showObstacles?'нет препятствий':'проверка отключена';
+  return boundedParts.map((group,index)=>({
+   index,bodyIndex:group.bodyIndex,
+   distance:Infinity,geometryLowerBound:Infinity,effective:Infinity,
+   name,vehiclePart:group.vehiclePart,component:null,color:'#8ba5b8',
+   clearanceScope:'not-applicable',calibrationStatus:calibration.status
+  }));
+ }
+ const obstacleEnvelopes=obstacles.map(obstacle=>({
   name:obstacle.name,
   nominalPolygon:obstaclePolygon(obstacle),
   boundedPolygon:obstacleEnvelopePolygon(obstacle)
- })):[];
+ }));
+ // This is an instantaneous nominal-pose display with footprint/obstacle
+ // envelopes. Full vehicle-parameter endpoint screening belongs to route analysis.
  return boundedParts.map((group,index)=>{
   let nearest={
    distance:Infinity,geometryLowerBound:Infinity,effective:Infinity,
    name:'нет препятствий',vehiclePart:group.vehiclePart,component:null
   };
-  for(const obstacle of obstacles){
+  for(const obstacle of obstacleEnvelopes){
    for(let componentIndex=0;componentIndex<group.components.length;componentIndex++){
     const nominalComponent=nominalParts[index].components[componentIndex];
     const boundedComponent=group.components[componentIndex];
@@ -888,8 +941,9 @@ function clearanceForVehicleParts(q=state){
     }
    }
   }
-  const color=!showObstacles?'#8ba5b8':nearest.effective<0.45?'#ff6262':nearest.effective<1?'#ffc45f':'#42d6a0';
-  return{index,bodyIndex:group.bodyIndex,...nearest,color};
+  const color=nearest.effective<0.45?'#ff6262':nearest.effective<1?'#ffc45f':'#42d6a0';
+  return{index,bodyIndex:group.bodyIndex,...nearest,color,
+   clearanceScope:'nominal-current-pose',calibrationStatus:calibration.status};
  });
 }
 
@@ -2354,14 +2408,19 @@ function drawRoute(){
 }
 
 function drawVehicleDetails(){
- // Rendering and collision checks share the same calibrated tire footprints.
- physics.wheelFootprints(state,cfg,steer).forEach(wheel=>{
-  drawPolygon(wheel.polygon,'#050b11');
- });
+ // If steering geometry is unavailable, keep the map responsive and omit
+ // the unverified wheel outlines instead of throwing during rendering.
+ try{
+  physics.wheelFootprints(state,cfg,steer).forEach(wheel=>{
+   drawPolygon(wheel.polygon,'#050b11');
+  });
+ }catch(_){}
  // Отдельные зеркальные оболочки отображаются только при введённом измеренном выносе.
- physics.mirrorPolygons(state,{...cfg,footprintUncertainty:0}).forEach(mirror=>{
-  drawPolygon(mirror.polygon,'#143b50');
- });
+ try{
+  physics.mirrorPolygons(state,{...cfg,footprintUncertainty:0}).forEach(mirror=>{
+   drawPolygon(mirror.polygon,'#143b50');
+  });
+ }catch(_){} 
  // Кабина: контрастное ветровое стекло и нос автомобиля.
  const windshield=bodyCorners(
   localPoint(state,state.psi,cfg.cabOffset),state.psi,
@@ -2392,7 +2451,11 @@ function drawVehicleDetails(){
 function fitSceneCamera(){
  const points=[];
  const add=poly=>{if(Array.isArray(poly))poly.forEach(p=>{if(Number.isFinite(p.x)&&Number.isFinite(p.y))points.push(p);});};
- add(vehicleCollisionParts(state).flatMap(group=>group.components.map(component=>component.polygon)));
+ try{
+  add(vehicleCollisionParts(state).flatMap(group=>group.components.map(component=>component.polygon)));
+ }catch(_){
+  try{physics.vehiclePolygons(state,{...cfg,footprintUncertainty:cfg.vehicleFootprintUncertainty}).forEach(add);}catch(_){}
+ }
  if(showObstacles)sceneObstacles().forEach(o=>add(obstaclePolygon(o)));
  if(plannedRoute.length>1)plannedRoute.forEach(p=>points.push({x:p.x,y:p.y}));
  const tireTracks=routeAssessment?.tireTrajectory?.tires||[];
@@ -2475,7 +2538,9 @@ function draw(){
  ctx.fill();
 
  const partClearances=clearanceForVehicleParts(state);
- vehicleCollisionParts(state).forEach(group=>group.components.forEach(component=>
+ let liveCollisionParts=[];
+ try{liveCollisionParts=vehicleCollisionParts(state);}catch(_){}
+ liveCollisionParts.forEach(group=>group.components.forEach(component=>
   drawEnvelopePolygon(component.polygon,partClearances[group.bodyIndex]?.color||'#8ba5b8')
  ));
  ctx.save();
@@ -2488,15 +2553,20 @@ function draw(){
  ctx.fillStyle='#f3fbff';
  ctx.fillText('ПОЛУПРИЦЕП · 3 ОСИ',trailerLabel.x,trailerLabel.y+24);
  ctx.restore();
- const mapAlert=partClearances.reduce((best,item)=>item.effective<best.effective?item:best,partClearances[0]||{effective:Infinity,name:'нет данных'});
+ const mapAlert=partClearances.reduce((best,item)=>item.effective<best.effective?item:best,partClearances[0]||{effective:NaN,name:'геометрия не рассчитана'});
+ const hasNumericClearance=Number.isFinite(mapAlert.effective);
  ctx.save();
  ctx.font='bold 15px system-ui';
- ctx.fillStyle=mapAlert.effective<0.45?'#ff7777':mapAlert.effective<1?'#ffd078':'#83e5bb';
- const clearanceLabel=Number.isFinite(mapAlert.effective)?
+ ctx.fillStyle=hasNumericClearance?
+  (mapAlert.effective<0.45?'#ff7777':mapAlert.effective<1?'#ffd078':'#83e5bb'):
+  '#d7b56d';
+ const clearanceLabel=hasNumericClearance?
   mapAlert.effective.toFixed(2)+' м · '+mapAlert.vehiclePart+
   (mapAlert.component?' / '+mapAlert.component:'')+' / '+mapAlert.name:
-  'Зазор не рассчитан';
- ctx.fillText(showObstacles?'МИН. ЗАЗОР: '+clearanceLabel:'ПРЕПЯТСТВИЯ НЕ ПРОВЕРЯЮТСЯ',18,28);
+  (mapAlert.name==='нет препятствий'?'ПРЕПЯТСТВИЙ НЕТ':'ЗАЗОР НЕ РАССЧИТАН: '+mapAlert.name);
+ ctx.fillText(showObstacles?
+  (hasNumericClearance?'НОМИНАЛЬНЫЙ ЗАЗОР: ':'')+clearanceLabel:
+  'ПРЕПЯТСТВИЯ НЕ ПРОВЕРЯЮТСЯ',18,28);
  ctx.restore();
 
  updateReadouts();
