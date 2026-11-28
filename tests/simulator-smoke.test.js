@@ -481,9 +481,9 @@ test('tire-group uncertainty is rejected until a measured nominal group width is
 test('live assistant withholds numeric clearance when wheel tracks are uncalibrated',()=>{
  const {elements}=bootSimulator();
  assert.match(elements.assistantAdvice.textContent,/Зазор до препятствий не подтверждён/);
- assert.match(elements.assistantAdvice.textContent,/колёсная геометрия не откалибрована/);
+ assert.match(elements.assistantAdvice.textContent,/геометрия автопоезда не откалибрована/);
  assert.equal(elements.cockpitClearance.textContent,'—');
- assert.match(elements.cockpitNearest.textContent,/Колеи не откалиброваны; зазор не подтверждён/);
+ assert.match(elements.cockpitNearest.textContent,/Геометрия автопоезда не откалибрована; зазор не подтверждён/);
 });
 
 
@@ -934,6 +934,9 @@ test('simulator applies measured mirror geometry and reports a mirror-side obsta
  elements.mirrorOutboard.value='0.45';
  elements.mirrorLongitudinal.value='3.00';
  elements.mirrorLength.value='0.80';
+ elements.mirrorOutboardUncertainty.value='0.02';
+ elements.mirrorLongitudinalUncertainty.value='0.02';
+ elements.mirrorLengthUncertainty.value='0.02';
  elements.apply.onclick();
  assert.match(elements.routeAdvice.textContent,/Параметры модели изменены/);
  const frame=windowObject.TruckVisionSetPerceptionFrame({
@@ -1060,6 +1063,23 @@ test('route assessment names the individual trailer wheel that limits the swept 
  assert.match(elements.difficultyAdvice.textContent,/отсутствует положительная погрешность расстояния между осями/);
 });
 
+
+test('route assessment withholds numeric clearance when coupling geometry bounds are missing',async()=>{
+ const simulator=bootSimulator({workerResult:perPartClearanceWorkerResult()});
+ const {elements}=simulator;
+ calibrateSyntheticClearanceGeometry(elements);
+ elements.hitchOffsetUncertainty.value='0';
+ elements.apply.onclick();
+ await elements.planRoute.onclick();
+ elements.alternativeRouteSelect.value='0';
+ elements.alternativeRouteSelect.onchange();
+ assert.match(elements.difficultyAdvice.textContent,/hitchOffset/);
+ assert.match(elements.difficultyAdvice.textContent,/минимальный эффективный зазор не определён/);
+ elements.routeStart.onclick();
+ assert.match(elements.routeAdvice.textContent,/Автопроезд не запущен/);
+});
+
+
 test('route assessment labels default geometry preliminary and withholds wheel clearance without measured tracks',async()=>{
  const simulator=bootSimulator({workerResult:perPartClearanceWorkerResult()});
  const {elements}=simulator;
@@ -1072,7 +1092,8 @@ test('route assessment labels default geometry preliminary and withholds wheel c
  assert.match(elements.difficultyAdvice.textContent,/Проверка отдельных колёс не выполнена/);
  assert.match(elements.difficultyAdvice.textContent,/минимальный эффективный зазор не определён/);
  assert.match(elements.difficultyAdvice.textContent,/tractorFrontTrackUncertainty/);
- assert.match(elements.routeAdvice.textContent,/Коридор не отрисован из-за неоткалиброванных колей/);
+ assert.match(elements.difficultyAdvice.textContent,/hitchOffset/);
+ assert.match(elements.routeAdvice.textContent,/Коридор не отрисован из-за неполной геометрической калибровки/);
  elements.routeStart.onclick();
  assert.match(elements.routeAdvice.textContent,/Автопроезд не запущен/);
 });
