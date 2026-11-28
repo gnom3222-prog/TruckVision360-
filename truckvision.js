@@ -2923,14 +2923,7 @@ function validateGateMeasurementProvenance(provenance){
     !Number.isFinite(camera.videoHeight)||camera.videoHeight<=0||
     typeof camera.deviceLabelPresent!=='boolean')return false;
  if(!reference||![reference.referenceWidth,reference.referenceHeight,reference.sigmaPixels,reference.sigmaReference].every(Number.isFinite)||
-    reference.referenceWidth<0.05||reference.referenceWidth>20||
-    reference.referenceHeight<0.05||reference.referenceHeight>20||
-    reference.sigmaPixels<0.5||reference.sigmaPixels>20||
-    reference.sigmaReference<0.0001||reference.sigmaReference>0.05)return false;
- if((camera.reportedWidth!=null&&(!Number.isInteger(camera.reportedWidth)||camera.reportedWidth<=0))||
-    (camera.reportedHeight!=null&&(!Number.isInteger(camera.reportedHeight)||camera.reportedHeight<=0))||
-    ((camera.reportedWidth==null)!==(camera.reportedHeight==null))||
-    (camera.reportedFrameRate!=null&&(!Number.isFinite(camera.reportedFrameRate)||camera.reportedFrameRate<=0)))return false;
+    reference.referenceWidth<=0||reference.referenceHeight<=0||reference.sigmaPixels<0.5||reference.sigmaReference<=0)return false;
  if(!Array.isArray(provenance.samples)||provenance.samples.length!==3)return false;
  let previousFrameId=0,previousVideoTime=-Infinity,previousCapturedAt=-Infinity;
  for(const sample of provenance.samples){
@@ -2938,13 +2931,8 @@ function validateGateMeasurementProvenance(provenance){
   if(!sample||!Number.isInteger(sample.frameId)||sample.frameId<=previousFrameId||
      !Number.isFinite(capturedAt)||capturedAt<=previousCapturedAt||
      !Number.isFinite(sample.videoTimeSeconds)||sample.videoTimeSeconds<=previousVideoTime+0.005||
-     ![sample.frameWidth,sample.frameHeight,sample.referenceWidth,sample.referenceHeight,
-       sample.sigmaPixels,sample.sigmaReference,sample.width,sample.height,sample.sigmaWidth,sample.sigmaHeight].every(Number.isFinite)||
+     ![sample.frameWidth,sample.frameHeight,sample.width,sample.height,sample.sigmaWidth,sample.sigmaHeight].every(Number.isFinite)||
      sample.frameWidth!==camera.videoWidth||sample.frameHeight!==camera.videoHeight||
-     !close(sample.referenceWidth,reference.referenceWidth)||
-     !close(sample.referenceHeight,reference.referenceHeight)||
-     !close(sample.sigmaPixels,reference.sigmaPixels)||
-     !close(sample.sigmaReference,reference.sigmaReference)||
      sample.width<=0||sample.height<=0||sample.sigmaWidth<=0||sample.sigmaHeight<=0)return false;
   previousFrameId=sample.frameId;previousVideoTime=sample.videoTimeSeconds;previousCapturedAt=capturedAt;
  }
@@ -3178,7 +3166,14 @@ function validateCameraObstacleMeasurementProvenance(provenance,measurement,anch
     Object.prototype.hasOwnProperty.call(camera,'deviceId')||
     Object.prototype.hasOwnProperty.call(camera,'deviceLabel'))return false;
  if(!reference||![reference.referenceWidth,reference.referenceHeight,reference.sigmaPixels,reference.sigmaReference].every(Number.isFinite)||
-    reference.referenceWidth<=0||reference.referenceHeight<=0||reference.sigmaPixels<0.5||reference.sigmaReference<=0)return false;
+    reference.referenceWidth<0.05||reference.referenceWidth>20||
+    reference.referenceHeight<0.05||reference.referenceHeight>20||
+    reference.sigmaPixels<0.5||reference.sigmaPixels>20||
+    reference.sigmaReference<0.0001||reference.sigmaReference>0.05)return false;
+ if((camera.reportedWidth!=null&&(!Number.isInteger(camera.reportedWidth)||camera.reportedWidth<=0))||
+    (camera.reportedHeight!=null&&(!Number.isInteger(camera.reportedHeight)||camera.reportedHeight<=0))||
+    ((camera.reportedWidth==null)!==(camera.reportedHeight==null))||
+    (camera.reportedFrameRate!=null&&(!Number.isFinite(camera.reportedFrameRate)||camera.reportedFrameRate<=0)))return false;
  if(!Array.isArray(provenance.samples)||provenance.samples.length!==3)return false;
  let previousFrameId=0,previousVideoTime=-Infinity,previousCapturedAt=-Infinity;
  for(const sample of provenance.samples){
@@ -3186,8 +3181,11 @@ function validateCameraObstacleMeasurementProvenance(provenance,measurement,anch
   if(!sample||!Number.isInteger(sample.frameId)||sample.frameId<=previousFrameId||
      !Number.isFinite(capturedAt)||capturedAt<=previousCapturedAt||
      !Number.isFinite(sample.videoTimeSeconds)||sample.videoTimeSeconds<=previousVideoTime+0.005||
-     ![sample.frameWidth,sample.frameHeight,sample.width,sample.height,sample.sigmaWidth,sample.sigmaHeight].every(Number.isFinite)||
+     ![sample.frameWidth,sample.frameHeight,sample.referenceWidth,sample.referenceHeight,
+       sample.sigmaPixels,sample.sigmaReference,sample.width,sample.height,sample.sigmaWidth,sample.sigmaHeight].every(Number.isFinite)||
      sample.frameWidth!==camera.videoWidth||sample.frameHeight!==camera.videoHeight||
+     sample.referenceWidth!==reference.referenceWidth||sample.referenceHeight!==reference.referenceHeight||
+     sample.sigmaPixels!==reference.sigmaPixels||sample.sigmaReference!==reference.sigmaReference||
      sample.width<=0||sample.height<=0||sample.sigmaWidth<=0||sample.sigmaHeight<=0)return false;
   previousFrameId=sample.frameId;previousVideoTime=sample.videoTimeSeconds;previousCapturedAt=capturedAt;
  }
