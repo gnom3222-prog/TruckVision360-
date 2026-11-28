@@ -522,6 +522,7 @@ function readSettings(){
   return !Object.is(before,after);
  });
  Object.assign(cfg,candidate);
+ updateSteeringControlAvailability();
  return {ok:true,changed,errors:[]};
 }
 
@@ -2695,7 +2696,36 @@ function frame(timestamp){
  requestAnimationFrame(frame);
 }
 
+function updateSteeringControlAvailability(){
+ const measured=Number.isFinite(cfg.tractorSteeringTrack)&&cfg.tractorSteeringTrack>=1&&cfg.tractorSteeringTrack<=3.5;
+ ['steer','left','right'].forEach(id=>{
+  const control=$(id);
+  if(control)control.disabled=!measured;
+ });
+ if(!measured){
+  steer=0;
+  const slider=$('steer');
+  if(slider)slider.value='0';
+  const label=$('steerLabel');
+  if(label)label.textContent='0°';
+  if(state&&typeof state==='object')state.steer=0;
+ }
+ const bounded=Number.isFinite(cfg.tractorSteeringTrackUncertainty)&&cfg.tractorSteeringTrackUncertainty>0;
+ const status=$('steeringCalibrationStatus');
+ if(status){
+  status.textContent=!measured
+   ?'Рулевой ввод заблокирован: измерьте расстояние между осями поворота передних колёс. Колея шин его не заменяет.'
+   :!bounded
+    ?'Номинальное расстояние введено, но его положительная погрешность не задана: углы остаются предварительными.'
+    :'Номинал и положительная погрешность рулевой оси введены оператором; точность измерения приложением не подтверждается.';
+ }
+}
+
 function setSteer(){
+ if(!Number.isFinite(cfg.tractorSteeringTrack)||cfg.tractorSteeringTrack<1||cfg.tractorSteeringTrack>3.5){
+  updateSteeringControlAvailability();
+  return;
+ }
  steer=Number($('steer').value)*Math.PI/180;
  draw();
 }
