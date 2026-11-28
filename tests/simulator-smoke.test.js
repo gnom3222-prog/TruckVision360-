@@ -1242,6 +1242,7 @@ test('virtual playback holds at the gear boundary until the explicit confirmatio
  ];
  const simulator=bootSimulator({workerResult:routeControlBoundaryWorkerResult(states)});
  const {elements,frames}=simulator;
+ calibrateSyntheticWheelTracks(elements);
  elements.trailerAxleSpacingUncertainty.value='0.02';
  elements.measurementUncertainty.value='0.05';
  elements.apply.onclick();
@@ -1304,6 +1305,7 @@ test('virtual playback blocks when initial pose uncertainty is not assessed even
  }));
  const simulator=bootSimulator({workerResult:result});
  const {elements}=simulator;
+ calibrateSyntheticWheelTracks(elements);
  elements.trailerAxleSpacingUncertainty.value='0.02';
  elements.measurementUncertainty.value='0.05';
  elements.apply.onclick();
