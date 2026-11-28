@@ -593,6 +593,14 @@
       errors.push('suspensionTravel требует явно измеренное '+key+' в пределах '+min+'–'+max+' м; резервные значения по умолчанию не допускаются.');
      }
     }
+    for(let index=1;index<=3;index++){
+     const key='trailerAxle'+index+'Track';
+     const value=params[key];
+     if(value!==undefined&&value!==null&&value!==0&&
+        (!Number.isFinite(value)||value<0||value>VEHICLE_PARAMETER_LIMITS[key].max)){
+      errors.push('suspensionTravel: '+key+' задан некорректно; используйте ноль/отсутствие для общего fallback или измеренное значение в пределах 0–4,5 м.');
+     }
+    }
     const axleSpacingResolution=resolveTrailerAxleSpacings(params);
     if(!axleSpacingResolution.valid){
      errors.push('suspensionTravel.trailer: '+axleSpacingResolution.reason);
