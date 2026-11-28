@@ -490,6 +490,21 @@ test('Ackermann steering gives the inner front wheel a larger angle for left and
  near(1/Math.tan(Math.abs(right.left))-1/Math.tan(Math.abs(right.right)),2.05/3.8,1e-9);
 });
 
+test('Ackermann steering never substitutes front tire track or an illustrative default',()=>{
+ const straight=physics.frontWheelSteerAngles(0,{wheelbase:3.8});
+ near(straight.left,0);near(straight.right,0);
+ assert.throws(
+  ()=>physics.frontWheelSteerAngles(0.3,{wheelbase:3.8,tractorFrontTrack:2.05}),
+  /измеренное tractorSteeringTrack/
+ );
+ assert.throws(
+  ()=>physics.frontWheelSteerAngles(-0.3,{wheelbase:3.8}),
+  /измеренное tractorSteeringTrack/
+ );
+ const measured=physics.frontWheelSteerAngles(0.3,{wheelbase:3.8,tractorSteeringTrack:2.12});
+ assert.ok(measured.left>measured.right&&measured.right>0);
+});
+
 test('Ackermann steering rejects a turn radius that cannot fit inside half the steering track',()=>{
  const p={wheelbase:3.8,tractorSteeringTrack:2.4};
  const limitingSteer=Math.atan(3.8/1.2);
@@ -500,7 +515,7 @@ test('calibrated wheel footprints cover two tractor axles and all three trailer 
  const p={
   wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
   trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
-  tractorFrontTrack:2.05,tractorRearTrack:2.05,trailerTrack:2.79,
+  tractorFrontTrack:2.05,tractorSteeringTrack:2.05,tractorRearTrack:2.05,trailerTrack:2.79,
   tireLength:0.72,tireWidth:0.44
  };
  const q={x:4,y:-2,psi:Math.PI/2,psiT:Math.PI/2};
@@ -809,7 +824,7 @@ test('collision components use the calibrated steering angle for protruding fron
  const p={
   wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
   trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
-  tractorFrontTrack:2.4,tractorRearTrack:2.05,trailerTrack:2.5,
+  tractorFrontTrack:2.4,tractorSteeringTrack:2.4,tractorRearTrack:2.05,trailerTrack:2.5,
   tireLength:1.2,tireWidth:0.8
  };
  assert.deepEqual(physics.validateVehicleParams(p),[]);
@@ -1467,6 +1482,7 @@ test('vehicle geometry calibration status treats zero uncertainty as unbounded, 
  assert.equal(status.measurementProvenanceVerified,false);
  assert.ok(status.missingBounds.some(item=>item.parameter==='wheelbase'));
  assert.ok(status.missingBounds.some(item=>item.parameter==='hitchOffset'));
+ assert.ok(status.missingBounds.some(item=>item.parameter==='tractorSteeringTrack'));
  assert.ok(status.missingBounds.some(item=>item.parameter==='tractorFrontOverhang'));
  assert.ok(status.missingBounds.some(item=>item.parameter==='tractorRearOverhang'));
  assert.ok(status.missingBounds.some(item=>item.parameter==='tractorBodyWidth'));
@@ -1495,6 +1511,7 @@ test('vehicle geometry calibration status accepts explicit bounds and checks ena
  let status=physics.vehicleGeometryCalibrationStatus(params);
  assert.equal(status.status,'positive-bounds-present');
  assert.equal(status.missingBounds.length,0);
+ assert.equal(status.missingBounds.some(item=>item.parameter==='tractorSteeringTrack'),false);
  for(const key of ['tractorFrontOverhang','tractorRearOverhang','tractorBodyWidth']){
   const missingNominal={...params};
   delete missingNominal[key];
