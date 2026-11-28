@@ -3051,6 +3051,32 @@ function applyCameraGateRegistration(registration){
   depth:readGateSetting('gateLintelDepth','gateLintelDepth'),
   depthUncertainty:readGateSetting('gateLintelDepthUncertainty','gateLintelDepthUncertainty')
  }:null;
+ if(measurementProvenance){
+  const map=measurementProvenance.mapRegistration;
+  const repeatability=measurementProvenance.repeatability;
+  const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-8;
+  const angleDifference=((map.headingDeg-headingDeg+540)%360)-180;
+  if(!close(map.anchor.x,centerX)||!close(map.anchor.y,centerY)||
+     Math.abs(angleDifference)>1e-8||
+     !close(repeatability.meanWidth,clearWidth)||!close(repeatability.meanHeight,clearHeight)||
+     !close(repeatability.widthEnvelopeBound,widthUncertaintyBound)||
+     !close(repeatability.heightEnvelopeBound,heightUncertaintyBound)||
+     !close(map.poseUncertainty.position,positionUncertainty)||
+     !close(map.poseUncertainty.headingDeg,headingUncertaintyDeg)||
+     !close(map.jambGeometry.postWidth,postWidth)||!close(map.jambGeometry.depth,depth)||
+     !close(map.jambGeometry.postWidthUncertainty,postWidthUncertainty)||
+     !close(map.jambGeometry.depthUncertainty,depthUncertainty)||
+     map.lintelGeometry.enabled!==lintelEnabled)return false;
+  if(lintelEnabled&&(
+     map.lintelGeometry.alignmentConfirmed!==lintelAlignmentConfirmed||
+     !close(map.lintelGeometry.floorDatumUncertainty,lintel.floorDatumUncertainty)||
+     !close(map.lintelGeometry.thickness,lintel.thickness)||
+     !close(map.lintelGeometry.thicknessUncertainty,lintel.thicknessUncertainty)||
+     !close(map.lintelGeometry.span,lintel.span)||
+     !close(map.lintelGeometry.spanUncertainty,lintel.spanUncertainty)||
+     !close(map.lintelGeometry.depth,lintel.depth)||
+     !close(map.lintelGeometry.depthUncertainty,lintel.depthUncertainty)))return false;
+ }
  if(lintelEnabled&&!lintelAlignmentConfirmed)return false;
  if(![centerX,centerY,clearWidth,headingDeg,widthUncertaintyBound,
       postWidth,depth,postWidthUncertainty,depthUncertainty,positionUncertainty,headingUncertaintyDeg].every(Number.isFinite)||
