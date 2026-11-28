@@ -1894,6 +1894,24 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  const bodyStatus=physics.obstacleClearanceGeometryStatus(missingBodyBound,[{steer:0}]);
  assert.equal(bodyStatus.status,'incomplete');
  assert.match(bodyStatus.errors.join(' '),/tractorBodyWidth/);
+ const missingRearDual={...calibrated};
+ delete missingRearDual.tractorRearTireGroupWidth;
+ delete missingRearDual.tractorRearTireGroupWidthUncertainty;
+ const rearDualStatus=physics.obstacleClearanceGeometryStatus(missingRearDual,[{steer:0}]);
+ assert.equal(rearDualStatus.status,'incomplete');
+ assert.match(rearDualStatus.errors.join(' '),/Сдвоенная группа задней оси тягача/);
+ const missingTrailerDual={...calibrated};
+ delete missingTrailerDual.trailerTireGroupWidth;
+ delete missingTrailerDual.trailerTireGroupWidthUncertainty;
+ const trailerDualStatus=physics.obstacleClearanceGeometryStatus(missingTrailerDual,[{steer:0}]);
+ assert.equal(trailerDualStatus.status,'incomplete');
+ assert.match(trailerDualStatus.errors.join(' '),/Сдвоенная группа шин 1-й оси полуприцепа/);
+ const missingMirror={...calibrated};
+ delete missingMirror.mirrorOutboard;
+ delete missingMirror.mirrorOutboardUncertainty;
+ const mirrorStatus=physics.obstacleClearanceGeometryStatus(missingMirror,[{steer:0}]);
+ assert.equal(mirrorStatus.status,'incomplete');
+ assert.match(mirrorStatus.errors.join(' '),/mirrorOutboard/);
  const turning=physics.obstacleClearanceGeometryStatus({
   ...calibrated,tractorSteeringTrack:2.12,tractorSteeringTrackUncertainty:0.02
  },[{steer:0.2}]);
