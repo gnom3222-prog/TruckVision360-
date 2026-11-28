@@ -981,7 +981,9 @@ window.TruckVisionGetClearanceDiagnostics=()=>({
   measuredDepth:obstacle.measuredDepth,
   sizeUncertainty:{sigmaWidth:obstacle.sigmaWidth,sigmaDepth:obstacle.sigmaDepth,radial2Sigma:obstacle.measurementInflation},
   mapPoseUncertainty:{positionX:obstacle.positionUncertaintyX,positionY:obstacle.positionUncertaintyY,headingDeg:obstacle.headingUncertaintyDeg},
-  envelopeInflation:{position:obstacle.positionInflation,heading:obstacle.headingInflation,totalPose:obstacle.poseInflation,measurement:obstacle.measurementInflation}
+  envelopeInflation:{position:obstacle.positionInflation,heading:obstacle.headingInflation,totalPose:obstacle.poseInflation,measurement:obstacle.measurementInflation},
+  measurementProvenanceStatus:obstacle.measurementProvenance?'recorded':'not-recorded',
+  measurementSampleCount:obstacle.measurementProvenance?.samples?.length||0
  })),
  uncertainty:{
   measurement:cfg.measurementUncertainty,
@@ -3150,7 +3152,101 @@ function applyCameraGateRegistration(registration){
 window.TruckVisionApplyGateRegistration=applyCameraGateRegistration;
 window.TruckVisionGetGateMeasurementProvenance=()=>gateMeasurementProvenance?JSON.parse(JSON.stringify(gateMeasurementProvenance)):null;
 
-function applyCameraObstacleRegistration(measurement,anchor,headingRadians,name,poseUncertainty,repeatability,verticalMeasurement){
+function validateCameraObstacleMeasurementProvenance(provenance,measurement,anchor,headingRadians,name,poseUncertainty,repeatability,verticalMeasurement){
+ if(!provenance||typeof provenance!=='object'||provenance.schemaVersion!==1||
+    provenance.source!=='browser-camera'||provenance.method!=='planar-homography-four-corner-reference'||
+    !Number.isFinite(Date.parse(provenance.recordedAt)))return false;
+ const recordedAt=Date.parse(provenance.recordedAt);
+ const camera=provenance.camera,reference=provenance.reference;
+ if(!camera||camera.requestedFacingMode!=='environment'||
+    (camera.reportedFacingMode&&camera.reportedFacingMode!=='environment')||
+    !Number.isFinite(camera.videoWidth)||camera.videoWidth<=0||
+    !Number.isFinite(camera.videoHeight)||camera.videoHeight<=0||
+    typeof camera.deviceLabelPresent!=='boolean'||
+    Object.prototype.hasOwnProperty.call(camera,'deviceId')||
+    Object.prototype.hasOwnProperty.call(camera,'deviceLabel'))return false;
+ if(!reference||![reference.referenceWidth,reference.referenceHeight,reference.sigmaPixels,reference.sigmaReference].every(Number.isFinite)||
+    reference.referenceWidth<=0||reference.referenceHeight<=0||reference.sigmaPixels<0.5||reference.sigmaReference<=0)return false;
+ if(!Array.isArray(provenance.samples)||provenance.samples.length!==3)return false;
+ let previousFrameId=0,previousVideoTime=-Infinity,previousCapturedAt=-Infinity;
+ for(const sample of provenance.samples){
+  const capturedAt=sample&&Date.parse(sample.capturedAt);
+  if(!sample||!Number.isInteger(sample.frameId)||sample.frameId<=previousFrameId||
+     !Number.isFinite(capturedAt)||capturedAt<=previousCapturedAt||
+     !Number.isFinite(sample.videoTimeSeconds)||sample.videoTimeSeconds<=previousVideoTime+0.005||
+     ![sample.frameWidth,sample.frameHeight,sample.width,sample.height,sample.sigmaWidth,sample.sigmaHeight].every(Number.isFinite)||
+     sample.frameWidth!==camera.videoWidth||sample.frameHeight!==camera.videoHeight||
+     sample.width<=0||sample.height<=0||sample.sigmaWidth<=0||sample.sigmaHeight<=0)return false;
+  previousFrameId=sample.frameId;previousVideoTime=sample.videoTimeSeconds;previousCapturedAt=capturedAt;
+ }
+ if(recordedAt<previousCapturedAt)return false;
+ const lastSample=provenance.samples[2];
+ const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-8;
+ if(!measurement||!close(measurement.width,lastSample.width)||
+    !close(measurement.height,lastSample.height)||
+    !close(measurement.sigmaWidth,lastSample.sigmaWidth)||
+    !close(measurement.sigmaHeight,lastSample.sigmaHeight)||
+    typeof measurement.nonlinearSensitivityModel!=='string'||
+    typeof measurement.jointSensitivityModel!=='string'||
+    measurement.jointSensitivityChecks!==33||
+    ![measurement.jointMismatchWidth,measurement.jointMismatchHeight].every(Number.isFinite)||
+    measurement.jointMismatchWidth<0||measurement.jointMismatchHeight<0)return false;
+ const stats=key=>{
+  const values=provenance.samples.map(sample=>sample[key]);
+  const mean=values.reduce((sum,value)=>sum+value,0)/values.length;
+  const variance=values.reduce((sum,value)=>sum+(value-mean)**2,0)/(values.length-1);
+  return {
+   mean,
+   range:Math.max(...values)-Math.min(...values),
+   sampleStdDev:Math.sqrt(variance),
+   maxDeviation:Math.max(...values.map(value=>Math.abs(value-mean)))
+  };
+ };
+ const width=stats('width'),height=stats('height');
+ const maxSigmaWidth=Math.max(...provenance.samples.map(sample=>sample.sigmaWidth));
+ const maxSigmaHeight=Math.max(...provenance.samples.map(sample=>sample.sigmaHeight));
+ const expectedWidthEnvelope=Math.max(...provenance.samples.map(sample=>Math.abs(sample.width-width.mean)+2*sample.sigmaWidth));
+ const expectedHeightEnvelope=Math.max(...provenance.samples.map(sample=>Math.abs(sample.height-height.mean)+2*sample.sigmaHeight));
+ if(!repeatability||repeatability.count!==3||repeatability.withinTolerance!==true||
+    repeatability.status!=='repeatable-within-operator-tolerance'||
+    ![repeatability.meanWidth,repeatability.meanHeight,repeatability.rangeWidth,repeatability.rangeHeight,
+      repeatability.sampleStdDevWidth,repeatability.sampleStdDevHeight,
+      repeatability.maxDeviationWidth,repeatability.maxDeviationHeight,
+      repeatability.widthTolerance,repeatability.heightTolerance,
+      repeatability.maxSigmaWidth,repeatability.maxSigmaHeight,
+      repeatability.widthEnvelopeBound,repeatability.heightEnvelopeBound].every(Number.isFinite)||
+    !close(repeatability.meanWidth,width.mean)||!close(repeatability.meanHeight,height.mean)||
+    !close(repeatability.rangeWidth,width.range)||!close(repeatability.rangeHeight,height.range)||
+    !close(repeatability.sampleStdDevWidth,width.sampleStdDev)||
+    !close(repeatability.sampleStdDevHeight,height.sampleStdDev)||
+    !close(repeatability.maxDeviationWidth,width.maxDeviation)||
+    !close(repeatability.maxDeviationHeight,height.maxDeviation)||
+    !close(repeatability.maxSigmaWidth,maxSigmaWidth)||!close(repeatability.maxSigmaHeight,maxSigmaHeight)||
+    repeatability.widthEnvelopeBound+1e-8<expectedWidthEnvelope||
+    repeatability.heightEnvelopeBound+1e-8<expectedHeightEnvelope||
+    !close(repeatability.meanWidth,repeatability.meanWidth)||!close(repeatability.meanHeight,repeatability.meanHeight))return false;
+ const map=provenance.mapRegistration;
+ const angleDifference=((Number(map?.headingDeg)*Math.PI/180-headingRadians+3*Math.PI)%(2*Math.PI))-Math.PI;
+ if(!map||map.positionSource!=='operator-manual'||map.headingSource!=='operator-manual'||
+    map.name!==String(name||'').trim()||!map.anchor||
+    ![map.anchor.x,map.anchor.y,map.headingDeg].every(Number.isFinite)||
+    Math.abs(map.anchor.x-anchor.x)>1e-8||Math.abs(map.anchor.y-anchor.y)>1e-8||
+    !Number.isFinite(angleDifference)||Math.abs(angleDifference)>1e-8||
+    !map.poseUncertainty||
+    !close(map.poseUncertainty.positionX,poseUncertainty?.positionX)||
+    !close(map.poseUncertainty.positionY,poseUncertainty?.positionY)||
+    !close(map.poseUncertainty.headingDeg,poseUncertainty?.headingDeg))return false;
+ const vertical=provenance.verticalMeasurement;
+ if(!vertical||vertical.confirmed!==true||
+    !close(vertical.height,verticalMeasurement?.height)||
+    !close(vertical.heightUncertainty,verticalMeasurement?.heightUncertainty)||
+    !close(vertical.baseDatumUncertainty,verticalMeasurement?.baseDatumUncertainty)||
+    !close(vertical.totalUncertainty,verticalMeasurement?.totalUncertainty)||
+    vertical.datum!==verticalMeasurement?.datum||vertical.source!==verticalMeasurement?.source)return false;
+ return provenance.imagesStored===false&&provenance.deviceIdentifiersStored===false&&provenance.independenceClaimed===false;
+}
+
+function applyCameraObstacleRegistration(measurement,anchor,headingRadians,name,poseUncertainty,repeatability,verticalMeasurement,measurementProvenance){
  const sigmaWidth=Number(measurement?.sigmaWidth);
  const sigmaDepth=Number(measurement?.sigmaHeight);
  const mapPoseUncertainty={
@@ -3162,6 +3258,7 @@ function applyCameraObstacleRegistration(measurement,anchor,headingRadians,name,
  const verticalHeightUncertainty=verticalMeasurement?.heightUncertainty;
  const verticalBaseDatumUncertainty=verticalMeasurement?.baseDatumUncertainty;
  const verticalTotalUncertainty=verticalMeasurement?.totalUncertainty;
+ if(measurementProvenance!==undefined&&!validateCameraObstacleMeasurementProvenance(measurementProvenance,measurement,anchor,headingRadians,name,poseUncertainty,repeatability,verticalMeasurement))return false;
  if(!measurement||!Number.isFinite(measurement.width)||!Number.isFinite(measurement.height)||
     measurement.width<0.08||measurement.width>20||measurement.height<0.08||measurement.height>20||
     !Number.isFinite(sigmaWidth)||!Number.isFinite(sigmaDepth)||sigmaWidth<=0||sigmaDepth<=0||
@@ -3295,7 +3392,8 @@ function applyCameraObstacleRegistration(measurement,anchor,headingRadians,name,
   ...(verticalDatumCalibrated?{
    zMin:0,zMax:verticalHeight,zUncertainty:verticalTotalUncertainty
   }:{}),
-  uncertaintyModel:'observed-range-plus-per-frame-2sigma-screening-plus-bounded-map-pose-plus-manual-height'
+  uncertaintyModel:'observed-range-plus-per-frame-2sigma-screening-plus-bounded-map-pose-plus-manual-height',
+  measurementProvenance:measurementProvenance?JSON.parse(JSON.stringify(measurementProvenance)):null
  };
  try{if(planner.validateObstacles([obstacle]).length)return false;}catch(_){return false;}
  window.TruckVisionCameraObstacleVerticalStatus=verticalDatumCalibrated?
@@ -3307,6 +3405,11 @@ function applyCameraObstacleRegistration(measurement,anchor,headingRadians,name,
  return true;
 }
 window.TruckVisionAddCameraObstacle=applyCameraObstacleRegistration;
+window.TruckVisionGetCameraObstacleProvenance=()=>cameraObstacles.map(obstacle=>({
+ name:obstacle.name,
+ status:obstacle.measurementProvenance?'recorded':'not-recorded',
+ metadata:obstacle.measurementProvenance?JSON.parse(JSON.stringify(obstacle.measurementProvenance)):null
+}));
 window.TruckVisionClearCameraObstacles=()=>{
  if(!cameraObstacles.length)return true;
  cameraObstacles.length=0;
