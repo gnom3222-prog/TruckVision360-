@@ -109,6 +109,7 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
   {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
   {x:1,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:1}
  ];
+ let poseScreenOk=true;
  sandbox.TruckVisionPlanner={
   planAlternativesWithVehicleParameterBounds:()=>({
    ok:true,states,selectedCandidate:0,
@@ -119,11 +120,11 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
    }
   }),
   analyzeInitialPoseUncertainty:()=>({
-   ok:true,status:'stable',scenarioCount:17,
+   ok:poseScreenOk,status:poseScreenOk?'stable':'not-assessed',scenarioCount:17,
    scenarioResults:Array.from({length:17},(_,index)=>({name:index?'corner-'+index:'nominal'}))
   }),
   compareCandidateRecommendationAcrossPoseScenarios:()=>({
-   ok:true,status:'stable',stable:true,scenarioCount:17,
+   ok:poseScreenOk,status:poseScreenOk?'stable':'not-assessed',stable:poseScreenOk,scenarioCount:17,
    recommendation:{initialGear:1,firstTurn:null}
   }),
   createGateObstacles:()=>[],
@@ -155,6 +156,24 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
  assert.equal(coverage.poseScenarioCount,17);
  assert.equal(coverage.crossProductScenarioCount,0);
  assert.match(coverage.note,/совместное декартово произведение не оценивалось/);
+ poseScreenOk=false;
+ onMessage({data:{
+  id:20,
+  options:{
+   start:{x:0,y:0,psi:0,psiT:0},
+   goal:{x:1,y:0},
+   params:{wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,footprintUncertainty:0},
+   obstacles:[],
+   vehicleParameterBounds:{wheelbase:{min:3.7,max:3.9}},
+   initialPoseUncertainty:{positionX:0.1,positionY:0.1,tractorHeadingDeg:1,trailerHeadingDeg:1},
+   maxCandidatePoseReplayStates:1000
+  }
+ }});
+ const incompleteMessage=messages.find(message=>message.id===20&&message.type==='result');
+ assert.ok(incompleteMessage);
+ assert.equal(incompleteMessage.result.jointUncertaintyCoverage.status,'not-evaluated');
+ assert.equal(incompleteMessage.result.jointUncertaintyCoverage.poseScenarioCount,0,
+  'an unassessed pose screen must not be reported as 17 completed scenarios');
 });
 
 test('planner worker discloses that geometry and initial-pose uncertainty screens are separate',()=>{
