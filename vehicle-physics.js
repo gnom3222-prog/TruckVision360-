@@ -921,6 +921,39 @@
     item.label+': требуется измеренное значение '+item.parameter+
     ' и положительная погрешность '+item.uncertainty+'.')
   ];
+  const positive=(key)=>Number.isFinite(params&&params[key])&&params[key]>0;
+  const positiveUncertainty=(key)=>Number.isFinite(params&&params[key])&&params[key]>0;
+  const requireDualGroup=(nominalKeys,uncertaintyKeys,label)=>{
+   const selected=nominalKeys.find(positive);
+   if(!selected){
+    errors.push(label+': требуется измеренная ширина группы сдвоенных шин или расстояние между центрами покрышек.');
+    return;
+   }
+   const uncertaintyKey=uncertaintyKeys[nominalKeys.indexOf(selected)];
+   if(!positiveUncertainty(uncertaintyKey)){
+    errors.push(label+': требуется положительная погрешность '+uncertaintyKey+'; ноль означает «не оценено».');
+   }
+  };
+  requireDualGroup(
+   ['tractorRearTireCenterSpacing','tractorRearTireGroupWidth'],
+   ['tractorRearTireCenterSpacingUncertainty','tractorRearTireGroupWidthUncertainty'],
+   'Сдвоенная группа задней оси тягача'
+  );
+  const commonTrailerGroup=positive(params&&params.trailerTireGroupWidth);
+  for(let index=1;index<=3;index++){
+   const spacingKey='trailerAxle'+index+'TireCenterSpacing';
+   const widthKey='trailerAxle'+index+'TireGroupWidth';
+   const nominalKeys=[spacingKey,widthKey];
+   const uncertaintyKeys=[spacingKey+'Uncertainty',widthKey+'Uncertainty'];
+   if(commonTrailerGroup){
+    nominalKeys.push('trailerTireGroupWidth');
+    uncertaintyKeys.push('trailerTireGroupWidthUncertainty');
+   }
+   requireDualGroup(nominalKeys,uncertaintyKeys,'Сдвоенная группа шин '+index+'-й оси полуприцепа');
+  }
+  if(!positive(params&&params.mirrorOutboard)){
+   errors.push('Геометрия зеркал не измерена: требуется положительный вынос mirrorOutboard.');
+  }
   let boundsValid=true;
   try{
    vehicleParameterBoundsFromUncertainties(params);
