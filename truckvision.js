@@ -2972,7 +2972,7 @@ function validateGateMeasurementProvenance(provenance){
     repeatability.widthEnvelopeBound+1e-8<expectedWidthEnvelope||
     repeatability.heightEnvelopeBound+1e-8<expectedHeightEnvelope)return false;
  const map=provenance.mapRegistration;
- if(!map||map.positionSource!=='operator-manual'||map.headingSource!=='operator-manual'||
+ if(!anchor||!poseUncertainty||!verticalMeasurement||!map||map.positionSource!=='operator-manual'||map.headingSource!=='operator-manual'||
     !map.anchor||![map.anchor.x,map.anchor.y,map.headingDeg].every(Number.isFinite)||
     !map.poseUncertainty||!Number.isFinite(map.poseUncertainty.position)||map.poseUncertainty.position<=0||
     !Number.isFinite(map.poseUncertainty.headingDeg)||map.poseUncertainty.headingDeg<=0||
@@ -3223,8 +3223,7 @@ function validateCameraObstacleMeasurementProvenance(provenance,measurement,anch
     !close(repeatability.maxDeviationHeight,height.maxDeviation)||
     !close(repeatability.maxSigmaWidth,maxSigmaWidth)||!close(repeatability.maxSigmaHeight,maxSigmaHeight)||
     repeatability.widthEnvelopeBound+1e-8<expectedWidthEnvelope||
-    repeatability.heightEnvelopeBound+1e-8<expectedHeightEnvelope||
-    !close(repeatability.meanWidth,repeatability.meanWidth)||!close(repeatability.meanHeight,repeatability.meanHeight))return false;
+    repeatability.heightEnvelopeBound+1e-8<expectedHeightEnvelope)return false;
  const map=provenance.mapRegistration;
  const angleDifference=((Number(map?.headingDeg)*Math.PI/180-headingRadians+3*Math.PI)%(2*Math.PI))-Math.PI;
  if(!map||map.positionSource!=='operator-manual'||map.headingSource!=='operator-manual'||
