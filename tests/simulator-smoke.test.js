@@ -742,6 +742,11 @@ test('camera obstacle registration records three-frame provenance with explicit 
  assert.equal(records[0].metadata.verticalMeasurement.source,'manual-independent-measurement');
  assert.equal(records[0].metadata.imagesStored,false);
  assert.equal(records[0].metadata.deviceIdentifiersStored,false);
+ assert.equal(windowObject.TruckVisionClearCameraObstacles(),true);
+ assert.equal(windowObject.TruckVisionAddCameraObstacle(measurement,anchor,heading,name,poseUncertainty,repeatability,verticalMeasurement),true);
+ const unrecorded=windowObject.TruckVisionGetCameraObstacleProvenance();
+ assert.equal(unrecorded[0].status,'not-recorded');
+ assert.equal(unrecorded[0].metadata,null);
 });
 
 test('camera obstacle registration rejects inconsistent provenance without adding an obstacle',()=>{
