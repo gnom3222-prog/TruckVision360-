@@ -335,6 +335,7 @@ test('kinematic uncertainty settings include Ackermann, axle tracks and tire dim
  elements.trailerAxle1Track.value='2.7';
  elements.trailerAxle2Track.value='2.8';
  elements.trailerAxle3Track.value='2.85';
+ elements.tractorSteeringTrack.value='2.12';
  // These are explicit synthetic test measurements; suspension support tracks are blank by default.
  elements.tractorFrontTrack.value='2.05';
  elements.tractorRearTrack.value='2.05';
@@ -955,11 +956,14 @@ test('blank support-track defaults remain unmeasured and suspension requires exp
 test('simulator exposes calibrated wheel tracks and invalidates a route when they change',()=>{
  const {elements}=bootSimulator();
  assert.equal(elements.tractorFrontTrack.value,'');
- assert.equal(elements.tractorSteeringTrack.value,'2.05');
+ assert.equal(elements.tractorSteeringTrack.value,'');
  assert.equal(elements.tractorRearTrack.value,'');
  assert.equal(elements.trailerTrack.value,'');
  assert.equal(elements.tireLength.value,'0.72');
  assert.equal(elements.tireWidth.value,'0.44');
+ elements.apply.onclick();
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Параметры не применены/,
+  'an unmeasured steering pivot track may remain blank for the preliminary straight-ahead model');
  elements.tractorSteeringTrack.value='2.12';
  elements.apply.onclick();
  assert.match(elements.routeAdvice.textContent,/Параметры модели изменены/);
