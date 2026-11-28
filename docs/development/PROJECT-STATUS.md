@@ -337,3 +337,6 @@ Cloudflare Pages Preview v221 успешно опубликован на b38f0ff
 Добавлен детерминированный тест Worker с заглушенным планировщиком, проверяющий activeParameterCount, число параметрических/pose сценариев и нулевое число совместных сценариев; существующий тест проверяет not-applicable. Синтаксические проверки planner-worker.js, truckvision.js, tests/planner-worker.test.js и sw.js прошли. PWA подготовлена к v222: truckvision.js?v=20261128-33, planner-worker.js?v=20261128-16, Service Worker truckvision360-v222. Полные CI и Pages Preview ожидаются после создания PR.
 
 Это раскрытие ограничения не выполняет совместный анализ и не заменяет полевые измерения. Реальный iPhone/Safari и калибровка конкретной фуры остаются незавершёнными. voice.js не менялся.
+
+
+PR #63 открыт: https://github.com/gnom3222-prog/TruckVision360-/pull/63. Полные GitHub Actions на новом PR HEAD ещё не появились в списке workflow runs; после последней синхронизации ветки ожидается запуск обоих workflow. До получения результатов PR не объединять.
