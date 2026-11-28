@@ -317,3 +317,12 @@ Provenance и тесты проверяют внутреннюю согласо�
 На коммите 5083f337 оба GitHub Actions workflow завершились успешно: TruckVision 360 checks run #1003 — 481/481, Vehicle physics tests run #1411 — 481/481; все семь node --check в физическом workflow прошли. Затем PWA cache обновлён до v221: index.html использует truckvision.js?v=20261128-32 и camera-measure.js?v=20261128-7; Service Worker — truckvision360-v221. Cloudflare Pages Preview на b38f0ff9 успешен: https://134a7319.truckvision360.pages.dev. После cache-only коммита запущены повторные CI #1004 и #1412; их результаты ещё ожидаются.
 
 Отдельная Cloudflare Workers сборка на 5083f337 завершилась ошибкой (Build ID 2ebf2f09-5d99-4fbd-9ad2-82304fd18e3d); приватный журнал не исследован, поэтому причина неизвестна. PR #62 остаётся открытым, mergeable=true, от main не отстаёт. Последний известный head перед этой записью: 224f386b6892c97714175947265eb723cf73d18e. voice.js не менялся.
+
+
+## Результат слияния PR #62 — 28 ноября 2026
+
+PR #62 "Record provenance for camera-measured obstacles" объединён в main коммитом 7606fecf0618a611d8e08398db1f0f9b191794b9. Слияние выполнено после успешных GitHub Actions на PWA v221 application commit b38f0ff9: TruckVision 360 checks run #1004 — 481/481, Vehicle physics tests run #1412 — 481/481; все семь node --check шагов прошли. Предыдущий run #1003/#1411 на code commit 5083f337 также прошёл 481/481. Последний PR head перед merge — 199d4f9dee41612feac11ca44d7278daffa96e74; он отличался от проверенного app commit только документацией проекта.
+
+Cloudflare Pages Preview v221 успешно опубликован на b38f0ff9: https://134a7319.truckvision360.pages.dev. Отдельная Cloudflare Workers сборка на 5083f337 завершилась FAILED (Build ID 2ebf2f09-5d99-4fbd-9ad2-82304fd18e3d); приватный журнал недоступен, точная причина не установлена. Не считать Workers успешно развёрнутым на основании Pages Preview.
+
+Изменения PR #62 добавляют session-local provenance для трёх кадров основания препятствия, связывают каждый sample с параметрами калибровки и проверяют nested sensitivity metadata. Это внутренняя согласованность, не аутентификация кадров и не доказательство точности. Реальные Safari/iPhone испытания, рулетка/лазер и калибровка конкретной фуры остаются незавершёнными. voice.js не менялся.
