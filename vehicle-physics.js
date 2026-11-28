@@ -464,21 +464,26 @@
  });
  function suspensionSupportDefinitions(params,vehiclePart){
   if(vehiclePart==='tractor'){
-   const frontTrack=params.tractorFrontTrack??2.05,rearTrack=params.tractorRearTrack??2.05;
-   const frontUncertainty=params.tractorFrontTrackUncertainty??0,rearUncertainty=params.tractorRearTrackUncertainty??0;
+   // Suspension support geometry must be explicitly measured. Do not substitute
+   // the illustrative 2.05 m track defaults used by the general vehicle drawing.
+   const frontTrack=params.tractorFrontTrack,rearTrack=params.tractorRearTrack;
+   const frontUncertainty=params.tractorFrontTrackUncertainty,rearUncertainty=params.tractorRearTrackUncertainty;
    return [
     {key:'front',x:params.wheelbase,track:frontTrack,trackLowerBound:frontTrack-frontUncertainty},
     {key:'rear',x:0,track:rearTrack,trackLowerBound:rearTrack-rearUncertainty}
    ];
   }
-  const offsets=trailerAxleOffsets(params),tracks=trailerAxleTracks(params);
+  const offsets=trailerAxleOffsets(params);
   return offsets.map((x,index)=>{
    const axleIndex=index+1;
    const individualTrack=(params['trailerAxle'+axleIndex+'Track']??0)>0;
+   // A common measured trailerTrack is a valid fallback; trailerWidth + 0.24 m
+   // is only a drawing convenience and is not accepted for suspension support.
+   const track=individualTrack?params['trailerAxle'+axleIndex+'Track']:params.trailerTrack;
    const uncertainty=individualTrack?
-    (params['trailerAxle'+axleIndex+'TrackUncertainty']??0):
-    (params.trailerTrackUncertainty??0);
-   return {key:'axle'+axleIndex,x,track:tracks[index],trackLowerBound:tracks[index]-uncertainty};
+    params['trailerAxle'+axleIndex+'TrackUncertainty']:
+    params.trailerTrackUncertainty;
+   return {key:'axle'+axleIndex,x,track,trackLowerBound:track-uncertainty};
   });
  }
  function suspensionSupportIntervals(config,params,vehiclePart){
@@ -576,47 +581,83 @@
     }
    }
   }
-  if(errors.length===0&&params&&Number.isFinite(params.wheelbase)&&Number.isFinite(params.trailerLength)){
-   const geometryBounds=[
-    ['wheelbaseUncertainty',params.wheelbaseUncertainty],
-    ['tractorFrontTrackUncertainty',params.tractorFrontTrackUncertainty],
-    ['tractorRearTrackUncertainty',params.tractorRearTrackUncertainty]
-   ];
-   const axleSpacingResolution=resolveTrailerAxleSpacings(params);
-   if(!axleSpacingResolution.valid){
-    errors.push('suspensionTravel.trailer: '+axleSpacingResolution.reason);
-   }
-   geometryBounds.push(
-    [(params.trailerAxleSpacing12??0)>0?'trailerAxleSpacing12Uncertainty':'trailerAxleSpacingUncertainty',
-     (params.trailerAxleSpacing12??0)>0?params.trailerAxleSpacing12Uncertainty:params.trailerAxleSpacingUncertainty],
-    [(params.trailerAxleSpacing23??0)>0?'trailerAxleSpacing23Uncertainty':'trailerAxleSpacingUncertainty',
-     (params.trailerAxleSpacing23??0)>0?params.trailerAxleSpacing23Uncertainty:params.trailerAxleSpacingUncertainty]
-   );
-   for(let index=1;index<=3;index++){
-    const individual=(params['trailerAxle'+index+'Track']??0)>0;
-    const key=individual?'trailerAxle'+index+'TrackUncertainty':'trailerTrackUncertainty';
-    geometryBounds.push([key,params[key]]);
-   }
-   for(const [key,value] of geometryBounds){
-    if(!Number.isFinite(value)||value<=0){
-     errors.push('suspensionTravel требует положительную измеренную границу '+key+'; ноль не считается подтверждённой точностью.');
+  if(errors.length===0){
+   if(!params||typeof params!=='object'||Array.isArray(params)){
+    errors.push('suspensionTravel требует объект параметров автопоезда с явно измеренной геометрией.');
+   }else{
+    for(const [key,min,max] of [
+     ['kingpinAxles',VEHICLE_PARAMETER_LIMITS.kingpinAxles.min,VEHICLE_PARAMETER_LIMITS.kingpinAxles.max],
+     ['trailerLength',VEHICLE_PARAMETER_LIMITS.trailerLength.min,VEHICLE_PARAMETER_LIMITS.trailerLength.max]
+    ]){
+     if(!Number.isFinite(params[key])||params[key]<min||params[key]>max){
+      errors.push('suspensionTravel требует явно измеренное '+key+' в пределах '+min+'–'+max+' м; резервные значения по умолчанию не допускаются.');
+     }
     }
-   }
-   if(axleSpacingResolution.valid&&geometryBounds.every(([,value])=>Number.isFinite(value)&&value>0)){
-    for(const group of ['tractor','trailer']){
-    const bounds=suspensionPoseCoefficientBounds(config,params,group);
-    if(!bounds){
-     errors.push('suspensionTravel.'+group+': невозможно построить опорную плоскость по измеренной геометрии осей.');
-     continue;
+    const axleSpacingResolution=resolveTrailerAxleSpacings(params);
+    if(!axleSpacingResolution.valid){
+     errors.push('suspensionTravel.trailer: '+axleSpacingResolution.reason);
     }
-    const maxSlope=Math.max(
-     Math.abs(bounds.pitchMin),Math.abs(bounds.pitchMax),
-     Math.abs(bounds.rollMin),Math.abs(bounds.rollMax)
-    );
-    if(maxSlope>SUSPENSION_TRAVEL_MAX_SLOPE+1e-9){
-     errors.push('suspensionTravel.'+group+': расчётный наклон опорной плоскости превышает 0,25; линейная модель малых перемещений неприменима.');
+    const geometrySpecs=[
+     {parameterKey:'wheelbase',uncertaintyKey:'wheelbaseUncertainty',min:1,max:15},
+     {parameterKey:'tractorFrontTrack',uncertaintyKey:'tractorFrontTrackUncertainty',min:1,max:3.5},
+     {parameterKey:'tractorRearTrack',uncertaintyKey:'tractorRearTrackUncertainty',min:1,max:3.5}
+    ];
+    if(axleSpacingResolution.valid){
+     for(let index=1;index<=2;index++){
+      const individual=(params['trailerAxleSpacing'+(index===1?'12':'23')]??0)>0;
+      geometrySpecs.push({
+       parameterKey:individual?'trailerAxleSpacing'+(index===1?'12':'23'):'trailerAxleSpacing',
+       uncertaintyKey:individual?'trailerAxleSpacing'+(index===1?'12':'23')+'Uncertainty':'trailerAxleSpacingUncertainty',
+       min:0.3,max:5
+      });
+     }
     }
-   }
+    for(let index=1;index<=3;index++){
+     const individual=(params['trailerAxle'+index+'Track']??0)>0;
+     geometrySpecs.push({
+      parameterKey:individual?'trailerAxle'+index+'Track':'trailerTrack',
+      uncertaintyKey:individual?'trailerAxle'+index+'TrackUncertainty':'trailerTrackUncertainty',
+      min:1,max:4.5
+     });
+    }
+    const checkedGeometry=new Set();
+    let geometryBoundsValid=axleSpacingResolution.valid;
+    for(const spec of geometrySpecs){
+     const identity=spec.parameterKey+'|'+spec.uncertaintyKey;
+     if(checkedGeometry.has(identity))continue;
+     checkedGeometry.add(identity);
+     const nominal=params[spec.parameterKey],uncertainty=params[spec.uncertaintyKey];
+     if(!Number.isFinite(nominal)||nominal<=0){
+      errors.push('suspensionTravel требует явно измеренное номинальное значение '+spec.parameterKey+'; резервные значения по умолчанию не допускаются.');
+      geometryBoundsValid=false;
+     }
+     if(!Number.isFinite(uncertainty)||uncertainty<=0){
+      errors.push('suspensionTravel требует положительную измеренную границу '+spec.uncertaintyKey+'; ноль не считается подтверждённой точностью.');
+      geometryBoundsValid=false;
+     }
+     if(Number.isFinite(nominal)&&Number.isFinite(uncertainty)&&uncertainty>0&&
+        (nominal-uncertainty<spec.min-1e-9||nominal+uncertainty>spec.max+1e-9)){
+      errors.push('suspensionTravel: полный интервал '+spec.parameterKey+' ± '+spec.uncertaintyKey+
+       ' должен оставаться в пределах '+spec.min+'–'+spec.max+' м; погрешность нельзя молча обрезать.');
+      geometryBoundsValid=false;
+     }
+    }
+    if(geometryBoundsValid&&errors.length===0){
+     for(const group of ['tractor','trailer']){
+      const bounds=suspensionPoseCoefficientBounds(config,params,group);
+      if(!bounds){
+       errors.push('suspensionTravel.'+group+': невозможно построить опорную плоскость по измеренной геометрии осей.');
+       continue;
+      }
+      const maxSlope=Math.max(
+       Math.abs(bounds.pitchMin),Math.abs(bounds.pitchMax),
+       Math.abs(bounds.rollMin),Math.abs(bounds.rollMax)
+      );
+      if(maxSlope>SUSPENSION_TRAVEL_MAX_SLOPE+1e-9){
+       errors.push('suspensionTravel.'+group+': расчётный наклон опорной плоскости превышает 0,25; линейная модель малых перемещений неприменима.');
+      }
+     }
+    }
    }
   }
   return errors;
