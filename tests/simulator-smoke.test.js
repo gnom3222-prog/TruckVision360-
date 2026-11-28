@@ -80,6 +80,8 @@ function calibrateSyntheticClearanceGeometry(elements){
   tractorRearOverhang:'1.2',tractorBodyWidth:'2.55',
   cabOffset:'0.35',cabFront:'1.35',cabRear:'1.05',cabWidth:'2.5',
   tireLength:'0.72',tireWidth:'0.44',vehicleFootprintUncertainty:'0.05',
+  tractorRearTireGroupWidth:'0.82',trailerTireGroupWidth:'0.82',
+  mirrorOutboard:'0.35',mirrorLongitudinal:'3.0',mirrorLength:'0.8',
   tractorFrontTrack:'2.05',tractorRearTrack:'2.05',trailerTrack:'2.79',
   tractorSteeringTrack:'2.12'
  };
@@ -92,6 +94,8 @@ function calibrateSyntheticClearanceGeometry(elements){
   cabOffsetUncertainty:'0.02',cabFrontUncertainty:'0.03',
   cabRearUncertainty:'0.03',cabWidthUncertainty:'0.02',
   tireLengthUncertainty:'0.02',tireWidthUncertainty:'0.02',
+  tractorRearTireGroupWidthUncertainty:'0.02',trailerTireGroupWidthUncertainty:'0.02',
+  mirrorOutboardUncertainty:'0.02',mirrorLongitudinalUncertainty:'0.02',mirrorLengthUncertainty:'0.02',
   tractorFrontTrackUncertainty:'0.02',tractorRearTrackUncertainty:'0.02',
   trailerTrackUncertainty:'0.03',tractorSteeringTrackUncertainty:'0.02'
  };
