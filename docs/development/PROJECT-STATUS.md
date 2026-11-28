@@ -275,3 +275,16 @@ PWA v196: `truckvision360-v196`, `truckvision.js?v=20261128-12`; остальн�
 PR #61 добавил согласованность gate provenance: монотонные client timestamps, разрешение кадров, mean/range/sample standard deviation, screening envelope, связь последнего sample с measurement и связь map registration с реально применёнными координатами, курсом, размерами, допусками, косяками и перемычкой.
 
 Следующий программный этап — provenance для камерных препятствий: сохранять три кадра/повторяемость и явно отделять измеренные размеры основания от ручной привязки и ручной высоты. Реальный Safari/iPhone 17 Pro Max, рулетка/лазерный дальномер, калибровка конкретной фуры и закрытая площадка остаются обязательными. Вся provenance остаётся session-local и не доказывает точность/независимость кадров.
+
+
+## Происхождение камерных измерений препятствий — PR #62 (PWA v218)
+
+- В camera-measure.js три повтора основания препятствия теперь сохраняют frameId, client capturedAt, video.currentTime, размеры кадра, ширину/глубину и локальные оценки 1σ.
+- В truckvision.js добавлена валидация согласованности samples, повторяемости, screening-оболочки, последнего кадра, ручного map pose и отдельной ручной высоты/datum до добавления препятствия.
+- Добавлен session-local getter TruckVisionGetCameraObstacleProvenance() и статус происхождения в clearance diagnostics. Очистка camera obstacles удаляет и provenance.
+- Изображения, deviceId и сырая метка камеры не сохраняются. Отсутствие provenance у прямого тестового/API-вызова помечается not-recorded; браузерный camera flow передаёт запись.
+- PR #62 открыт: https://github.com/gnom3222-prog/TruckVision360-/pull/62. Текущий HEAD до обновления этой записи: d6fe62584026cc77756426fa9148acdba404b600; CI ещё не подтверждён.
+- PWA исходники обновлены до v218: truckvision.js?v=20261128-30, camera-measure.js?v=20261128-6, Service Worker truckvision360-v218. Публикация Pages после merge пока не проверена.
+- voice.js остаётся неизменным: SHA 67e9f981f1d69109b8ed760e0cea9fcad874ec18.
+
+Ограничение: provenance показывает внутреннюю согласованность, а не точность или подлинность. Три кадра могут иметь общую систематическую ошибку; map pose и высота остаются ручными вводами. Реальный Safari/iPhone и сравнение с рулеткой/лазерным дальномером не выполнены.
