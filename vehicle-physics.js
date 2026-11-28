@@ -847,6 +847,64 @@
   };
  }
 
+
+ function wheelClearanceGeometryStatus(params,states=[]){
+  const errors=[];
+  if(!params||typeof params!=='object'||Array.isArray(params)){
+   return {
+    status:'incomplete',errors:['Параметры автопоезда отсутствуют.'],
+    measurementProvenanceVerified:false
+   };
+  }
+  let bounds={},boundsValid=true;
+  try{
+   bounds=vehicleParameterBoundsFromUncertainties(params);
+  }catch(error){
+   boundsValid=false;
+   errors.push(error&&error.message?error.message:'Не удалось проверить интервалы неопределённости колей.');
+  }
+  const check=(parameterKey,uncertaintyKey,label)=>{
+   const nominal=params[parameterKey],uncertainty=params[uncertaintyKey];
+   if(!Number.isFinite(nominal)||nominal<=0){
+    errors.push(label+': требуется положительное измеренное значение '+parameterKey+'.');
+   }
+   if(!Number.isFinite(uncertainty)||uncertainty<=0){
+    errors.push(label+': требуется положительная погрешность '+uncertaintyKey+'; ноль означает «не оценено».');
+   }else if(boundsValid&&!Object.prototype.hasOwnProperty.call(bounds,parameterKey)){
+    errors.push(label+': ограниченный интервал '+parameterKey+' не построен.');
+   }
+  };
+  check('tractorFrontTrack','tractorFrontTrackUncertainty','колея передней оси тягача');
+  check('tractorRearTrack','tractorRearTrackUncertainty','колея задней оси тягача');
+  for(let index=1;index<=3;index++){
+   const individualKey='trailerAxle'+index+'Track';
+   const raw=params[individualKey];
+   const individualPresent=raw!==undefined&&raw!==null&&raw!==0;
+   if(individualPresent&&(!Number.isFinite(raw)||raw<0)){
+    errors.push('Колея '+index+'-й оси полуприцепа: индивидуальное значение некорректно.');
+    continue;
+   }
+   const parameterKey=individualPresent?individualKey:'trailerTrack';
+   const uncertaintyKey=individualPresent?individualKey+'Uncertainty':'trailerTrackUncertainty';
+   check(parameterKey,uncertaintyKey,
+    individualPresent?'колея '+index+'-й оси полуприцепа':'общая колея для '+index+'-й оси полуприцепа');
+  }
+  const hasTurningCommand=Array.isArray(states)&&states.some(state=>
+   state&&Number.isFinite(state.steer)&&Math.abs(state.steer)>1e-12
+  );
+  if(hasTurningCommand){
+   check('tractorSteeringTrack','tractorSteeringTrackUncertainty',
+    'расстояние между осями поворота передних колёс');
+  }
+  return {
+   status:errors.length?'incomplete':'bounded-operator-inputs',
+   errors,
+   steeringGeometryRequired:hasTurningCommand,
+   measurementProvenanceVerified:false,
+   note:'Проверены только введённые оператором номиналы и положительные интервалы; источник и фактическая точность измерений не подтверждаются.'
+  };
+ }
+
  function validateVehicleParams(params){
   const errors=[];
   if(!params||typeof params!=='object'){
@@ -2139,5 +2197,5 @@
   };
  }
 
- return Object.freeze({norm,VEHICLE_PARAMETER_LIMITS,VEHICLE_PARAMETER_UNCERTAINTY_MAP,vehicleParameterBoundsFromUncertainties,VEHICLE_VERTICAL_PROFILE_KEYS,vehicleGeometryCalibrationStatus,validateRoadSurface,roadSurfaceElevationRange,verticalRangeOnRoadSurface,validateSuspensionTravel,suspensionTravelStatus,suspensionTravelDisplacementRange,validateVehicleParams,validateTireGroupWidthUncertainty,validateAuxiliaryEnvelopes,validateVehicleVerticalProfiles,verticalRangeFromProfile,vehicleVerticalRange,auxiliaryEnvelopePolygons,trailerAxleTireGroupWidths,trailerAxleTireCenterSpacings,trailerAxleSpacings,trailerAxleSpacingUncertaintyInfo,trailerAxleTracks,trailerAxleOffsets,derivative,rk4,hitchPoint,axlePoint,tractorAxlePoints,trailerAxlePoints,frontWheelSteerAngles,wheelFootprints,trailerAxleDiagnostics,trailerAxleScrubExposure,trailerWheelTrajectoryDiagnostics,wheelTireTrajectoryDiagnostics,vehiclePolygons,mirrorPolygons,vehicleCollisionParts});
+ return Object.freeze({norm,VEHICLE_PARAMETER_LIMITS,VEHICLE_PARAMETER_UNCERTAINTY_MAP,vehicleParameterBoundsFromUncertainties,wheelClearanceGeometryStatus,VEHICLE_VERTICAL_PROFILE_KEYS,vehicleGeometryCalibrationStatus,validateRoadSurface,roadSurfaceElevationRange,verticalRangeOnRoadSurface,validateSuspensionTravel,suspensionTravelStatus,suspensionTravelDisplacementRange,validateVehicleParams,validateTireGroupWidthUncertainty,validateAuxiliaryEnvelopes,validateVehicleVerticalProfiles,verticalRangeFromProfile,vehicleVerticalRange,auxiliaryEnvelopePolygons,trailerAxleTireGroupWidths,trailerAxleTireCenterSpacings,trailerAxleSpacings,trailerAxleSpacingUncertaintyInfo,trailerAxleTracks,trailerAxleOffsets,derivative,rk4,hitchPoint,axlePoint,tractorAxlePoints,trailerAxlePoints,frontWheelSteerAngles,wheelFootprints,trailerAxleDiagnostics,trailerAxleScrubExposure,trailerWheelTrajectoryDiagnostics,wheelTireTrajectoryDiagnostics,vehiclePolygons,mirrorPolygons,vehicleCollisionParts});
 });
