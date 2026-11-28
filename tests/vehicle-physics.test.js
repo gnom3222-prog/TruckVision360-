@@ -1862,7 +1862,7 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
   cabOffset:0.35,cabOffsetUncertainty:0.02,
   cabFront:1.35,cabFrontUncertainty:0.03,
   cabRear:1.05,cabRearUncertainty:0.03,
-  cabWidth:2.55,cabWidthUncertainty:0.03,
+  cabWidth:2.5,cabWidthUncertainty:0.02,
   tireLength:0.72,tireLengthUncertainty:0.02,
   tireWidth:0.44,tireWidthUncertainty:0.02,
   vehicleFootprintUncertainty:0.05,
