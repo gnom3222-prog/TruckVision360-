@@ -898,3 +898,18 @@ The live map now calls `obstacleClearanceGeometryStatus(params, [currentPose])` 
 When the active geometry bounds are present, the live map label is explicitly **nominal current-pose clearance**. That display includes the current footprint/obstacle envelopes and the measurement reserve, but it is not a worst-case parameter-endpoint result. The route planner's separate vehicle-parameter scenario analysis remains the source for route-level sensitivity; its finite endpoint/pairwise screening is still not a continuous guarantee.
 
 The renderer also falls back to body outlines and suppresses wheel/collision overlays if a steering-geometry call throws. This keeps the map responsive without inventing a wheel envelope.
+
+
+## Происхождение камерного измерения ворот (PWA v215)
+
+После успешной регистрации ворот браузерная камера передаёт в симулятор запись `measurementProvenance` версии 1. Она содержит:
+
+- запрос задней камеры `facingMode: environment`, сообщённые браузером facingMode/размер кадра/частоту кадров (не сообщённые поля остаются неизвестными);
+- три отдельных frameId, время фиксации кадра по часам клиента, video.currentTime и разрешение кадра;
+- размеры каждого повтора, локальные оценки чувствительности, размеры и допущения эталона;
+- диапазоны повторяемости и использованную screening-оболочку неопределённости;
+- явные источники ручного ввода для координат центра/курса ворот, допусков привязки и геометрии косяков/перемычки.
+
+Видеокадры, deviceId и метка устройства не сохраняются. Запись хранится только в памяти текущей страницы и доступна через `TruckVisionGetGateMeasurementProvenance()`; она не является подписанным журналом и исчезает после перезагрузки. Если оператор применяет изменённые вручную параметры ворот через настройки, запись помечается как устаревшая и больше не описывает активную конфигурацию.
+
+Это только прослеживаемость введённых данных. Она не подтверждает личность устройства, подлинность измерений, точность размеров эталона, копланарность или независимость трёх кадров. Три разных кадра могут иметь коррелированные ошибки. Если Safari не возвращает facingMode, запись фиксирует, что задняя камера была строго запрошена, но фактический режим не был сообщён браузером. Ни один статус происхождения не заменяет рулетку/лазерный дальномер и полевую проверку.

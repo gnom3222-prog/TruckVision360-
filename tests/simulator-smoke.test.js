@@ -72,6 +72,39 @@ function bootSimulator(options={}){
 }
 
 
+function validGateMeasurementProvenance(){
+ return {
+  schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
+  recordedAt:'2026-11-28T20:00:04.000Z',
+  camera:{requestedFacingMode:'environment',reportedFacingMode:'environment',videoWidth:1920,videoHeight:1080,deviceLabelPresent:false},
+  reference:{referenceWidth:0.297,referenceHeight:0.210,sigmaPixels:2,sigmaReference:0.002},
+  samples:[1,2,3].map(index=>({
+   frameId:index,capturedAt:'2026-11-28T20:00:0'+index+'.000Z',videoTimeSeconds:index,
+   frameWidth:1920,frameHeight:1080,width:3.8+(index-2)*0.002,height:4.1+(index-2)*0.002,
+   sigmaWidth:0.01,sigmaHeight:0.01
+  })),
+  measurement:{
+   width:3.8,height:4.1,sigmaWidth:0.01,sigmaHeight:0.01,
+   nonlinearSensitivityModel:'axis-wise-±1sigma',
+   jointSensitivityModel:'32-row-pairwise-independent-±1σ-plus-all-high-stress-case',
+   jointSensitivityChecks:33,jointMismatchWidth:0.01,jointMismatchHeight:0.01
+  },
+  repeatability:{
+   count:3,withinTolerance:true,meanWidth:3.8,meanHeight:4.1,
+   rangeWidth:0.004,rangeHeight:0.004,sampleStdDevWidth:0.002,sampleStdDevHeight:0.002,
+   widthTolerance:0.02,heightTolerance:0.02,widthEnvelopeBound:0.03,heightEnvelopeBound:0.03,
+   uncertaintyModel:'observed-range-plus-2sigma-screening-not-hard-bound'
+  },
+  mapRegistration:{
+   positionSource:'operator-manual',headingSource:'operator-manual',
+   anchor:{x:14.5,y:-2.25},headingDeg:37,
+   poseUncertainty:{position:0.05,headingDeg:1},
+   jambGeometry:{postWidth:0.25,depth:0.6,postWidthUncertainty:0.02,depthUncertainty:0.03}
+  },
+  imagesStored:false,deviceIdentifiersStored:false,independenceClaimed:false
+ };
+}
+
 function calibrateSyntheticClearanceGeometry(elements){
  const syntheticValues={
   wheelbase:'3.8',hitchOffset:'0.58',kingpinAxles:'6.2',
@@ -657,6 +690,55 @@ test('camera registration atomically applies measured gate pose and enables jamb
  assert.equal(elements.gateLintelCameraHeightUncertainty.value,'0.120');
  assert.equal(elements.gateEnabled.checked,true);
  assert.match(elements.routeAdvice.textContent,/Параметры модели изменены/);
+});
+
+test('camera gate registration records three-frame measurement provenance and invalidates it after manual edits',()=>{
+ const {elements,windowObject}=bootSimulator();
+ const provenance=validGateMeasurementProvenance();
+ const applied=windowObject.TruckVisionApplyGateRegistration({
+  centerX:14.5,centerY:-2.25,clearWidth:3.8,headingDeg:37,widthUncertaintyBound:0.08,
+  clearHeight:4.1,heightUncertaintyBound:0.12,measurementProvenance:provenance
+ });
+ assert.equal(applied,true);
+ const stored=windowObject.TruckVisionGetGateMeasurementProvenance();
+ assert.equal(stored.status,'current');
+ assert.equal(stored.metadata.samples.length,3);
+ assert.equal(stored.metadata.mapRegistration.positionSource,'operator-manual');
+ assert.equal(stored.metadata.imagesStored,false);
+ assert.match(elements.gateMeasurementProvenance.textContent,/3 отдельных кадра/);
+ assert.match(elements.gateMeasurementProvenance.textContent,/вручную/);
+ elements.apply.onclick();
+ assert.equal(windowObject.TruckVisionGetGateMeasurementProvenance().status,'current',
+  'applying unchanged displayed gate values must preserve current provenance');
+ elements.gateWidth.value='3.75';
+ elements.apply.onclick();
+ const stale=windowObject.TruckVisionGetGateMeasurementProvenance();
+ assert.equal(stale.status,'stale-after-manual-edit');
+ assert.ok(stale.staleFields.includes('gateWidth'));
+ assert.match(elements.gateMeasurementProvenance.textContent,/после измерения изменены вручную: gateWidth/);
+});
+
+test('camera gate registration rejects malformed provenance atomically',()=>{
+ const {elements,windowObject}=bootSimulator();
+ const before=[elements.gateWidth.value,elements.gateCenterX.value,elements.gateCenterY.value,elements.gateHeadingDeg.value];
+ const provenance=validGateMeasurementProvenance();
+ provenance.samples=provenance.samples.slice(0,2);
+ const applied=windowObject.TruckVisionApplyGateRegistration({
+  centerX:14.5,centerY:-2.25,clearWidth:3.8,headingDeg:37,widthUncertaintyBound:0.08,
+  clearHeight:4.1,heightUncertaintyBound:0.12,measurementProvenance:provenance
+ });
+ assert.equal(applied,false);
+ assert.deepEqual([elements.gateWidth.value,elements.gateCenterX.value,elements.gateCenterY.value,elements.gateHeadingDeg.value],before);
+ assert.equal(windowObject.TruckVisionGetGateMeasurementProvenance(),null);
+});
+
+test('camera measurement source records capture metadata without storing frames or device identifiers',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'..','camera-measure.js'),'utf8');
+ assert.match(source,/frameId:frameCaptureId,capturedAt:frameCapturedAt,videoTimeSeconds:frameCaptureTime/);
+ assert.match(source,/registration\.measurementProvenance=/);
+ assert.match(source,/gateRepeatabilityComplete=true;\s+const anchor=gateRepeatabilityPose\.anchor/,
+  'a failed registration must seal the three-frame series instead of accepting a fourth sample');
+ assert.match(source,/imagesStored:false,deviceIdentifiersStored:false,independenceClaimed:false/);
 });
 
 test('camera gate registration activates a measured lintel only with explicit thickness and depth',()=>{

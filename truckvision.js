@@ -11,6 +11,15 @@ const ARTICULATION_WARNING_DEG=45;
 const ARTICULATION_STOP_DEMO_DEG=55;
 
 const OPTIONAL_UNMEASURED_SUPPORT_TRACK_KEYS=new Set(['tractorFrontTrack','tractorSteeringTrack','tractorRearTrack','trailerTrack']);
+let gateMeasurementProvenance=null;
+const GATE_MEASUREMENT_SNAPSHOT_KEYS=[
+ 'gateWidth','gateWidthUncertainty','gateCenterX','gateCenterY','gateHeadingDeg',
+ 'gatePostWidth','gateDepth','gatePostWidthUncertainty','gateDepthUncertainty',
+ 'gatePositionUncertainty','gateHeadingUncertaintyDeg','gateLintelEnabled',
+ 'gateLintelClearHeight','gateLintelCameraHeightUncertainty','gateLintelFloorUncertainty',
+ 'gateLintelThickness','gateLintelThicknessUncertainty','gateLintelSpan',
+ 'gateLintelSpanUncertainty','gateLintelDepth','gateLintelDepthUncertainty'
+];
 
 const cfg={
  wheelbase:3.8,
@@ -516,6 +525,14 @@ function readSettings(){
  }
  physics.validateTireGroupWidthUncertainty(candidate).forEach(message=>errors.push(message));
  if(errors.length)return {ok:false,changed:false,errors};
+ if(gateMeasurementProvenance&&gateMeasurementProvenance.status==='current'){
+  const staleFields=GATE_MEASUREMENT_SNAPSHOT_KEYS.filter(key=>!Object.is(candidate[key],gateMeasurementProvenance.snapshot[key]));
+  if(staleFields.length){
+   gateMeasurementProvenance={...gateMeasurementProvenance,status:'stale-after-manual-edit',
+    staleFields,invalidatedAt:new Date().toISOString()};
+   renderGateMeasurementProvenance();
+  }
+ }
  const changed=Object.keys(cfg).some(key=>{
   const before=cfg[key],after=candidate[key];
   if((before&&typeof before==='object')||(after&&typeof after==='object'))return JSON.stringify(before)!==JSON.stringify(after);
@@ -2892,7 +2909,78 @@ function startDrive(direction){
  braking=false;
 }
 
+function validateGateMeasurementProvenance(provenance){
+ if(!provenance||typeof provenance!=='object'||provenance.schemaVersion!==1||
+    provenance.source!=='browser-camera'||provenance.method!=='planar-homography-four-corner-reference'||
+    !Number.isFinite(Date.parse(provenance.recordedAt)))return false;
+ const camera=provenance.camera,reference=provenance.reference;
+ if(!camera||camera.requestedFacingMode!=='environment'||
+    (camera.reportedFacingMode&&camera.reportedFacingMode!=='environment')||
+    !Number.isFinite(camera.videoWidth)||camera.videoWidth<=0||
+    !Number.isFinite(camera.videoHeight)||camera.videoHeight<=0||
+    typeof camera.deviceLabelPresent!=='boolean')return false;
+ if(!reference||![reference.referenceWidth,reference.referenceHeight,reference.sigmaPixels,reference.sigmaReference].every(Number.isFinite)||
+    reference.referenceWidth<=0||reference.referenceHeight<=0||reference.sigmaPixels<0.5||reference.sigmaReference<=0)return false;
+ if(!Array.isArray(provenance.samples)||provenance.samples.length!==3)return false;
+ let previousFrameId=0,previousVideoTime=-Infinity;
+ for(const sample of provenance.samples){
+  if(!sample||!Number.isInteger(sample.frameId)||sample.frameId<=previousFrameId||
+     !Number.isFinite(Date.parse(sample.capturedAt))||
+     !Number.isFinite(sample.videoTimeSeconds)||sample.videoTimeSeconds<=previousVideoTime+0.005||
+     ![sample.frameWidth,sample.frameHeight,sample.width,sample.height,sample.sigmaWidth,sample.sigmaHeight].every(Number.isFinite)||
+     sample.frameWidth<=0||sample.frameHeight<=0||sample.width<=0||sample.height<=0||sample.sigmaWidth<=0||sample.sigmaHeight<=0)return false;
+  previousFrameId=sample.frameId;previousVideoTime=sample.videoTimeSeconds;
+ }
+ const measurement=provenance.measurement,repeatability=provenance.repeatability;
+ if(!measurement||![measurement.width,measurement.height,measurement.sigmaWidth,measurement.sigmaHeight,
+    measurement.jointMismatchWidth,measurement.jointMismatchHeight].every(Number.isFinite)||
+    measurement.width<=0||measurement.height<=0||measurement.sigmaWidth<=0||measurement.sigmaHeight<=0||
+    measurement.jointSensitivityChecks!==33||typeof measurement.jointSensitivityModel!=='string')return false;
+ if(!repeatability||repeatability.count!==3||repeatability.withinTolerance!==true||
+    ![repeatability.meanWidth,repeatability.meanHeight,repeatability.rangeWidth,repeatability.rangeHeight,
+      repeatability.widthTolerance,repeatability.heightTolerance,repeatability.widthEnvelopeBound,
+      repeatability.heightEnvelopeBound].every(Number.isFinite)||
+    repeatability.widthTolerance<=0||repeatability.heightTolerance<=0||
+    repeatability.widthEnvelopeBound<=0||repeatability.heightEnvelopeBound<=0)return false;
+ const map=provenance.mapRegistration;
+ if(!map||map.positionSource!=='operator-manual'||map.headingSource!=='operator-manual'||
+    !map.anchor||![map.anchor.x,map.anchor.y,map.headingDeg].every(Number.isFinite)||
+    !map.poseUncertainty||!Number.isFinite(map.poseUncertainty.position)||map.poseUncertainty.position<=0||
+    !Number.isFinite(map.poseUncertainty.headingDeg)||map.poseUncertainty.headingDeg<=0||
+    !map.jambGeometry||![map.jambGeometry.postWidth,map.jambGeometry.depth,
+      map.jambGeometry.postWidthUncertainty,map.jambGeometry.depthUncertainty].every(Number.isFinite)||
+    map.jambGeometry.postWidth<=0||map.jambGeometry.depth<=0||
+    map.jambGeometry.postWidthUncertainty<=0||map.jambGeometry.depthUncertainty<=0)return false;
+ return provenance.imagesStored===false&&provenance.deviceIdentifiersStored===false&&provenance.independenceClaimed===false;
+}
+
+function snapshotGateMeasurementSettings(){
+ return Object.fromEntries(GATE_MEASUREMENT_SNAPSHOT_KEYS.map(key=>{
+  const input=$(key);
+  const value=key==='gateLintelEnabled'?!!(input&&input.checked):input?Number(input.value):cfg[key];
+  return [key,value];
+ }));
+}
+
+function renderGateMeasurementProvenance(){
+ const output=$('gateMeasurementProvenance');
+ if(!output)return;
+ if(!gateMeasurementProvenance){
+  output.textContent='Происхождение измерения не записано. Текущие параметры ворот могут быть введены вручную; источник и точность не подтверждены.';
+  return;
+ }
+ const metadata=gateMeasurementProvenance.metadata;
+ if(gateMeasurementProvenance.status==='stale-after-manual-edit'){
+  output.textContent='Историческая запись камеры от '+metadata.recordedAt+': после измерения изменены вручную: '+gateMeasurementProvenance.staleFields.join(', ')+'. Эта запись больше не описывает текущие параметры ворот; повторите камерное измерение, если нужна новая привязка.';
+  return;
+ }
+ const reported=metadata.camera.reportedFacingMode||'не сообщено браузером';
+ output.textContent='Источник: браузерная камера, запрошена задняя камера; getSettings(): '+reported+'. Серия: 3 отдельных кадра, диапазон ширины '+metadata.repeatability.rangeWidth.toFixed(3)+' м, высоты '+metadata.repeatability.rangeHeight.toFixed(3)+' м. Центр, курс, толщина и глубина косяков введены вручную. Запись '+metadata.recordedAt+'. Метаданные не удостоверяют точность; кадры и идентификаторы устройства не сохраняются.';
+}
+
 function applyCameraGateRegistration(registration){
+ const measurementProvenance=registration&&registration.measurementProvenance;
+ if(measurementProvenance!==undefined&&!validateGateMeasurementProvenance(measurementProvenance))return false;
  const centerX=registration&&registration.centerX;
  const centerY=registration&&registration.centerY;
  const clearWidth=registration&&registration.clearWidth;
@@ -2987,11 +3075,17 @@ function applyCameraGateRegistration(registration){
  $('gateLintelClearHeight').value=clearHeight.toFixed(3);
  $('gateLintelCameraHeightUncertainty').value=heightUncertaintyBound.toFixed(3);
  $('gateEnabled').checked=true;
+ gateMeasurementProvenance=measurementProvenance?{
+  status:'current',metadata:measurementProvenance,
+  snapshot:snapshotGateMeasurementSettings()
+ }:null;
+ renderGateMeasurementProvenance();
  invalidateRouteForSettingsChange();
  draw();
  return true;
 }
 window.TruckVisionApplyGateRegistration=applyCameraGateRegistration;
+window.TruckVisionGetGateMeasurementProvenance=()=>gateMeasurementProvenance?JSON.parse(JSON.stringify(gateMeasurementProvenance)):null;
 
 function applyCameraObstacleRegistration(measurement,anchor,headingRadians,name,poseUncertainty,repeatability,verticalMeasurement){
  const sigmaWidth=Number(measurement?.sigmaWidth);

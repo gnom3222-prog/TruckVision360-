@@ -313,6 +313,7 @@ main{padding:8px 8px calc(94px + env(safe-area-inset-bottom))}.cockpit{padding:8
 <div><label for="measurementUncertainty">Доп. резерв зазора с каждой стороны, м</label><input id="measurementUncertainty" type="number" min="0" max="2" value="0.15" step="0.05"></div>
 </div>
 <label for="gateEnabled"><input id="gateEnabled" type="checkbox"> Учитывать косяки ворот как реальные препятствия на карте маршрута</label>
+<p id="gateMeasurementProvenance" class="small" role="status" aria-live="polite">Происхождение измерения не записано. Текущие параметры ворот могут быть введены вручную; источник и точность не подтверждены.</p>
 <div class="grid">
 <div><label for="gateCenterX">Центр проёма X на карте, м</label><input id="gateCenterX" type="number" value="12" step="0.1"></div>
 <div><label for="gateCenterY">Центр проёма Y на карте, м</label><input id="gateCenterY" type="number" value="0" step="0.1"></div>
@@ -560,10 +561,10 @@ main{padding:8px 8px calc(94px + env(safe-area-inset-bottom))}.cockpit{padding:8
 <script src="vehicle-physics.js?v=20261128-14"></script>
 <script src="articulated-planner.js?v=20261128-6"></script>
 <script src="sensor-perception.js?v=20261126-2"></script>
-<script src="truckvision.js?v=20261128-26"></script>
+<script src="truckvision.js?v=20261128-28"></script>
 <script src="voice.js?v=20261123-4"></script>
 <script src="camera-geometry.js?v=20261128-7"></script>
-<script src="camera-measure.js?v=20261128-4"></script>
+<script src="camera-measure.js?v=20261128-5"></script>
 
 <script>
 // App-style section navigation. Existing controls remain in the DOM with their IDs.

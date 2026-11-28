@@ -807,3 +807,13 @@
 - [ ] Inspect `TruckVisionGetClearanceDiagnostics()`: all three part clearances must be non-finite and have `clearanceScope: "not-calculated"` while active geometry bounds are incomplete.
 - [ ] After entering the required positive geometry bounds, confirm the map label changes to **НОМИНАЛЬНЫЙ ЗАЗОР**. Do not interpret this instantaneous value as worst-case parameter sensitivity; inspect the separate route scenario report.
 - [ ] Clear or invalidate the steering-pivot measurement while an old route/steering state is present. The map must remain responsive, suppress unverified wheel/collision overlays, and keep virtual playback blocked.
+
+
+## Происхождение измерения ворот и инвалидирование записи (PWA v216)
+
+- [ ] На HTTPS в Safari нажать «Включить камеру» и подтвердить разрешение; убедиться, что запрошена задняя камера `environment`. Если браузер не сообщает facingMode, это должно быть явно отмечено как «не сообщено», а не как подтверждённое устройство.
+- [ ] Выполнить три отдельных измерения на новых зафиксированных кадрах. После регистрации проверить `TruckVisionGetGateMeasurementProvenance()`: schemaVersion 1, source `browser-camera`, ровно три возрастающих frameId/videoTimeSeconds и три временные метки.
+- [ ] Проверить, что запись содержит размеры/допущения эталона, диапазон повторяемости, сообщённые параметры видеопотока и явно ручные источники центра/курса/косяков.
+- [ ] Убедиться, что запись не содержит кадры, deviceId или метку камеры и что после перезагрузки страницы она отсутствует: provenance хранится только в памяти вкладки.
+- [ ] Изменить ширину или положение ворот в настройках и нажать «Применить». Запись должна получить статус `stale-after-manual-edit`, перечислить изменённые поля и не представляться источником текущих значений.
+- [ ] Повторить три измерения и сравнить ширину/высоту с рулеткой или лазерным дальномером. Сохранить реальные результаты отдельно; автоматическая запись не доказывает точность или независимость кадров.
