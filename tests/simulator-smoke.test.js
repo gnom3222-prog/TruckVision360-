@@ -774,6 +774,10 @@ test('camera obstacle registration rejects inconsistent provenance without addin
   provenance=>{provenance.samples[1].capturedAt=provenance.samples[0].capturedAt;},
   provenance=>{provenance.samples[2].frameWidth=1280;},
   provenance=>{provenance.repeatability.meanWidth+=0.1;},
+  provenance=>{provenance.measurement.jointMismatchWidth+=0.1;},
+  provenance=>{provenance.measurement.jointSensitivityModel='unrelated-model';},
+  provenance=>{provenance.reference.sigmaPixels=21;},
+  provenance=>{provenance.camera.reportedWidth=0;},
   provenance=>{provenance.mapRegistration.anchor.x+=0.1;},
   provenance=>{provenance.verticalMeasurement.height+=0.1;}
  ];
@@ -784,6 +788,33 @@ test('camera obstacle registration rejects inconsistent provenance without addin
   assert.equal(windowObject.TruckVisionAddCameraObstacle(measurement,anchor,heading,name,poseUncertainty,repeatability,verticalMeasurement,provenance),false);
   assert.equal(windowObject.TruckVisionGetCameraObstacleProvenance().length,0);
  }
+});
+
+test('camera obstacle registration rejects joint sensitivity mismatch above the 25 percent screening threshold',()=>{
+ const {windowObject}=bootSimulator();
+ const readings=[
+  {width:2,height:1,sigmaWidth:0.01,sigmaHeight:0.01},
+  {width:2.005,height:1.004,sigmaWidth:0.012,sigmaHeight:0.012},
+  {width:1.998,height:0.998,sigmaWidth:0.011,sigmaHeight:0.011}
+ ];
+ const repeatability=cameraGeometry.summarizeRepeatability(readings,{widthTolerance:0.02,heightTolerance:0.02});
+ const measurement={
+  ...readings[2],conditioningWarning:false,shapeWarning:false,
+  nonlinearSensitivityAvailable:true,nonlinearWarning:false,
+  nonlinearSensitivityModel:'axis-wise-±1sigma',
+  jointSensitivityAvailable:true,jointSensitivityChecks:33,jointSensitivityFailure:null,
+  jointSensitivityModel:'32-row-pairwise-independent-±1σ-plus-all-high-stress-case',
+  jointMismatchWidth:0.30,jointMismatchHeight:0.01
+ };
+ const anchor={x:3,y:4},heading=Math.PI/2,name='Опорный столб';
+ const poseUncertainty={positionX:0.1,positionY:0.15,headingDeg:2};
+ const verticalMeasurement={
+  height:2.5,heightUncertainty:0.03,baseDatumUncertainty:0.02,totalUncertainty:0.05,
+  datum:'local-road-surface',source:'manual-independent-measurement',confirmed:true
+ };
+ const provenance=validCameraObstacleMeasurementProvenance({measurement,readings,repeatability,anchor,headingRadians:heading,name,poseUncertainty,verticalMeasurement});
+ assert.equal(windowObject.TruckVisionAddCameraObstacle(measurement,anchor,heading,name,poseUncertainty,repeatability,verticalMeasurement,provenance),false);
+ assert.equal(windowObject.TruckVisionGetCameraObstacleProvenance().length,0);
 });
 
 test('camera registration atomically applies measured gate pose and enables jamb obstacles',()=>{
