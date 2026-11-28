@@ -96,6 +96,14 @@
   'tractorRearTireGroupWidth','trailerTireGroupWidth',
   'trailerAxle1TireGroupWidth','trailerAxle2TireGroupWidth','trailerAxle3TireGroupWidth'
  ]);
+ function hasIndividualTrailerTireGroupGeometry(params,index){
+  const spacing=params&&params['trailerAxle'+index+'TireCenterSpacing'];
+  const width=params&&params['trailerAxle'+index+'TireGroupWidth'];
+  return (Number.isFinite(spacing)&&spacing>0)||(Number.isFinite(width)&&width>0);
+ }
+ function usesCommonTrailerTireGroupWidth(params){
+  return [1,2,3].some(index=>!hasIndividualTrailerTireGroupGeometry(params,index));
+ }
  function vehicleParameterBoundsFromUncertainties(params){
   if(!params||typeof params!=='object'||Array.isArray(params)){
    throw new Error('Для построения диапазонов неопределённости нужны параметры автопоезда.');
@@ -112,6 +120,7 @@
    if(parameterKey==='trailerTrack'&&[1,2,3].every(index=>
       Number.isFinite(params['trailerAxle'+index+'Track'])&&params['trailerAxle'+index+'Track']>0
    ))continue;
+   if(parameterKey==='trailerTireGroupWidth'&&!usesCommonTrailerTireGroupWidth(params))continue;
    const nominal=params[parameterKey];
    const limits=VEHICLE_PARAMETER_LIMITS[parameterKey];
    if(!Number.isFinite(nominal)||!limits){
@@ -216,6 +225,7 @@
    ['trailerAxle3TireGroupWidth','trailerAxle3TireGroupWidthUncertainty','группы шин 3-й оси полуприцепа','trailerAxle3TireCenterSpacing','trailerAxle3TireCenterSpacingUncertainty']
   ];
   groups.forEach(([widthKey,uncertaintyKey,label,pairSpacingKey,pairUncertaintyKey])=>{
+   if(widthKey==='trailerTireGroupWidth'&&!usesCommonTrailerTireGroupWidth(params))return;
    const width=Number.isFinite(params[widthKey])?params[widthKey]:0;
    const uncertainty=Number.isFinite(params[uncertaintyKey])?params[uncertaintyKey]:0;
    if(pairSpacingKey&&Number.isFinite(params[pairSpacingKey])&&params[pairSpacingKey]>0){
@@ -795,8 +805,8 @@
   }else if(params&&params.tractorRearTireGroupWidth>0){
    check('tractorRearTireGroupWidth','tractorRearTireGroupWidthUncertainty','ширина группы задних шин тягача');
   }
-  if(params&&params.trailerTireGroupWidth>0){
-   check('trailerTireGroupWidth','trailerTireGroupWidthUncertainty','ширина группы шин полуприцепа');
+  if(params&&params.trailerTireGroupWidth>0&&usesCommonTrailerTireGroupWidth(params)){
+   check('trailerTireGroupWidth','trailerTireGroupWidthUncertainty','ширина общей группы шин полуприцепа');
   }
   for(let index=1;index<=3;index++){
    const spacingKey='trailerAxle'+index+'TireCenterSpacing';
@@ -939,7 +949,7 @@
    ['tractorRearTireCenterSpacingUncertainty','tractorRearTireGroupWidthUncertainty'],
    'Сдвоенная группа задней оси тягача'
   );
-  const commonTrailerGroup=positive('trailerTireGroupWidth');
+  const commonTrailerGroup=usesCommonTrailerTireGroupWidth(params)&&positive('trailerTireGroupWidth');
   for(let index=1;index<=3;index++){
    const spacingKey='trailerAxle'+index+'TireCenterSpacing';
    const widthKey='trailerAxle'+index+'TireGroupWidth';
