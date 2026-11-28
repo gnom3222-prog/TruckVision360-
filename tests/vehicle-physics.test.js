@@ -1115,7 +1115,7 @@ test('trajectory scrub exposure integrates spacing-only uncertainty bounds and p
 const tirePathParams={
  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
- tractorFrontTrack:2.05,tractorRearTrack:2.05,trailerTrack:2.11,
+ tractorFrontTrack:2.05,tractorSteeringTrack:2.05,tractorRearTrack:2.05,trailerTrack:2.11,
  tireLength:0.72,tireWidth:0.32,
  tractorRearTireCenterSpacing:0.36,
  trailerAxle1TireCenterSpacing:0.36,
