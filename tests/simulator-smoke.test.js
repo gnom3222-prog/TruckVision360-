@@ -84,7 +84,7 @@ function validGateMeasurementProvenance(){
    sigmaWidth:0.01,sigmaHeight:0.01
   })),
   measurement:{
-   width:3.8,height:4.1,sigmaWidth:0.01,sigmaHeight:0.01,
+   width:3.802,height:4.102,sigmaWidth:0.01,sigmaHeight:0.01,
    nonlinearSensitivityModel:'axis-wise-±1sigma',
    jointSensitivityModel:'32-row-pairwise-independent-±1σ-plus-all-high-stress-case',
    jointSensitivityChecks:33,jointMismatchWidth:0.01,jointMismatchHeight:0.01
@@ -92,14 +92,15 @@ function validGateMeasurementProvenance(){
   repeatability:{
    count:3,withinTolerance:true,meanWidth:3.8,meanHeight:4.1,
    rangeWidth:0.004,rangeHeight:0.004,sampleStdDevWidth:0.002,sampleStdDevHeight:0.002,
-   widthTolerance:0.02,heightTolerance:0.02,widthEnvelopeBound:0.03,heightEnvelopeBound:0.03,
-   uncertaintyModel:'observed-range-plus-2sigma-screening-not-hard-bound'
+   widthTolerance:0.02,heightTolerance:0.02,widthEnvelopeBound:0.08,heightEnvelopeBound:0.12,
+   uncertaintyModel:'observed-range-plus-per-frame-2sigma-screening'
   },
   mapRegistration:{
    positionSource:'operator-manual',headingSource:'operator-manual',
    anchor:{x:14.5,y:-2.25},headingDeg:37,
    poseUncertainty:{position:0.05,headingDeg:1},
-   jambGeometry:{postWidth:0.25,depth:0.6,postWidthUncertainty:0.02,depthUncertainty:0.03}
+   jambGeometry:{postWidth:0.25,depth:0.6,postWidthUncertainty:0.02,depthUncertainty:0.03},
+   lintelGeometry:{enabled:false}
   },
   imagesStored:false,deviceIdentifiersStored:false,independenceClaimed:false
  };
@@ -716,6 +717,27 @@ test('camera gate registration records three-frame measurement provenance and in
  assert.equal(stale.status,'stale-after-manual-edit');
  assert.ok(stale.staleFields.includes('gateWidth'));
  assert.match(elements.gateMeasurementProvenance.textContent,/после измерения изменены вручную: gateWidth/);
+});
+
+test('camera gate provenance rejects inconsistent timestamps, frame dimensions, aggregates and map registration',()=>{
+ const makeRegistration=provenance=>({
+  centerX:14.5,centerY:-2.25,clearWidth:3.8,headingDeg:37,widthUncertaintyBound:0.08,
+  clearHeight:4.1,heightUncertaintyBound:0.12,measurementProvenance:provenance
+ });
+ const cases=[
+  provenance=>{provenance.samples[1].capturedAt=provenance.samples[0].capturedAt;},
+  provenance=>{provenance.samples[2].frameWidth=1280;},
+  provenance=>{provenance.repeatability.meanWidth+=0.1;},
+  provenance=>{provenance.mapRegistration.anchor.x+=0.1;}
+ ];
+ for(const mutate of cases){
+  const {elements,windowObject}=bootSimulator();
+  const provenance=validGateMeasurementProvenance();
+  mutate(provenance);
+  assert.equal(windowObject.TruckVisionApplyGateRegistration(makeRegistration(provenance)),false);
+  assert.equal(windowObject.TruckVisionGetGateMeasurementProvenance(),null);
+  assert.equal(elements.gateWidth.value,'3.50','invalid provenance must not partially update gate settings');
+ }
 });
 
 test('camera gate registration rejects malformed provenance atomically',()=>{

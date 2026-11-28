@@ -2913,6 +2913,7 @@ function validateGateMeasurementProvenance(provenance){
  if(!provenance||typeof provenance!=='object'||provenance.schemaVersion!==1||
     provenance.source!=='browser-camera'||provenance.method!=='planar-homography-four-corner-reference'||
     !Number.isFinite(Date.parse(provenance.recordedAt)))return false;
+ const recordedAt=Date.parse(provenance.recordedAt);
  const camera=provenance.camera,reference=provenance.reference;
  if(!camera||camera.requestedFacingMode!=='environment'||
     (camera.reportedFacingMode&&camera.reportedFacingMode!=='environment')||
@@ -2922,26 +2923,52 @@ function validateGateMeasurementProvenance(provenance){
  if(!reference||![reference.referenceWidth,reference.referenceHeight,reference.sigmaPixels,reference.sigmaReference].every(Number.isFinite)||
     reference.referenceWidth<=0||reference.referenceHeight<=0||reference.sigmaPixels<0.5||reference.sigmaReference<=0)return false;
  if(!Array.isArray(provenance.samples)||provenance.samples.length!==3)return false;
- let previousFrameId=0,previousVideoTime=-Infinity;
+ let previousFrameId=0,previousVideoTime=-Infinity,previousCapturedAt=-Infinity;
  for(const sample of provenance.samples){
+  const capturedAt=sample&&Date.parse(sample.capturedAt);
   if(!sample||!Number.isInteger(sample.frameId)||sample.frameId<=previousFrameId||
-     !Number.isFinite(Date.parse(sample.capturedAt))||
+     !Number.isFinite(capturedAt)||capturedAt<=previousCapturedAt||
      !Number.isFinite(sample.videoTimeSeconds)||sample.videoTimeSeconds<=previousVideoTime+0.005||
      ![sample.frameWidth,sample.frameHeight,sample.width,sample.height,sample.sigmaWidth,sample.sigmaHeight].every(Number.isFinite)||
-     sample.frameWidth<=0||sample.frameHeight<=0||sample.width<=0||sample.height<=0||sample.sigmaWidth<=0||sample.sigmaHeight<=0)return false;
-  previousFrameId=sample.frameId;previousVideoTime=sample.videoTimeSeconds;
+     sample.frameWidth!==camera.videoWidth||sample.frameHeight!==camera.videoHeight||
+     sample.width<=0||sample.height<=0||sample.sigmaWidth<=0||sample.sigmaHeight<=0)return false;
+  previousFrameId=sample.frameId;previousVideoTime=sample.videoTimeSeconds;previousCapturedAt=capturedAt;
  }
+ if(recordedAt<previousCapturedAt)return false;
  const measurement=provenance.measurement,repeatability=provenance.repeatability;
  if(!measurement||![measurement.width,measurement.height,measurement.sigmaWidth,measurement.sigmaHeight,
     measurement.jointMismatchWidth,measurement.jointMismatchHeight].every(Number.isFinite)||
     measurement.width<=0||measurement.height<=0||measurement.sigmaWidth<=0||measurement.sigmaHeight<=0||
-    measurement.jointSensitivityChecks!==33||typeof measurement.jointSensitivityModel!=='string')return false;
+    measurement.jointMismatchWidth<0||measurement.jointMismatchHeight<0||
+    typeof measurement.nonlinearSensitivityModel!=='string'||!measurement.nonlinearSensitivityModel||
+    measurement.jointSensitivityChecks!==33||typeof measurement.jointSensitivityModel!=='string'||!measurement.jointSensitivityModel)return false;
+ const lastSample=provenance.samples[2];
+ const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-8;
+ if(!close(measurement.width,lastSample.width)||!close(measurement.height,lastSample.height)||
+    !close(measurement.sigmaWidth,lastSample.sigmaWidth)||!close(measurement.sigmaHeight,lastSample.sigmaHeight))return false;
  if(!repeatability||repeatability.count!==3||repeatability.withinTolerance!==true||
     ![repeatability.meanWidth,repeatability.meanHeight,repeatability.rangeWidth,repeatability.rangeHeight,
+      repeatability.sampleStdDevWidth,repeatability.sampleStdDevHeight,
       repeatability.widthTolerance,repeatability.heightTolerance,repeatability.widthEnvelopeBound,
       repeatability.heightEnvelopeBound].every(Number.isFinite)||
+    repeatability.rangeWidth<0||repeatability.rangeHeight<0||
+    repeatability.sampleStdDevWidth<0||repeatability.sampleStdDevHeight<0||
     repeatability.widthTolerance<=0||repeatability.heightTolerance<=0||
     repeatability.widthEnvelopeBound<=0||repeatability.heightEnvelopeBound<=0)return false;
+ const stats=key=>{
+  const values=provenance.samples.map(sample=>sample[key]);
+  const mean=values.reduce((sum,value)=>sum+value,0)/values.length;
+  const variance=values.reduce((sum,value)=>sum+(value-mean)**2,0)/(values.length-1);
+  return {mean,range:Math.max(...values)-Math.min(...values),sampleStdDev:Math.sqrt(variance)};
+ };
+ const width=stats('width'),height=stats('height');
+ const expectedWidthEnvelope=Math.max(...provenance.samples.map(sample=>Math.abs(sample.width-width.mean)+2*sample.sigmaWidth));
+ const expectedHeightEnvelope=Math.max(...provenance.samples.map(sample=>Math.abs(sample.height-height.mean)+2*sample.sigmaHeight));
+ if(!close(repeatability.meanWidth,width.mean)||!close(repeatability.meanHeight,height.mean)||
+    !close(repeatability.rangeWidth,width.range)||!close(repeatability.rangeHeight,height.range)||
+    !close(repeatability.sampleStdDevWidth,width.sampleStdDev)||!close(repeatability.sampleStdDevHeight,height.sampleStdDev)||
+    repeatability.widthEnvelopeBound+1e-8<expectedWidthEnvelope||
+    repeatability.heightEnvelopeBound+1e-8<expectedHeightEnvelope)return false;
  const map=provenance.mapRegistration;
  if(!map||map.positionSource!=='operator-manual'||map.headingSource!=='operator-manual'||
     !map.anchor||![map.anchor.x,map.anchor.y,map.headingDeg].every(Number.isFinite)||
@@ -2950,10 +2977,20 @@ function validateGateMeasurementProvenance(provenance){
     !map.jambGeometry||![map.jambGeometry.postWidth,map.jambGeometry.depth,
       map.jambGeometry.postWidthUncertainty,map.jambGeometry.depthUncertainty].every(Number.isFinite)||
     map.jambGeometry.postWidth<=0||map.jambGeometry.depth<=0||
-    map.jambGeometry.postWidthUncertainty<=0||map.jambGeometry.depthUncertainty<=0)return false;
+    map.jambGeometry.postWidthUncertainty<=0||map.jambGeometry.depthUncertainty<=0||
+    !map.lintelGeometry||typeof map.lintelGeometry.enabled!=='boolean')return false;
+ if(map.lintelGeometry.enabled&&(
+    map.lintelGeometry.alignmentConfirmed!==true||
+    ![map.lintelGeometry.floorDatumUncertainty,map.lintelGeometry.thickness,
+      map.lintelGeometry.thicknessUncertainty,map.lintelGeometry.span,
+      map.lintelGeometry.spanUncertainty,map.lintelGeometry.depth,
+      map.lintelGeometry.depthUncertainty].every(Number.isFinite)||
+    map.lintelGeometry.floorDatumUncertainty<=0||map.lintelGeometry.thickness<=0||
+    map.lintelGeometry.thicknessUncertainty<=0||map.lintelGeometry.span<=0||
+    map.lintelGeometry.spanUncertainty<=0||map.lintelGeometry.depth<=0||
+    map.lintelGeometry.depthUncertainty<=0))return false;
  return provenance.imagesStored===false&&provenance.deviceIdentifiersStored===false&&provenance.independenceClaimed===false;
 }
-
 function snapshotGateMeasurementSettings(){
  return Object.fromEntries(GATE_MEASUREMENT_SNAPSHOT_KEYS.map(key=>{
   const input=$(key);
@@ -3014,6 +3051,32 @@ function applyCameraGateRegistration(registration){
   depth:readGateSetting('gateLintelDepth','gateLintelDepth'),
   depthUncertainty:readGateSetting('gateLintelDepthUncertainty','gateLintelDepthUncertainty')
  }:null;
+ if(measurementProvenance){
+  const map=measurementProvenance.mapRegistration;
+  const repeatability=measurementProvenance.repeatability;
+  const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-8;
+  const angleDifference=((map.headingDeg-headingDeg+540)%360)-180;
+  if(!close(map.anchor.x,centerX)||!close(map.anchor.y,centerY)||
+     Math.abs(angleDifference)>1e-8||
+     !close(repeatability.meanWidth,clearWidth)||!close(repeatability.meanHeight,clearHeight)||
+     !close(repeatability.widthEnvelopeBound,widthUncertaintyBound)||
+     !close(repeatability.heightEnvelopeBound,heightUncertaintyBound)||
+     !close(map.poseUncertainty.position,positionUncertainty)||
+     !close(map.poseUncertainty.headingDeg,headingUncertaintyDeg)||
+     !close(map.jambGeometry.postWidth,postWidth)||!close(map.jambGeometry.depth,depth)||
+     !close(map.jambGeometry.postWidthUncertainty,postWidthUncertainty)||
+     !close(map.jambGeometry.depthUncertainty,depthUncertainty)||
+     map.lintelGeometry.enabled!==lintelEnabled)return false;
+  if(lintelEnabled&&(
+     map.lintelGeometry.alignmentConfirmed!==lintelAlignmentConfirmed||
+     !close(map.lintelGeometry.floorDatumUncertainty,lintel.floorDatumUncertainty)||
+     !close(map.lintelGeometry.thickness,lintel.thickness)||
+     !close(map.lintelGeometry.thicknessUncertainty,lintel.thicknessUncertainty)||
+     !close(map.lintelGeometry.span,lintel.span)||
+     !close(map.lintelGeometry.spanUncertainty,lintel.spanUncertainty)||
+     !close(map.lintelGeometry.depth,lintel.depth)||
+     !close(map.lintelGeometry.depthUncertainty,lintel.depthUncertainty)))return false;
+ }
  if(lintelEnabled&&!lintelAlignmentConfirmed)return false;
  if(![centerX,centerY,clearWidth,headingDeg,widthUncertaintyBound,
       postWidth,depth,postWidthUncertainty,depthUncertainty,positionUncertainty,headingUncertaintyDeg].every(Number.isFinite)||
