@@ -1133,7 +1133,8 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   (routeObstacles.length?
    {status:'diagnostic-unavailable',errors:['Проверка измеренных колей недоступна.']}:
    {status:'not-required',errors:[]});
- if(routeObstacles.length&&wheelTrackCalibration.errors.length){
+ const wheelTrackCalibrationIncomplete=routeObstacles.length>0&&wheelTrackCalibration.errors.length>0;
+ if(wheelTrackCalibrationIncomplete){
   clearanceError='измеренная геометрия колёс не подтверждена: '+wheelTrackCalibration.errors.join(' ');
  }
  let previousGear=path[0]?.gear||1,previousSteer=path[0]?.steer||0;
@@ -1238,7 +1239,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  const turns=gearChanges+steeringChanges+initialSteeringActions;
  const clearanceByPart=Array.isArray(trajectoryClearance?.parts)?trajectoryClearance.parts:[];
  const partLowerBounds=clearanceByPart.map(part=>part.minimumClearanceLowerBound).filter(Number.isFinite);
- const clearanceForAssessment=routeObstacles.length&&wheelTrackCalibration.errors.length?
+ const clearanceForAssessment=wheelTrackCalibrationIncomplete?
   NaN:Math.min(minClearance,minimumClearanceLowerBound,...partLowerBounds,...wheelLowerBounds);
  const limitingPartClearance=clearanceByPart.reduce((best,part)=>
   !best||part.minimumClearanceLowerBound<best.minimumClearanceLowerBound?part:best,null);
@@ -1397,7 +1398,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   clearanceByPart,limitingPartClearance,trajectoryClearance,sweptClearanceDetail,clearanceError,
   wheelClearance,limitingWheelClearance,wheelClearanceError,intermediateWheelContact,wheelClearanceIncomplete,
   wheelClearanceSpacingUncertaintyIncomplete,
-  vehicleGeometryCalibration,wheelTrackCalibration,
+  vehicleGeometryCalibration,wheelTrackCalibration,wheelTrackCalibrationIncomplete,
   gearTransitionEvents:Array.isArray(wheelClearance?.temporalEvents)?wheelClearance.temporalEvents:[],
   timeModelComplete:false,totalDurationSeconds:null,
   collision,reached,finalHeadingErrorDeg,finalArticulationDeg,clearanceInsufficient,articulationBlocked,reasons};
@@ -3281,7 +3282,7 @@ $('alternativeRouteSelect').onchange=()=>{
    detail?.kind==='sampled-pose'?'поза '+Number(detail.distanceAlongRoute).toFixed(1)+' м':'положение не определено';
   return part.vehiclePart+': '+lower+', '+obstacleText+', '+location;
  }).join('; ');
- $('difficultyAdvice').textContent='Сложность: '+routeAssessment.level+'. Длина '+routeAssessment.length.toFixed(1)+' м; пиковый угол сочленения '+routeAssessment.maxBeta.toFixed(1)+'°; минимальный эффективный зазор '+(Number.isFinite(routeAssessment.effectiveClearance)?routeAssessment.effectiveClearance.toFixed(2)+' м':'не определён')+'. Зазоры по частям вдоль маршрута: '+selectedPartClearanceText+'. '+wheelClearanceSummaryText(routeAssessment)+'. '+wheelTrackSummaryText(routeAssessment)+'. Причины: '+routeAssessment.reasons.join('; ')+'. '+(passed?'Автопроезд разрешён только в виртуальной модели.':'Автопроезд остаётся заблокирован.');
+ $('difficultyAdvice').textContent='Сложность: '+routeAssessment.level+'. Длина '+routeAssessment.length.toFixed(1)+' м; пиковый угол сочленения '+routeAssessment.maxBeta.toFixed(1)+'°; минимальный эффективный зазор '+(routeAssessment.wheelTrackCalibrationIncomplete?'не определён':(Number.isFinite(routeAssessment.effectiveClearance)?routeAssessment.effectiveClearance.toFixed(2)+' м':'не определён'))+'. Зазоры по частям вдоль маршрута: '+selectedPartClearanceText+'. '+wheelClearanceSummaryText(routeAssessment)+'. '+wheelTrackSummaryText(routeAssessment)+'. Причины: '+routeAssessment.reasons.join('; ')+'. '+(passed?'Автопроезд разрешён только в виртуальной модели.':'Автопроезд остаётся заблокирован.');
  const selectedRecommendation=planner.recommendStart(plannedRoute);
  updateRecommendationCard({
   status:'Вариант '+(index+1)+' выбран',
@@ -3290,7 +3291,7 @@ $('alternativeRouteSelect').onchange=()=>{
   turn:selectedRecommendation.firstTurn?
    (selectedRecommendation.steeringWheelDirection==='left'?'Руль влево':'Руль вправо')+' примерно через '+selectedRecommendation.firstTurnDistance.toFixed(1)+' м'+(selectedRecommendation.firstTurnGear<0?' задним ходом':' вперёд')+'; '+(selectedRecommendation.tractorYawDirection==='left'?'курс тягача влево':'курс тягача вправо'):
    'Значимого первого поворота руля не найдено',
-  reasons:routeAssessment.reasons.slice(0,4).join('; ')+'. Пиковый угол '+routeAssessment.maxBeta.toFixed(1)+'°; эффективный зазор '+(Number.isFinite(routeAssessment.effectiveClearance)?routeAssessment.effectiveClearance.toFixed(2)+' м':'не определён')+'.',
+  reasons:routeAssessment.reasons.slice(0,4).join('; ')+'. Пиковый угол '+routeAssessment.maxBeta.toFixed(1)+'°; эффективный зазор '+(routeAssessment.wheelTrackCalibrationIncomplete?'не определён':(Number.isFinite(routeAssessment.effectiveClearance)?routeAssessment.effectiveClearance.toFixed(2)+' м':'не определён'))+'.',
   check:passed?'Вариант выбран вручную после сравнения неоднозначных первых действий; проверка относится только к виртуальной модели и не доказывает оптимальность.':'Проверка не пройдена; виртуальный автопроезд остаётся заблокирован.'
  });
 
