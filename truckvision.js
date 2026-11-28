@@ -3186,6 +3186,8 @@ function validateCameraObstacleMeasurementProvenance(provenance,measurement,anch
     !close(measurement.height,lastSample.height)||
     !close(measurement.sigmaWidth,lastSample.sigmaWidth)||
     !close(measurement.sigmaHeight,lastSample.sigmaHeight)||
+    measurement.nonlinearSensitivityAvailable!==true||measurement.nonlinearWarning===true||
+    measurement.jointSensitivityAvailable!==true||measurement.jointSensitivityFailure!==null||
     typeof measurement.nonlinearSensitivityModel!=='string'||
     typeof measurement.jointSensitivityModel!=='string'||
     measurement.jointSensitivityChecks!==33||
