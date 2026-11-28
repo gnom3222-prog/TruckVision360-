@@ -108,14 +108,17 @@ function validGateMeasurementProvenance(){
 
 
 function validCameraObstacleMeasurementProvenance({measurement,readings,repeatability,anchor,headingRadians,name,poseUncertainty,verticalMeasurement}){
+ const reference={referenceWidth:0.297,referenceHeight:0.210,sigmaPixels:2,sigmaReference:0.002};
  return {
   schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
   recordedAt:'2026-11-28T20:00:04.000Z',
   camera:{requestedFacingMode:'environment',reportedFacingMode:'environment',videoWidth:1920,videoHeight:1080,deviceLabelPresent:false},
-  reference:{referenceWidth:0.297,referenceHeight:0.210,sigmaPixels:2,sigmaReference:0.002},
+  reference,
   samples:readings.map((reading,index)=>({
    ...reading,frameId:index+1,capturedAt:'2026-11-28T20:00:0'+(index+1)+'.000Z',
-   videoTimeSeconds:index+1,frameWidth:1920,frameHeight:1080
+   videoTimeSeconds:index+1,frameWidth:1920,frameHeight:1080,
+   referenceWidth:reference.referenceWidth,referenceHeight:reference.referenceHeight,
+   sigmaPixels:reference.sigmaPixels,sigmaReference:reference.sigmaReference
   })),
   measurement:{
    width:measurement.width,height:measurement.height,
@@ -777,6 +780,8 @@ test('camera obstacle registration rejects inconsistent provenance without addin
   provenance=>{provenance.measurement.jointMismatchWidth+=0.1;},
   provenance=>{provenance.measurement.jointSensitivityModel='unrelated-model';},
   provenance=>{provenance.reference.sigmaPixels=21;},
+  provenance=>{provenance.reference.sigmaPixels=3;},
+  provenance=>{provenance.samples[1].referenceWidth+=0.01;},
   provenance=>{provenance.camera.reportedWidth=0;},
   provenance=>{provenance.mapRegistration.anchor.x+=0.1;},
   provenance=>{provenance.verticalMeasurement.height+=0.1;}
