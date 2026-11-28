@@ -1123,6 +1123,9 @@ test('route metrics does not count an unknown initial reverse selection as a tra
  elements.alternativeRouteSelect.value='0';
  elements.alternativeRouteSelect.onchange();
  const advice=elements.difficultyAdvice.textContent;
+ assert.match(advice,/Проверка зазора по контуру не подтверждена/);
+ assert.match(advice,/tractorSteeringTrack/);
+ assert.match(advice,/Автопроезд остаётся заблокирован/);
  assert.match(advice,/задний ход/);
  assert.equal(/переключений передачи: 1/.test(advice),false);
  assert.match(advice,/первое рулевое действие при начале маршрута/);

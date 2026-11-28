@@ -1099,7 +1099,7 @@ function planAStar(start,goal){
 
 function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDetail=null,trajectoryClearance=null){
  let length=0,gearChanges=0,steeringChanges=0,initialSteeringActions=0,reverseDistance=0,reverseSegments=0;
- let minClearance=Infinity,minClearanceDetail=null,maxBeta=0,collision=false;
+ let minClearance=Infinity,minClearanceDetail=null,maxBeta=0,collision=false,clearanceError=null;
  const routeObstacles=showObstacles?sceneObstacles():[];
  const checkClearance=showObstacles?planner.createClearanceChecker(routeObstacles,cfg):null;
  let previousGear=path[0]?.gear||1,previousSteer=path[0]?.steer||0;
@@ -1129,14 +1129,18 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   }else wasReverse=currentGear<0;
   previousGear=currentGear;
   previousSteer=currentSteer;
-  if(showObstacles){
-   const c=checkClearance(q);
-   if(c.distance<minClearance){
-    minClearance=c.distance;
-    minClearanceDetail=Number.isFinite(c.distance)?
-     {...c,state:{x:q.x,y:q.y,psi:q.psi,psiT:q.psiT,gear:q.gear,steer:q.steer}}:null;
+  if(showObstacles&&!clearanceError){
+   try{
+    const c=checkClearance(q);
+    if(c.distance<minClearance){
+     minClearance=c.distance;
+     minClearanceDetail=Number.isFinite(c.distance)?
+      {...c,state:{x:q.x,y:q.y,psi:q.psi,psiT:q.psiT,gear:q.gear,steer:q.steer}}:null;
+    }
+    if(c.distance<=1e-9)collision=true;
+   }catch(error){
+    clearanceError=error&&error.message?error.message:String(error);
    }
-   if(c.distance<=1e-9)collision=true;
   }
  }
  const articulationPeak=planner.articulationExposure(path);
@@ -1212,7 +1216,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  const wheelClearanceIncomplete=!!wheelClearance&&wheelClearance.segmentsWithoutIntermediateKinematicSamples>0;
  const wheelClearanceSpacingUncertaintyIncomplete=!!wheelClearance&&routeObstacles.length>0&&
   wheelClearance.axleSpacingUncertaintyStatus!=='complete';
- const clearanceInsufficient=!!wheelClearanceError||wheelClearanceIncomplete||
+ const clearanceInsufficient=!!clearanceError||!!wheelClearanceError||wheelClearanceIncomplete||
   wheelClearanceSpacingUncertaintyIncomplete||
   (Number.isFinite(effectiveClearance)&&effectiveClearance<0.35);
  const articulationWarning=maxBeta>=ARTICULATION_WARNING_DEG;
@@ -1264,6 +1268,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  if(gearChanges)reasons.push('переключений передачи: '+gearChanges);
  if(steeringChanges)reasons.push('изменений рулевого режима: '+steeringChanges);
  if(initialSteeringActions)reasons.push('первое рулевое действие при начале маршрута');
+ if(clearanceError)reasons.push('Проверка зазора по контуру не подтверждена: '+clearanceError+'; нижняя оценка зазора не считается действительной, виртуальный автопроезд заблокирован');
  if(collision)reasons.push('пересечение с препятствием');
  if(intermediateWheelContact)reasons.push('промежуточная RK4-выборка контура шины пересекает препятствие; виртуальный автопроезд заблокирован');
  if(!reached)reasons.push('конечное положение не достигнуто в заданных допусках');
@@ -1351,7 +1356,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   },
   clearance:minClearance,clearanceDetail:minClearanceDetail,
   clearanceLowerBound:clearanceForAssessment,effectiveClearance,
-  clearanceByPart,limitingPartClearance,trajectoryClearance,sweptClearanceDetail,
+  clearanceByPart,limitingPartClearance,trajectoryClearance,sweptClearanceDetail,clearanceError,
   wheelClearance,limitingWheelClearance,wheelClearanceError,intermediateWheelContact,wheelClearanceIncomplete,
   wheelClearanceSpacingUncertaintyIncomplete,
   vehicleGeometryCalibration,
