@@ -46,7 +46,8 @@ self.addEventListener('message',event=>{
    minClearance:requiredClearance,
    positionTolerance:options.positionTolerance,
    headingTolerance:options.headingTolerance,
-   maxTerminalArticulation:options.maxTerminalArticulation
+   maxTerminalArticulation:options.maxTerminalArticulation,
+   requireMeasuredWheelTrackBounds:true
   };
   const assessPose=states=>{
    const analysis=self.TruckVisionPlanner.analyzeInitialPoseUncertainty(
