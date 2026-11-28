@@ -715,7 +715,7 @@ test('camera gate registration records three-frame measurement provenance and in
  const stale=windowObject.TruckVisionGetGateMeasurementProvenance();
  assert.equal(stale.status,'stale-after-manual-edit');
  assert.ok(stale.staleFields.includes('gateWidth'));
- assert.match(elements.gateMeasurementProvenance.textContent,/изменены вручную/);
+ assert.match(elements.gateMeasurementProvenance.textContent,/после измерения изменены вручную: gateWidth/);
 });
 
 test('camera gate registration rejects malformed provenance atomically',()=>{
