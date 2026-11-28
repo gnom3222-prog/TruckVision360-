@@ -736,6 +736,8 @@ test('camera measurement source records capture metadata without storing frames 
  const source=fs.readFileSync(path.join(__dirname,'..','camera-measure.js'),'utf8');
  assert.match(source,/frameId:frameCaptureId,capturedAt:frameCapturedAt,videoTimeSeconds:frameCaptureTime/);
  assert.match(source,/registration\.measurementProvenance=/);
+ assert.match(source,/gateRepeatabilityComplete=true;\s+const anchor=gateRepeatabilityPose\.anchor/,
+  'a failed registration must seal the three-frame series instead of accepting a fourth sample');
  assert.match(source,/imagesStored:false,deviceIdentifiersStored:false,independenceClaimed:false/);
 });
 
