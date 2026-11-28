@@ -707,9 +707,23 @@ function assessScene(q=state){
  const wheelTrackCalibration=activeObstacles.length&&typeof physics.wheelClearanceGeometryStatus==='function'?
   physics.wheelClearanceGeometryStatus(cfg,[q]):
   (activeObstacles.length?{status:'diagnostic-unavailable',errors:['Проверка измеренных колей недоступна.']}:{status:'not-required',errors:[]});
- const wheelTrackCalibrationIncomplete=activeObstacles.length>0&&wheelTrackCalibration.errors.length>0;
- const nominalParts=vehicleCollisionParts(q,0);
- const boundedParts=vehicleCollisionParts(q,cfg.vehicleFootprintUncertainty);
+ let calibrationErrors=Array.isArray(wheelTrackCalibration.errors)?[...wheelTrackCalibration.errors]:['Проверка измеренных колей недоступна.'];
+ let nominalParts,boundedParts;
+ try{
+  nominalParts=vehicleCollisionParts(q,0);
+  boundedParts=vehicleCollisionParts(q,cfg.vehicleFootprintUncertainty);
+ }catch(error){
+  calibrationErrors.push(error&&error.message?error.message:String(error));
+  return{
+   nearest:{distance:NaN,geometryLowerBound:NaN,effectiveDistance:NaN,
+    name:'геометрия колёс не откалибрована',vehiclePart:null,bodyIndex:null,component:null},
+   collision:false,collisionDetail:null,obstacleChecksEnabled:showObstacles,
+   wheelTrackCalibration:{...wheelTrackCalibration,status:'incomplete',errors:calibrationErrors},
+   wheelTrackCalibrationIncomplete:true,
+   beta:Math.abs(norm(q.psi-q.psiT))*180/Math.PI
+  };
+ }
+ const wheelTrackCalibrationIncomplete=activeObstacles.length>0&&calibrationErrors.length>0;
  let nearest={
   distance:Infinity,geometryLowerBound:Infinity,effectiveDistance:Infinity,
   name:'нет заданных препятствий',vehiclePart:null,bodyIndex:null,component:null
@@ -744,7 +758,8 @@ function assessScene(q=state){
  return{
   nearest,collision,collisionDetail,
   obstacleChecksEnabled:showObstacles,
-  wheelTrackCalibration,wheelTrackCalibrationIncomplete,
+  wheelTrackCalibration:{...wheelTrackCalibration,errors:calibrationErrors},
+  wheelTrackCalibrationIncomplete,
   beta:Math.abs(norm(q.psi-q.psiT))*180/Math.PI
  };
 }
