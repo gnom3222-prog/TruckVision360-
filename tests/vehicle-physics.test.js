@@ -1845,3 +1845,52 @@ test('wheel-clearance calibration requires measured positive bounds for tractor 
  assert.equal(invalidStatus.status,'incomplete');
  assert.ok(invalidStatus.errors.some(error=>error.includes('tractorFrontTrackUncertainty')));
 });
+
+
+test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin and trailer envelope measurements',()=>{
+ const calibrated={
+  wheelbase:3.8,wheelbaseUncertainty:0.03,
+  hitchOffset:0.58,hitchOffsetUncertainty:0.02,
+  kingpinAxles:6.2,kingpinAxlesUncertainty:0.05,
+  trailerKingpinToFront:1.5,trailerKingpinToFrontUncertainty:0.03,
+  trailerLength:13.6,trailerLengthUncertainty:0.05,
+  trailerWidth:2.55,trailerWidthUncertainty:0.02,
+  trailerAxleSpacing:1.31,trailerAxleSpacingUncertainty:0.02,
+  tractorFrontOverhang:5.1,tractorFrontOverhangUncertainty:0.05,
+  tractorRearOverhang:1.2,tractorRearOverhangUncertainty:0.05,
+  tractorBodyWidth:2.55,tractorBodyWidthUncertainty:0.03,
+  cabOffset:0.35,cabOffsetUncertainty:0.02,
+  cabFront:1.35,cabFrontUncertainty:0.03,
+  cabRear:1.05,cabRearUncertainty:0.03,
+  cabWidth:2.55,cabWidthUncertainty:0.03,
+  tireLength:0.72,tireLengthUncertainty:0.02,
+  tireWidth:0.44,tireWidthUncertainty:0.02,
+  vehicleFootprintUncertainty:0.05,
+  tractorFrontTrack:2.05,tractorFrontTrackUncertainty:0.02,
+  tractorRearTrack:2.05,tractorRearTrackUncertainty:0.02,
+  trailerTrack:2.79,trailerTrackUncertainty:0.03
+ };
+ const straight=physics.obstacleClearanceGeometryStatus(calibrated,[{steer:0}]);
+ assert.equal(straight.status,'bounded-operator-inputs',JSON.stringify(straight));
+ assert.equal(straight.measurementProvenanceVerified,false);
+ const missingHitch={...calibrated};delete missingHitch.hitchOffsetUncertainty;
+ const hitchStatus=physics.obstacleClearanceGeometryStatus(missingHitch,[{steer:0}]);
+ assert.equal(hitchStatus.status,'incomplete');
+ assert.match(hitchStatus.errors.join(' '),/hitchOffset/);
+ const missingKingpin={...calibrated};delete missingKingpin.kingpinAxlesUncertainty;
+ const kingpinStatus=physics.obstacleClearanceGeometryStatus(missingKingpin,[{steer:0}]);
+ assert.equal(kingpinStatus.status,'incomplete');
+ assert.match(kingpinStatus.errors.join(' '),/kingpinAxles/);
+ const missingAxleSpacing={...calibrated};delete missingAxleSpacing.trailerAxleSpacingUncertainty;
+ const spacingStatus=physics.obstacleClearanceGeometryStatus(missingAxleSpacing,[{steer:0}]);
+ assert.equal(spacingStatus.status,'incomplete');
+ assert.match(spacingStatus.errors.join(' '),/trailerAxleSpacing/);
+ const turning=physics.obstacleClearanceGeometryStatus({
+  ...calibrated,tractorSteeringTrack:2.12,tractorSteeringTrackUncertainty:0.02
+ },[{steer:0.2}]);
+ assert.equal(turning.status,'bounded-operator-inputs',JSON.stringify(turning));
+ const unboundedTurning={...calibrated,tractorSteeringTrack:2.12};
+ const turningStatus=physics.obstacleClearanceGeometryStatus(unboundedTurning,[{steer:0.2}]);
+ assert.equal(turningStatus.status,'incomplete');
+ assert.match(turningStatus.errors.join(' '),/tractorSteeringTrackUncertainty/);
+});
