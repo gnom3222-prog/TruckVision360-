@@ -934,3 +934,8 @@ The renderer also falls back to body outlines and suppresses wheel/collision ove
 ## Привязка каждого кадра к параметрам калибровки — PWA v220
 
 Каждый obstacle sample теперь сохраняет referenceWidth, referenceHeight, sigmaPixels и sigmaReference именно той калибровки, с которой был рассчитан данный кадр. Валидатор требует, чтобы эти четыре значения совпадали с общей записью reference для всех трёх samples. Это защищает от подмены общего reference или одного sample после измерения, но не сохраняет координаты пиксельных точек и не позволяет независимо восстановить гомографию из provenance.
+
+
+## Исправление области действия provenance-валидатора — PWA v221
+
+При проверке CI выявлено, что предыдущая правка случайно затронула gate provenance validator из-за одинакового текстового якоря. Исправлено: gate validator восстановлен из уже объединённого main, а дополнительные проверки reference, browser diagnostics и per-frame calibration применяются только к obstacle provenance. Для этого кода обновлены URL truckvision.js и Service Worker cache до v221.
