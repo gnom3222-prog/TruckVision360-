@@ -1738,6 +1738,7 @@ async function buildRoute(){
    maxExpansions:mobile?4500:12000,
    alternativeMaxExpansions:mobile?2200:4500,
    maxCandidatePoseReplayStates:mobile?120000:300000,
+   maxJointUncertaintyReplayStates:mobile?120000:300000,
    costTolerance:0.25,
    minClearance:0.65,
    measurementUncertainty:cfg.measurementUncertainty,
@@ -1765,11 +1766,12 @@ async function buildRoute(){
     '; угол сочленения '+(progress.articulationAngle*180/Math.PI).toFixed(1)+'°.';
   });
   if(token!==routeBuildToken)return;
-  const jointCoverage=result.jointUncertaintyCoverage||{};
-  const jointCoverageNote=jointCoverage.status==='not-evaluated'?
-   ' Совместная проверка диапазонов геометрических параметров ('+jointCoverage.parameterScenarioCount+
-    ' сценариев) и исходной позы ('+jointCoverage.poseScenarioCount+
-    ' сценариев) не выполнялась; отдельные проверки не подтверждают их совместные сочетания.':'';
+  const jointCoverage=result.jointUncertaintyCoverage||{
+   status:'not-evaluated',evaluated:false,passed:false,
+   note:'Worker не вернул совместную проверку геометрии и исходной позы.'
+  };
+  const jointCoverageNote=jointCoverage.note?
+   ' Совместная проверка: '+jointCoverage.note:'';
 
   const positionChange=Math.hypot(state.x-startState.x,state.y-startState.y);
   const headingChange=Math.abs(norm(state.psi-startState.psi));
@@ -2061,6 +2063,16 @@ if(result.reason==='uncertainty-sensitive-start'){
    m.reasons.push('фиксированный маршрут повторно интегрирован для номинала и 16 угловых сценариев; проверены контуры и колёса по расширенным геометрическим границам, но это не непрерывная граница и не повторная оптимизация начального действия');
   }
   routeAssessment=m;
+  routeAssessment.jointUncertaintyCoverage=jointCoverage;
+  if(jointCoverage.status!=='not-applicable'&&
+     !(jointCoverage.evaluated===true&&jointCoverage.passed===true)){
+   m.clearanceInsufficient=true;
+   m.level='Не пройден';
+   m.reasons.push('совместная проверка диапазонов геометрии и исходной позы не завершена или выявила отказ: '+
+    (jointCoverage.note||jointCoverage.reason||jointCoverage.status||'нет результата'));
+  }else if(jointCoverage.status==='stable-across-sampled-joint-geometry-pose-scenarios'){
+   m.reasons.push(jointCoverage.note);
+  }
   const recommendationPoseSensitivity=result.recommendationPoseSensitivity||{
    ok:false,status:'not-assessed',stable:false,reason:'missing-worker-result',
    note:'Сравнение первых действий по сценариям исходной позы не вернуло результат.'
@@ -3661,6 +3673,20 @@ $('alternativeRouteSelect').onchange=()=>{
  };
  routeAssessment.initialPoseSensitivity=candidatePoseSensitivity;
  routeAssessment.recommendationPoseSensitivity=candidate.recommendationPoseSensitivity||null;
+ const candidateJointCoverage=candidate.jointUncertaintyCoverage||{
+  status:'not-evaluated',evaluated:false,passed:false,
+  note:'Для выбранной альтернативы отсутствует совместная проверка геометрии и исходной позы.'
+ };
+ routeAssessment.jointUncertaintyCoverage=candidateJointCoverage;
+ if(candidateJointCoverage.status!=='not-applicable'&&
+    !(candidateJointCoverage.evaluated===true&&candidateJointCoverage.passed===true)){
+  routeAssessment.clearanceInsufficient=true;
+  routeAssessment.level='Не пройден';
+  routeAssessment.reasons.push('совместная проверка выбранной альтернативы не завершена или выявила отказ: '+
+   (candidateJointCoverage.note||candidateJointCoverage.reason||candidateJointCoverage.status));
+ }else if(candidateJointCoverage.status==='stable-across-sampled-joint-geometry-pose-scenarios'){
+  routeAssessment.reasons.push(candidateJointCoverage.note);
+ }
  routeAssessment.recommendationManuallySelected=true;
  routeAssessment.recommendationSelectionRequired=false;
  routeAssessment.reasons.push('вариант траектории выбран вручную после неоднозначного сравнения первых действий; это не доказательство оптимальности');
