@@ -340,3 +340,6 @@ Cloudflare Pages Preview v221 успешно опубликован на b38f0ff
 
 
 PR #63 открыт: https://github.com/gnom3222-prog/TruckVision360-/pull/63. Полные GitHub Actions на новом PR HEAD ещё не появились в списке workflow runs; после последней синхронизации ветки ожидается запуск обоих workflow. До получения результатов PR не объединять.
+
+
+Проверка в инструментальном V8 harness на PR #63 выполнена: реальный planner-worker.js с заглушенными планировщиком/физикой вернул status=not-evaluated, activeParameterCount=1, parameterScenarioCount=2, poseScenarioCount=17 и crossProductScenarioCount=0; проверка завершилась PASS. Синтаксис четырёх изменённых JS-файлов также PASS. GitHub Actions workflow runs на PR HEAD не созданы/не возвращаются через доступный read-only Actions интерфейс; доступного workflow_dispatch действия нет. Поэтому полные Node test suites на точном PR HEAD не подтверждены, PR остаётся открытым.
