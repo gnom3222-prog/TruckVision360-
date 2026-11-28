@@ -1788,6 +1788,20 @@ test('vehicle parameter uncertainty bounds ignore an unused common axle-spacing 
  assert.equal(Object.prototype.hasOwnProperty.call(bounds,'trailerAxleSpacing'),false);
 });
 
+
+test('vehicle parameter bounds and tire-group validation ignore an unused common trailer fallback',()=>{
+ const params={
+  tireWidth:0.44,tireWidthUncertainty:0.02,
+  trailerTireGroupWidthUncertainty:0.02,
+  trailerAxle1TireGroupWidth:0.82,trailerAxle1TireGroupWidthUncertainty:0.02,
+  trailerAxle2TireGroupWidth:0.84,trailerAxle2TireGroupWidthUncertainty:0.02,
+  trailerAxle3TireCenterSpacing:0.60,trailerAxle3TireCenterSpacingUncertainty:0.02
+ };
+ const bounds=physics.vehicleParameterBoundsFromUncertainties(params);
+ assert.equal(Object.prototype.hasOwnProperty.call(bounds,'trailerTireGroupWidth'),false);
+ assert.deepEqual(physics.validateTireGroupWidthUncertainty(params),[]);
+});
+
 test('vehicle parameter uncertainty bounds reject invalid or unmeasured active dimensions',()=>{
  assert.throws(()=>physics.vehicleParameterBoundsFromUncertainties({
   tractorFrontOverhang:5,tractorFrontOverhangUncertainty:-0.1
@@ -1912,6 +1926,15 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  const mirrorStatus=physics.obstacleClearanceGeometryStatus(missingMirror,[{steer:0}]);
  assert.equal(mirrorStatus.status,'incomplete');
  assert.match(mirrorStatus.errors.join(' '),/mirrorOutboard/);
+ const individualTrailerGroups={
+  ...calibrated,
+  trailerAxle1TireGroupWidth:0.82,trailerAxle1TireGroupWidthUncertainty:0.02,
+  trailerAxle2TireGroupWidth:0.84,trailerAxle2TireGroupWidthUncertainty:0.02,
+  trailerAxle3TireCenterSpacing:0.60,trailerAxle3TireCenterSpacingUncertainty:0.02
+ };
+ delete individualTrailerGroups.trailerTireGroupWidthUncertainty;
+ const individualGroupStatus=physics.obstacleClearanceGeometryStatus(individualTrailerGroups,[{steer:0}]);
+ assert.equal(individualGroupStatus.status,'bounded-operator-inputs',JSON.stringify(individualGroupStatus));
  const turning=physics.obstacleClearanceGeometryStatus({
   ...calibrated,tractorSteeringTrack:2.12,tractorSteeringTrackUncertainty:0.02
  },[{steer:0.2}]);
