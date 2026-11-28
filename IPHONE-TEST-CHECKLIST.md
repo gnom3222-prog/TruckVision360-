@@ -809,7 +809,7 @@
 - [ ] Clear or invalidate the steering-pivot measurement while an old route/steering state is present. The map must remain responsive, suppress unverified wheel/collision overlays, and keep virtual playback blocked.
 
 
-## Происхождение измерения ворот и инвалидирование записи (PWA v215)
+## Происхождение измерения ворот и инвалидирование записи (PWA v216)
 
 - [ ] На HTTPS в Safari нажать «Включить камеру» и подтвердить разрешение; убедиться, что запрошена задняя камера `environment`. Если браузер не сообщает facingMode, это должно быть явно отмечено как «не сообщено», а не как подтверждённое устройство.
 - [ ] Выполнить три отдельных измерения на новых зафиксированных кадрах. После регистрации проверить `TruckVisionGetGateMeasurementProvenance()`: schemaVersion 1, source `browser-camera`, ровно три возрастающих frameId/videoTimeSeconds и три временные метки.
