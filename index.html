@@ -373,10 +373,10 @@ main{padding:8px 8px calc(94px + env(safe-area-inset-bottom))}.cockpit{padding:8
 </div>
 <div class="section">Колея и размеры шин · калибровка</div>
 <div class="grid">
-<div><label for="tractorFrontTrack">Колея передней оси тягача, м</label><input id="tractorFrontTrack" type="number" min="1" max="3.5" value="2.05" step="0.01"></div>
+<div><label for="tractorFrontTrack">Колея передней оси тягача, м (измерить; пусто — предварительная геометрия)</label><input id="tractorFrontTrack" type="number" min="1" max="3.5" value="" step="0.01"></div>
 <div><label for="tractorSteeringTrack">Расстояние между осями поворота передних колёс, м</label><input id="tractorSteeringTrack" type="number" min="1" max="3.5" value="2.05" step="0.01"></div>
-<div><label for="tractorRearTrack">Колея задней оси тягача, м</label><input id="tractorRearTrack" type="number" min="1" max="3.5" value="2.05" step="0.01"></div>
-<div><label for="trailerTrack">Общая колея трёхосной тележки, м (резервное значение)</label><input id="trailerTrack" type="number" min="1" max="4.5" value="2.79" step="0.01"></div>
+<div><label for="tractorRearTrack">Колея задней оси тягача, м (измерить; пусто — предварительная геометрия)</label><input id="tractorRearTrack" type="number" min="1" max="3.5" value="" step="0.01"></div>
+<div><label for="trailerTrack">Общая колея трёхосной тележки, м (резерв; пусто — только индивидуальные измерения)</label><input id="trailerTrack" type="number" min="1" max="4.5" value="" step="0.01"></div>
 <div><label for="trailerAxle1Track">Колея 1-й оси полуприцепа, м (0 — общая)</label><input id="trailerAxle1Track" type="number" min="0" max="4.5" value="0" step="0.01"></div>
 <div><label for="trailerAxle2Track">Колея 2-й оси полуприцепа, м (0 — общая)</label><input id="trailerAxle2Track" type="number" min="0" max="4.5" value="0" step="0.01"></div>
 <div><label for="trailerAxle3Track">Колея 3-й оси полуприцепа, м (0 — общая)</label><input id="trailerAxle3Track" type="number" min="0" max="4.5" value="0" step="0.01"></div>
@@ -559,7 +559,7 @@ main{padding:8px 8px calc(94px + env(safe-area-inset-bottom))}.cockpit{padding:8
 <script src="vehicle-physics.js?v=20261128-8"></script>
 <script src="articulated-planner.js?v=20261128-5"></script>
 <script src="sensor-perception.js?v=20261126-2"></script>
-<script src="truckvision.js?v=20261128-13"></script>
+<script src="truckvision.js?v=20261128-14"></script>
 <script src="voice.js?v=20261123-4"></script>
 <script src="camera-geometry.js?v=20261128-7"></script>
 <script src="camera-measure.js?v=20261128-4"></script>
