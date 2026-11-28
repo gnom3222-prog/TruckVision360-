@@ -2538,7 +2538,11 @@ function updateReadouts(){
  if(cockpitClearance){
   const assessment=assessScene();
   const nearestLabel=$('cockpitNearest');
-  if(assessment.wheelTrackCalibrationIncomplete){
+  if(!showObstacles){
+   cockpitClearance.textContent='—';
+   cockpitClearance.style.color='#9bb2c3';
+   if(nearestLabel)nearestLabel.textContent='Проверка препятствий отключена';
+  }else if(assessment.wheelTrackCalibrationIncomplete){
    cockpitClearance.textContent='—';
    cockpitClearance.style.color=assessment.collision?'#ff6262':'#ffc45f';
    if(nearestLabel)nearestLabel.textContent='Колеи не откалиброваны; зазор не подтверждён'+(assessment.collision?' · номинальное пересечение':'');
