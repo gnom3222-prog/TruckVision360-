@@ -2971,7 +2971,7 @@ function renderGateMeasurementProvenance(){
  }
  const metadata=gateMeasurementProvenance.metadata;
  if(gateMeasurementProvenance.status==='stale-after-manual-edit'){
-  output.textContent='Историческая запись камеры от '+metadata.recordedAt+': после измерения вручную изменены '+gateMeasurementProvenance.staleFields.join(', ')+'. Эта запись больше не описывает текущие параметры ворот; повторите камерное измерение, если нужна новая привязка.';
+  output.textContent='Историческая запись камеры от '+metadata.recordedAt+': после измерения изменены вручную: '+gateMeasurementProvenance.staleFields.join(', ')+'. Эта запись больше не описывает текущие параметры ворот; повторите камерное измерение, если нужна новая привязка.';
   return;
  }
  const reported=metadata.camera.reportedFacingMode||'не сообщено браузером';
