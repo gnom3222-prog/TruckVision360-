@@ -782,7 +782,7 @@ test('camera obstacle registration rejects inconsistent provenance without addin
   const provenance=validCameraObstacleMeasurementProvenance({measurement,readings,repeatability,anchor,headingRadians:heading,name,poseUncertainty,verticalMeasurement});
   mutate(provenance);
   assert.equal(windowObject.TruckVisionAddCameraObstacle(measurement,anchor,heading,name,poseUncertainty,repeatability,verticalMeasurement,provenance),false);
-  assert.deepEqual(windowObject.TruckVisionGetCameraObstacleProvenance(),[]);
+  assert.equal(windowObject.TruckVisionGetCameraObstacleProvenance().length,0);
  }
 });
 
