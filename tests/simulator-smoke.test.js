@@ -335,6 +335,9 @@ test('kinematic uncertainty settings include Ackermann, axle tracks and tire dim
  elements.trailerAxle1Track.value='2.7';
  elements.trailerAxle2Track.value='2.8';
  elements.trailerAxle3Track.value='2.85';
+ // These are explicit synthetic test measurements; suspension support tracks are blank by default.
+ elements.tractorFrontTrack.value='2.05';
+ elements.tractorRearTrack.value='2.05';
  elements.trailerAxleSpacingUncertainty.value='0.02';
  elements.trailerAxleSpacing12Uncertainty.value='0.02';
  elements.trailerAxleSpacing23Uncertainty.value='0.02';
