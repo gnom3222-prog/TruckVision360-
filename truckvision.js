@@ -2938,8 +2938,13 @@ function validateGateMeasurementProvenance(provenance){
   if(!sample||!Number.isInteger(sample.frameId)||sample.frameId<=previousFrameId||
      !Number.isFinite(capturedAt)||capturedAt<=previousCapturedAt||
      !Number.isFinite(sample.videoTimeSeconds)||sample.videoTimeSeconds<=previousVideoTime+0.005||
-     ![sample.frameWidth,sample.frameHeight,sample.width,sample.height,sample.sigmaWidth,sample.sigmaHeight].every(Number.isFinite)||
+     ![sample.frameWidth,sample.frameHeight,sample.referenceWidth,sample.referenceHeight,
+       sample.sigmaPixels,sample.sigmaReference,sample.width,sample.height,sample.sigmaWidth,sample.sigmaHeight].every(Number.isFinite)||
      sample.frameWidth!==camera.videoWidth||sample.frameHeight!==camera.videoHeight||
+     !close(sample.referenceWidth,reference.referenceWidth)||
+     !close(sample.referenceHeight,reference.referenceHeight)||
+     !close(sample.sigmaPixels,reference.sigmaPixels)||
+     !close(sample.sigmaReference,reference.sigmaReference)||
      sample.width<=0||sample.height<=0||sample.sigmaWidth<=0||sample.sigmaHeight<=0)return false;
   previousFrameId=sample.frameId;previousVideoTime=sample.videoTimeSeconds;previousCapturedAt=capturedAt;
  }
