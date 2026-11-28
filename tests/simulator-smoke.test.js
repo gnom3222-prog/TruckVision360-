@@ -82,7 +82,7 @@ function calibrateSyntheticClearanceGeometry(elements){
   tireLength:'0.72',tireWidth:'0.44',vehicleFootprintUncertainty:'0.05',
   tractorRearTireGroupWidth:'0.82',trailerTireGroupWidth:'0.82',
   mirrorOutboard:'0.35',mirrorLongitudinal:'3.0',mirrorLength:'0.8',
-  tractorFrontTrack:'2.05',tractorRearTrack:'2.05',trailerTrack:'2.79',
+  tractorFrontTrack:'2.05',tractorRearTrack:'2.05',trailerTrack:'2.70',
   tractorSteeringTrack:'2.12'
  };
  const syntheticBounds={
