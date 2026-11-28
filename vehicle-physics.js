@@ -762,7 +762,7 @@
     label:axleSpacingResolution.reason
    });
   }
-  check('tractorSteeringTrack','tractorSteeringTrackUncertainty','колея управляемой оси тягача');
+  check('tractorSteeringTrack','tractorSteeringTrackUncertainty','расстояние между осями поворота передних колёс тягача');
   check('tractorFrontTrack','tractorFrontTrackUncertainty','колея передней оси тягача');
   check('tractorRearTrack','tractorRearTrackUncertainty','колея задней оси тягача');
   for(let index=1;index<=3;index++){
