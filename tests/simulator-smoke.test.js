@@ -106,6 +106,37 @@ function validGateMeasurementProvenance(){
  };
 }
 
+
+function validCameraObstacleMeasurementProvenance({measurement,readings,repeatability,anchor,headingRadians,name,poseUncertainty,verticalMeasurement}){
+ return {
+  schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
+  recordedAt:'2026-11-28T20:00:04.000Z',
+  camera:{requestedFacingMode:'environment',reportedFacingMode:'environment',videoWidth:1920,videoHeight:1080,deviceLabelPresent:false},
+  reference:{referenceWidth:0.297,referenceHeight:0.210,sigmaPixels:2,sigmaReference:0.002},
+  samples:readings.map((reading,index)=>({
+   ...reading,frameId:index+1,capturedAt:'2026-11-28T20:00:0'+(index+1)+'.000Z',
+   videoTimeSeconds:index+1,frameWidth:1920,frameHeight:1080
+  })),
+  measurement:{
+   width:measurement.width,height:measurement.height,
+   sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight,
+   nonlinearSensitivityModel:measurement.nonlinearSensitivityModel,
+   jointSensitivityModel:measurement.jointSensitivityModel,
+   jointSensitivityChecks:measurement.jointSensitivityChecks,
+   jointMismatchWidth:measurement.jointMismatchWidth,
+   jointMismatchHeight:measurement.jointMismatchHeight
+  },
+  repeatability:{...repeatability},
+  mapRegistration:{
+   positionSource:'operator-manual',headingSource:'operator-manual',name,
+   anchor:{...anchor},headingDeg:headingRadians*180/Math.PI,
+   poseUncertainty:{...poseUncertainty}
+  },
+  verticalMeasurement:{...verticalMeasurement},
+  imagesStored:false,deviceIdentifiersStored:false,independenceClaimed:false
+ };
+}
+
 function calibrateSyntheticClearanceGeometry(elements){
  const syntheticValues={
   wheelbase:'3.8',hitchOffset:'0.58',kingpinAxles:'6.2',
@@ -675,6 +706,77 @@ test('camera obstacle registration rejects inconsistent repeatability uncertaint
  assert.equal(windowObject.TruckVisionAddCameraObstacle(measurement,anchor,heading,name,poseUncertainty,{...valid,maxDeviationWidth:valid.rangeWidth+0.01},verticalMeasurement),false);
 });
  
+test('camera obstacle registration records three-frame provenance with explicit manual map and height sources',()=>{
+ const {windowObject}=bootSimulator();
+ const readings=[
+  {width:2,height:1,sigmaWidth:0.01,sigmaHeight:0.01},
+  {width:2.005,height:1.004,sigmaWidth:0.012,sigmaHeight:0.012},
+  {width:1.998,height:0.998,sigmaWidth:0.011,sigmaHeight:0.011}
+ ];
+ const repeatability=cameraGeometry.summarizeRepeatability(readings,{widthTolerance:0.02,heightTolerance:0.02});
+ const measurement={
+  ...readings[2],conditioningWarning:false,shapeWarning:false,
+  nonlinearSensitivityAvailable:true,nonlinearWarning:false,
+  nonlinearSensitivityModel:'axis-wise-±1sigma',
+  jointSensitivityAvailable:true,jointSensitivityChecks:33,jointSensitivityFailure:null,
+  jointSensitivityModel:'32-row-pairwise-independent-±1σ-plus-all-high-stress-case',
+  jointMismatchWidth:0.01,jointMismatchHeight:0.01
+ };
+ const anchor={x:3,y:4},heading=Math.PI/2,name='Опорный столб';
+ const poseUncertainty={positionX:0.1,positionY:0.15,headingDeg:2};
+ const verticalMeasurement={
+  height:2.5,heightUncertainty:0.03,baseDatumUncertainty:0.02,totalUncertainty:0.05,
+  datum:'local-road-surface',source:'manual-independent-measurement',confirmed:true
+ };
+ const provenance=validCameraObstacleMeasurementProvenance({measurement,readings,repeatability,anchor,headingRadians:heading,name,poseUncertainty,verticalMeasurement});
+ assert.equal(windowObject.TruckVisionAddCameraObstacle(measurement,anchor,heading,name,poseUncertainty,repeatability,verticalMeasurement,provenance),true);
+ const records=windowObject.TruckVisionGetCameraObstacleProvenance();
+ assert.equal(records.length,1);
+ assert.equal(records[0].status,'recorded');
+ assert.equal(records[0].metadata.samples.length,3);
+ assert.equal(records[0].metadata.mapRegistration.positionSource,'operator-manual');
+ assert.equal(records[0].metadata.verticalMeasurement.source,'manual-independent-measurement');
+ assert.equal(records[0].metadata.imagesStored,false);
+ assert.equal(records[0].metadata.deviceIdentifiersStored,false);
+});
+
+test('camera obstacle registration rejects inconsistent provenance without adding an obstacle',()=>{
+ const readings=[
+  {width:2,height:1,sigmaWidth:0.01,sigmaHeight:0.01},
+  {width:2.005,height:1.004,sigmaWidth:0.012,sigmaHeight:0.012},
+  {width:1.998,height:0.998,sigmaWidth:0.011,sigmaHeight:0.011}
+ ];
+ const repeatability=cameraGeometry.summarizeRepeatability(readings,{widthTolerance:0.02,heightTolerance:0.02});
+ const measurement={
+  ...readings[2],conditioningWarning:false,shapeWarning:false,
+  nonlinearSensitivityAvailable:true,nonlinearWarning:false,
+  nonlinearSensitivityModel:'axis-wise-±1sigma',
+  jointSensitivityAvailable:true,jointSensitivityChecks:33,jointSensitivityFailure:null,
+  jointSensitivityModel:'32-row-pairwise-independent-±1σ-plus-all-high-stress-case',
+  jointMismatchWidth:0.01,jointMismatchHeight:0.01
+ };
+ const anchor={x:3,y:4},heading=Math.PI/2,name='Опорный столб';
+ const poseUncertainty={positionX:0.1,positionY:0.15,headingDeg:2};
+ const verticalMeasurement={
+  height:2.5,heightUncertainty:0.03,baseDatumUncertainty:0.02,totalUncertainty:0.05,
+  datum:'local-road-surface',source:'manual-independent-measurement',confirmed:true
+ };
+ const mutations=[
+  provenance=>{provenance.samples[1].capturedAt=provenance.samples[0].capturedAt;},
+  provenance=>{provenance.samples[2].frameWidth=1280;},
+  provenance=>{provenance.repeatability.meanWidth+=0.1;},
+  provenance=>{provenance.mapRegistration.anchor.x+=0.1;},
+  provenance=>{provenance.verticalMeasurement.height+=0.1;}
+ ];
+ for(const mutate of mutations){
+  const {windowObject}=bootSimulator();
+  const provenance=validCameraObstacleMeasurementProvenance({measurement,readings,repeatability,anchor,headingRadians:heading,name,poseUncertainty,verticalMeasurement});
+  mutate(provenance);
+  assert.equal(windowObject.TruckVisionAddCameraObstacle(measurement,anchor,heading,name,poseUncertainty,repeatability,verticalMeasurement,provenance),false);
+  assert.deepEqual(windowObject.TruckVisionGetCameraObstacleProvenance(),[]);
+ }
+});
+
 test('camera registration atomically applies measured gate pose and enables jamb obstacles',()=>{
  const {elements,windowObject}=bootSimulator();
  const applied=windowObject.TruckVisionApplyGateRegistration({
