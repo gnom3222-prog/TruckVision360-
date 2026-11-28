@@ -2064,7 +2064,7 @@ if(result.reason==='uncertainty-sensitive-start'){
   }
   routeAssessment=m;
   routeAssessment.jointUncertaintyCoverage=jointCoverage;
-  const jointRawClearance=Number(jointCoverage.minimumClearanceLowerBound);
+  const jointRawClearance=jointCoverage.minimumClearanceLowerBound;
   if(Number.isFinite(jointRawClearance)){
    const jointEffectiveClearance=jointRawClearance-2*cfg.measurementUncertainty;
    m.clearanceLowerBound=Math.min(Number.isFinite(m.clearanceLowerBound)?m.clearanceLowerBound:Infinity,jointRawClearance);
@@ -3686,7 +3686,7 @@ $('alternativeRouteSelect').onchange=()=>{
   note:'Для выбранной альтернативы отсутствует совместная проверка геометрии и исходной позы.'
  };
  routeAssessment.jointUncertaintyCoverage=candidateJointCoverage;
- const candidateJointRawClearance=Number(candidateJointCoverage.minimumClearanceLowerBound);
+ const candidateJointRawClearance=candidateJointCoverage.minimumClearanceLowerBound;
  if(Number.isFinite(candidateJointRawClearance)){
   const candidateJointEffectiveClearance=candidateJointRawClearance-2*cfg.measurementUncertainty;
   routeAssessment.clearanceLowerBound=Math.min(Number.isFinite(routeAssessment.clearanceLowerBound)?routeAssessment.clearanceLowerBound:Infinity,candidateJointRawClearance);
