@@ -1039,6 +1039,7 @@ test('route assessment labels default geometry preliminary and withholds wheel c
  assert.match(elements.difficultyAdvice.textContent,/Нулевой допуск означает «не задан», а не точность/);
  assert.match(elements.difficultyAdvice.textContent,/рекомендация стороны и направления начала манёвра не подтверждена/);
  assert.match(elements.difficultyAdvice.textContent,/Проверка отдельных колёс не выполнена/);
+ assert.match(elements.difficultyAdvice.textContent,/минимальный эффективный зазор не определён/);
  assert.match(elements.difficultyAdvice.textContent,/tractorFrontTrackUncertainty/);
  assert.match(elements.routeAdvice.textContent,/Коридор не отрисован из-за неоткалиброванных колей/);
  elements.routeStart.onclick();
