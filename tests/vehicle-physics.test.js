@@ -1306,6 +1306,18 @@ test('suspension travel requires explicit measured support geometry instead of n
  assert.deepEqual(physics.validateSuspensionTravel(config,individualTracks),[]);
 });
 
+test('suspension travel does not treat invalid individual axle tracks as missing common fallbacks',()=>{
+ const config=makeSuspensionTravelConfig();
+ const negative={...suspensionGeometryParams,trailerAxle1Track:-0.2};
+ assert.ok(physics.validateSuspensionTravel(config,negative).some(
+  error=>error.includes('trailerAxle1Track')&&error.includes('некорректно')
+ ));
+ const nonFinite={...suspensionGeometryParams,trailerAxle2Track:NaN};
+ assert.ok(physics.validateSuspensionTravel(config,nonFinite).some(
+  error=>error.includes('trailerAxle2Track')&&error.includes('некорректно')
+ ));
+});
+
 test('suspension travel rejects support-geometry uncertainty intervals outside physical model limits',()=>{
  const config=makeSuspensionTravelConfig();
  const badTractorTrack={
