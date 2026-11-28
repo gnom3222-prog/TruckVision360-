@@ -143,6 +143,27 @@ self.addEventListener('message',event=>{
     };
    }
   }
+  const parameterSensitivity=result.parameterSensitivity||{};
+  const poseSensitivity=result.recommendationPoseSensitivity||result.initialPoseSensitivity||{};
+  const poseBounds=options.initialPoseUncertainty||{};
+  const poseBoundsActive=['positionX','positionY','tractorHeadingDeg','trailerHeadingDeg'].every(key=>
+   Number.isFinite(poseBounds[key])&&poseBounds[key]>0
+  );
+  const activeParameterCount=Number.isInteger(parameterSensitivity.activeParameterCount)?
+   parameterSensitivity.activeParameterCount:0;
+  const jointCoverageRequired=activeParameterCount>0&&poseBoundsActive;
+  result.jointUncertaintyCoverage={
+   status:jointCoverageRequired?'not-evaluated':'not-applicable',
+   evaluated:false,
+   activeParameterCount,
+   parameterScenarioCount:Number.isInteger(parameterSensitivity.testedScenarioCount)?
+    parameterSensitivity.testedScenarioCount:0,
+   poseScenarioCount:Number.isInteger(poseSensitivity.scenarioCount)?poseSensitivity.scenarioCount:0,
+   crossProductScenarioCount:0,
+   note:jointCoverageRequired?
+    'Диапазоны геометрических параметров и исходной позы проверены раздельно; их совместное декартово произведение не оценивалось. Отдельная устойчивость по каждому набору не доказывает устойчивость при их одновременном изменении.':
+    'Совместная проверка не требуется для текущей конфигурации: активные границы геометрических параметров и исходной позы одновременно не заданы.'
+  };
   self.postMessage({id,type:'result',result});
  }catch(error){
   self.postMessage({id,type:'error',message:error&&error.message?error.message:String(error)});
