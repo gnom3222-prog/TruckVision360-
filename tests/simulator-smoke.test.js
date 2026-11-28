@@ -1087,6 +1087,7 @@ function conservativeSelectionWorkerResult(){
  ];
  const jointUncertaintyCoverage={
   status:'not-applicable',evaluated:false,passed:null,
+  minimumClearanceLowerBound:null,
   note:'Совместная проверка не требуется: активные границы геометрии и исходной позы одновременно не заданы.'
  };
  return {
