@@ -2000,6 +2000,58 @@ test('per-wheel clearance allows straight travel but rejects turning without mea
  );
 });
 
+
+test('strict per-wheel obstacle clearance requires bounded measured axle tracks and steering-pivot bounds',()=>{
+ const p={
+  ...params,
+  tractorFrontTrack:2.05,tractorRearTrack:2.05,trailerTrack:2.79
+ };
+ const straight={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const obstacle={x:50,y:50,w:1,h:1,name:'distant wheel-track calibration obstacle'};
+ assert.throws(
+  ()=>planner.analyzeWheelTrajectoryClearance([straight],[obstacle],p,{requireMeasuredTrackBounds:true}),
+  /Измеренная геометрия колёс.*tractorFrontTrackUncertainty/
+ );
+ const calibrated={
+  ...p,
+  tractorFrontTrackUncertainty:0.02,
+  tractorRearTrackUncertainty:0.02,
+  trailerTrackUncertainty:0.03
+ };
+ const straightResult=planner.analyzeWheelTrajectoryClearance(
+  [straight],[obstacle],calibrated,{requireMeasuredTrackBounds:true}
+ );
+ assert.equal(straightResult.wheelTrackCalibration.status,'bounded-operator-inputs');
+ const turning={...straight,steer:0.2};
+ assert.throws(
+  ()=>planner.analyzeWheelTrajectoryClearance([turning],[obstacle],{
+   ...calibrated,tractorSteeringTrack:2.12
+  },{requireMeasuredTrackBounds:true}),
+  /tractorSteeringTrackUncertainty/
+ );
+ const turningResult=planner.analyzeWheelTrajectoryClearance([turning],[obstacle],{
+  ...calibrated,tractorSteeringTrack:2.12,tractorSteeringTrackUncertainty:0.02
+ },{requireMeasuredTrackBounds:true});
+ assert.equal(turningResult.wheelTrackCalibration.status,'bounded-operator-inputs');
+ assert.equal(turningResult.wheelTrackCalibration.steeringGeometryRequired,true);
+});
+
+test('initial-pose replay can require bounded wheel-track geometry before accepting obstacle clearance',()=>{
+ const states=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:0.05,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0.05}
+ ];
+ const result=planner.analyzeInitialPoseUncertainty(
+  states,[{x:50,y:50,w:1,h:1,name:'pose replay wheel calibration post'}],
+  {...params,tractorFrontTrack:2.05,tractorRearTrack:2.05,trailerTrack:2.79},
+  {positionX:0.01,positionY:0.01,tractorHeadingDeg:0.1,trailerHeadingDeg:0.1},
+  integrate,{minClearance:0.1,requireMeasuredWheelTrackBounds:true}
+ );
+ assert.equal(result.ok,false);
+ assert.equal(result.reason,'clearance-analysis-failed');
+ assert.match(result.error,/Измеренная геометрия колёс/);
+});
+
 test('clearance checker forwards steering to protruding front tire collision geometry',()=>{
  const p={
   ...params,
