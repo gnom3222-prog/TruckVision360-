@@ -707,6 +707,9 @@ test('camera gate registration records three-frame measurement provenance and in
  assert.equal(stored.metadata.imagesStored,false);
  assert.match(elements.gateMeasurementProvenance.textContent,/3 отдельных кадра/);
  assert.match(elements.gateMeasurementProvenance.textContent,/вручную/);
+ elements.apply.onclick();
+ assert.equal(windowObject.TruckVisionGetGateMeasurementProvenance().status,'current',
+  'applying unchanged displayed gate values must preserve current provenance');
  elements.gateWidth.value='3.75';
  elements.apply.onclick();
  const stale=windowObject.TruckVisionGetGateMeasurementProvenance();
