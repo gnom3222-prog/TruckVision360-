@@ -144,7 +144,6 @@ self.addEventListener('message',event=>{
    }
   }
   const parameterSensitivity=result.parameterSensitivity||{};
-  const poseSensitivity=result.recommendationPoseSensitivity||result.initialPoseSensitivity||{};
   const poseBounds=options.initialPoseUncertainty||{};
   const poseBoundsActive=['positionX','positionY','tractorHeadingDeg','trailerHeadingDeg'].every(key=>
    Number.isFinite(poseBounds[key])&&poseBounds[key]>0
@@ -153,8 +152,7 @@ self.addEventListener('message',event=>{
    parameterSensitivity.activeParameterCount:0;
   const initialPoseEvidence=result.initialPoseSensitivity;
   const poseScenarioCount=initialPoseEvidence?.ok===true&&Number.isInteger(initialPoseEvidence.scenarioCount)?
-   initialPoseEvidence.scenarioCount:
-   (poseSensitivity.ok===true&&Number.isInteger(poseSensitivity.scenarioCount)?poseSensitivity.scenarioCount:0);
+   initialPoseEvidence.scenarioCount:0;
   const jointCoverageRequired=activeParameterCount>0&&poseBoundsActive;
   result.jointUncertaintyCoverage={
    status:jointCoverageRequired?'not-evaluated':'not-applicable',
