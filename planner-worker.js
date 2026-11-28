@@ -165,12 +165,13 @@ self.addEventListener('message',event=>{
     scenario.parameterValues&&typeof scenario.parameterValues==='object'&&
     !Array.isArray(scenario.parameterValues)&&
     Object.values(scenario.parameterValues).every(Number.isFinite));
-  const geometryScenarios=[{name:'номинальная геометрия',kind:'nominal',parameterValues:{}}],
+  const geometryScenarios=[{name:'номинальная геометрия',kind:'nominal',parameterValues:{}},
    ...completedParameterScenarios.map(scenario=>({
     name:scenario.name||'параметрический сценарий',
     kind:scenario.kind||'parameter-scenario',
     parameterValues:scenario.parameterValues
-   }))];
+   }))
+  ];
   const routeEntries=[];
   const addRouteEntry=(candidate,states,selected,key)=>{
    if(!Array.isArray(states)||states.length<2)return null;
