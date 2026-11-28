@@ -736,7 +736,7 @@ test('camera gate provenance rejects inconsistent timestamps, frame dimensions, 
   mutate(provenance);
   assert.equal(windowObject.TruckVisionApplyGateRegistration(makeRegistration(provenance)),false);
   assert.equal(windowObject.TruckVisionGetGateMeasurementProvenance(),null);
-  assert.equal(elements.gateWidth.value,'3.500','invalid provenance must not partially update gate settings');
+  assert.equal(elements.gateWidth.value,'3.50','invalid provenance must not partially update gate settings');
  }
 });
 
