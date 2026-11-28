@@ -560,7 +560,8 @@ say('Основание добавлено после трёх отдельны�
   mapRegistration:{
    positionSource:'operator-manual',headingSource:'operator-manual',
    anchor:{...mapPose.anchor},headingDeg:mapPose.headingDeg,
-   poseUncertainty:{...mapPose.poseUncertainty},jambGeometry:{...mapPose.jambGeometry}
+   poseUncertainty:{...mapPose.poseUncertainty},jambGeometry:{...mapPose.jambGeometry},
+   lintelGeometry:{...mapPose.lintelGeometry}
   },
   imagesStored:false,deviceIdentifiersStored:false,independenceClaimed:false
  };
