@@ -1313,13 +1313,14 @@
    throw new Error('Угол эквивалентного рулевого колеса некорректен.');
   }
   const wheelbase=params&&params.wheelbase;
-  const steeringTrack=params?
-   (params.tractorSteeringTrack??params.tractorFrontTrack??2.05):NaN;
-  if(!Number.isFinite(wheelbase)||wheelbase<=0||
-     !Number.isFinite(steeringTrack)||steeringTrack<=0){
-   throw new Error('Колёсная база и расстояние между осями поворота передних колёс должны быть положительными.');
+  if(!Number.isFinite(wheelbase)||wheelbase<=0){
+   throw new Error('Колёсная база тягача должна быть положительной для расчёта углов передних колёс.');
   }
   if(Math.abs(steer)<1e-12)return {left:0,right:0};
+  const steeringTrack=params&&params.tractorSteeringTrack;
+  if(!Number.isFinite(steeringTrack)||steeringTrack<1||steeringTrack>3.5){
+   throw new Error('Для поворота передних колёс задайте измеренное tractorSteeringTrack (1–3,5 м); колея шин передней оси не является заменой.');
+  }
   const turnRadius=wheelbase/Math.abs(Math.tan(steer));
   const halfTrack=steeringTrack/2;
   if(!Number.isFinite(turnRadius)||turnRadius<=halfTrack+1e-9){
