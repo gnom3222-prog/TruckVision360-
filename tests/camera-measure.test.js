@@ -10,7 +10,7 @@ function makeHarness(options={}){
   const el={id,value:'',textContent:'',style:{},listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},fire(type,event={}){return this.listeners[type]?.(event);}};
   elements[id]=el;return el;
  };
- const ids=['measureVideo','measureOverlay','cameraStatus','cameraStart','cameraStop','cameraReferenceWidth','cameraReferenceHeight','cameraPointSigma','cameraReferenceSigma','cameraCalibrate','cameraMeasureGate','cameraMeasureObstacle','cameraReset','cameraObstacleName','cameraObstacleHeading','cameraObstacleX','cameraObstacleY','cameraObstaclePositionUncertaintyX','cameraObstaclePositionUncertaintyY','cameraObstacleHeadingUncertaintyDeg','gateCenterX','gateCenterY','gateHeadingDeg','gatePostWidth','gateDepth','gatePositionUncertainty','gateHeadingUncertaintyDeg','gatePostWidthUncertainty','gateDepthUncertainty','gateLintelEnabled','gateLintelAlignmentConfirmed','gateLintelFloorUncertainty','gateLintelThickness','gateLintelThicknessUncertainty','gateLintelSpan','gateLintelSpanUncertainty','gateLintelDepth','gateLintelDepthUncertainty','gateResult','cameraRepeatabilityWidthTolerance','cameraRepeatabilityHeightTolerance','cameraRepeatabilityStatus','cameraClearGateRepeats'];
+ const ids=['measureVideo','measureOverlay','cameraStatus','cameraStart','cameraStop','cameraReferenceWidth','cameraReferenceHeight','cameraPointSigma','cameraReferenceSigma','cameraCalibrate','cameraMeasureGate','cameraMeasureObstacle','cameraReset','cameraObstacleName','cameraObstacleHeading','cameraObstacleX','cameraObstacleY','cameraObstaclePositionUncertaintyX','cameraObstaclePositionUncertaintyY','cameraObstacleHeadingUncertaintyDeg','cameraObstacleRepeatabilityWidthTolerance','cameraObstacleRepeatabilityDepthTolerance','cameraObstacleVerticalDatumConfirmed','cameraObstacleHeight','cameraObstacleHeightUncertainty','cameraObstacleBaseDatumUncertainty','cameraObstacleRepeatabilityStatus','cameraStreamInfo','gateCenterX','gateCenterY','gateHeadingDeg','gatePostWidth','gateDepth','gatePositionUncertainty','gateHeadingUncertaintyDeg','gatePostWidthUncertainty','gateDepthUncertainty','gateLintelEnabled','gateLintelAlignmentConfirmed','gateLintelFloorUncertainty','gateLintelThickness','gateLintelThicknessUncertainty','gateLintelSpan','gateLintelSpanUncertainty','gateLintelDepth','gateLintelDepthUncertainty','gateResult','cameraRepeatabilityWidthTolerance','cameraRepeatabilityHeightTolerance','cameraRepeatabilityStatus','cameraClearGateRepeats'];
  ids.forEach(makeElement);
  const video=elements.measureVideo;
  Object.assign(video,{videoWidth:640,videoHeight:480,clientWidth:640,clientHeight:480,offsetLeft:0,offsetTop:0,readyState:4,currentTime:0.1,paused:true,srcObject:null,playCalls:0,pauseCalls:0,play(){this.playCalls++;this.currentTime+=0.1;this.paused=false;return Promise.resolve();},pause(){this.pauseCalls++;this.paused=true;}});
@@ -23,6 +23,19 @@ function makeHarness(options={}){
  Object.assign(elements.cameraReferenceSigma,{value:'2'});
  Object.assign(elements.cameraRepeatabilityWidthTolerance,{value:'0.02'});
  Object.assign(elements.cameraRepeatabilityHeightTolerance,{value:'0.02'});
+ Object.assign(elements.cameraObstacleRepeatabilityWidthTolerance,{value:'0.02'});
+ Object.assign(elements.cameraObstacleRepeatabilityDepthTolerance,{value:'0.02'});
+ Object.assign(elements.cameraObstacleName,{value:'Опорный столб'});
+ Object.assign(elements.cameraObstacleHeading,{value:'90'});
+ Object.assign(elements.cameraObstacleX,{value:'3'});
+ Object.assign(elements.cameraObstacleY,{value:'4'});
+ Object.assign(elements.cameraObstaclePositionUncertaintyX,{value:'0.1'});
+ Object.assign(elements.cameraObstaclePositionUncertaintyY,{value:'0.15'});
+ Object.assign(elements.cameraObstacleHeadingUncertaintyDeg,{value:'2'});
+ Object.assign(elements.cameraObstacleVerticalDatumConfirmed,{checked:true});
+ Object.assign(elements.cameraObstacleHeight,{value:'2.5'});
+ Object.assign(elements.cameraObstacleHeightUncertainty,{value:'0.03'});
+ Object.assign(elements.cameraObstacleBaseDatumUncertainty,{value:'0.02'});
  Object.assign(elements.gateCenterX,{value:'12'});
  Object.assign(elements.gateCenterY,{value:'0'});
  Object.assign(elements.gateHeadingDeg,{value:'90'});
@@ -33,6 +46,7 @@ function makeHarness(options={}){
  Object.assign(elements.gatePostWidthUncertainty,{value:'0.02'});
  Object.assign(elements.gateDepthUncertainty,{value:'0.03'});
  let permissionCalls=0,registrationCalls=0,obstacleCalls=0,trackStops=0;
+ const obstacleArguments=[];
  const tracks=[];
  function createStream(){
   const listeners={};
@@ -70,7 +84,7 @@ function makeHarness(options={}){
  },
  registerGateOnMap(){return {centerX:12,centerY:0,headingDeg:90,clearWidth:4,clearHeight:2,widthUncertaintyBound:0.02,heightUncertaintyBound:0.04,openingStart:{x:12,y:-2},openingEnd:{x:12,y:2}};}
  };
- const window={TruckVisionCameraGeometry:geometry,TruckVisionApplyGateRegistration(){registrationCalls++;return true;},TruckVisionAddCameraObstacle(){obstacleCalls++;return true;},addEventListener(){}};
+ const window={TruckVisionCameraGeometry:geometry,TruckVisionApplyGateRegistration(){registrationCalls++;return true;},TruckVisionAddCameraObstacle(...args){obstacleCalls++;obstacleArguments.push(args);return true;},addEventListener(){}};
  const documentListeners={};
  const document={visibilityState:'visible',getElementById(id){return elements[id]||null;},addEventListener(type,fn){(documentListeners[type]||(documentListeners[type]=[])).push(fn);}};
  const navigator={mediaDevices:{getSupportedConstraints(){return options.facingModeSupported===false?{}:{facingMode:true};},async getUserMedia(){
@@ -79,11 +93,16 @@ function makeHarness(options={}){
   return createStream();
  }}};
  const source=fs.readFileSync(require.resolve('../camera-measure.js'),'utf8');
- vm.runInNewContext(source,{document,window,navigator,isSecureContext:options.isSecureContext??true,console});
+ let fakeNow=Date.parse('2026-11-28T20:00:00.000Z');
+ class TestDate extends Date{
+  constructor(...args){if(args.length)super(...args);else{super(fakeNow);fakeNow+=10;}}
+  static now(){const value=fakeNow;fakeNow+=10;return value;}
+ }
+ vm.runInNewContext(source,{document,window,navigator,isSecureContext:options.isSecureContext??true,console,Date:TestDate});
  const tapQuad=()=>{
   for(const [clientX,clientY] of [[10,10],[630,10],[630,470],[10,470]])canvas.fire('pointerdown',{clientX,clientY});
  };
- return {elements,video,tapQuad,tracks,setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;}};
+ return {elements,video,tapQuad,tracks,obstacleArguments,setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;}};
 }
 
 test('camera permission is requested only after an explicit user action',async()=>{
@@ -163,6 +182,35 @@ test('gate measurement is not transferred to the map when nonlinear uncertainty 
  assert.equal(app.registrationCalls,0);
  assert.match(app.elements.gateResult.textContent,/Нелинейная проверка неопределённости не прошла/);
  assert.match(app.elements.cameraStatus.textContent,/Ширина ворот не обновлена/);
+});
+
+test('obstacle capture records calibration inputs on each of three separately frozen frames',async()=>{
+ const app=makeHarness();
+ await app.elements.cameraStart.fire('click');
+ for(let index=0;index<3;index++){
+  if(index)app.elements.cameraReset.fire('click');
+  app.elements.cameraCalibrate.fire('click');
+  app.tapQuad();
+  app.elements.cameraMeasureObstacle.fire('click');
+  app.tapQuad();
+  assert.equal(app.obstacleCalls,index===2?1:0);
+ }
+ const provenance=app.obstacleArguments[0][7];
+ assert.equal(provenance.samples.length,3);
+ for(const sample of provenance.samples){
+  assert.equal(sample.referenceWidth,0.297);
+  assert.equal(sample.referenceHeight,0.210);
+  assert.equal(sample.sigmaPixels,2);
+  assert.equal(sample.sigmaReference,0.002);
+  assert.equal(sample.frameWidth,640);
+  assert.equal(sample.frameHeight,480);
+ }
+ assert.ok(provenance.samples[1].frameId>provenance.samples[0].frameId);
+ assert.ok(provenance.samples[2].frameId>provenance.samples[1].frameId);
+ assert.ok(provenance.samples[1].videoTimeSeconds>provenance.samples[0].videoTimeSeconds);
+ assert.ok(provenance.samples[2].videoTimeSeconds>provenance.samples[1].videoTimeSeconds);
+ assert.ok(Date.parse(provenance.samples[1].capturedAt)>Date.parse(provenance.samples[0].capturedAt));
+ assert.ok(Date.parse(provenance.samples[2].capturedAt)>Date.parse(provenance.samples[1].capturedAt));
 });
 
 test('camera obstacle is not added when nonlinear uncertainty validation is unavailable',async()=>{

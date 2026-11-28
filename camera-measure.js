@@ -438,7 +438,7 @@ if(obstacleRepeatabilityVerticalMeasurement&&(
 }
 if(!obstacleRepeatabilityVerticalMeasurement)obstacleRepeatabilityVerticalMeasurement=verticalMeasurement;
 if(!obstacleRepeatabilityMeasurementConfig)obstacleRepeatabilityMeasurementConfig=measurementConfig;
-obstacleReadings.push({width:measurement.width,height:measurement.height,sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight});
+obstacleReadings.push({frameId:frameCaptureId,capturedAt:frameCapturedAt,videoTimeSeconds:frameCaptureTime,frameWidth:v.videoWidth,frameHeight:v.videoHeight,referenceWidth,referenceHeight,sigmaPixels,sigmaReference,width:measurement.width,height:measurement.height,sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight});
 lastObstacleMeasurementFrameId=frameCaptureId;
 lastObstacleFrameTime=frameCaptureTime;
 if(obstacleReadings.length<3){
@@ -455,13 +455,41 @@ if(!repeatability.withinTolerance){
  mode=null;pts=[];draw();return;
 }
 const applyObstacle=window.TruckVisionAddCameraObstacle;
-if(typeof applyObstacle!=='function'||applyObstacle(measurement,mapPose.anchor,mapPose.headingDeg*Math.PI/180,mapPose.name,mapPose.poseUncertainty,repeatability,verticalMeasurement)!==true){
+const obstacleMeasurementProvenance={
+ schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
+ recordedAt:new Date().toISOString(),
+ camera:cameraCaptureInfo?{...cameraCaptureInfo,videoWidth:v.videoWidth,videoHeight:v.videoHeight}:null,
+ reference:{...obstacleRepeatabilityMeasurementConfig},
+ samples:obstacleReadings.map(sample=>({...sample})),
+ measurement:{
+  width:measurement.width,height:measurement.height,
+  sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight,
+  nonlinearSensitivityAvailable:measurement.nonlinearSensitivityAvailable,
+  nonlinearWarning:measurement.nonlinearWarning,
+  jointSensitivityAvailable:measurement.jointSensitivityAvailable,
+  jointSensitivityFailure:measurement.jointSensitivityFailure,
+  nonlinearSensitivityModel:measurement.nonlinearSensitivityModel,
+  jointSensitivityModel:measurement.jointSensitivityModel,
+  jointSensitivityChecks:measurement.jointSensitivityChecks,
+  jointMismatchWidth:measurement.jointMismatchWidth,
+  jointMismatchHeight:measurement.jointMismatchHeight
+ },
+ repeatability:{...repeatability},
+ mapRegistration:{
+  positionSource:'operator-manual',headingSource:'operator-manual',name:mapPose.name,
+  anchor:{...mapPose.anchor},headingDeg:mapPose.headingDeg,
+  poseUncertainty:{...mapPose.poseUncertainty}
+ },
+ verticalMeasurement:{...verticalMeasurement},
+ imagesStored:false,deviceIdentifiersStored:false,independenceClaimed:false
+};
+if(typeof applyObstacle!=='function'||applyObstacle(measurement,mapPose.anchor,mapPose.headingDeg*Math.PI/180,mapPose.name,mapPose.poseUncertainty,repeatability,verticalMeasurement,obstacleMeasurementProvenance)!==true){
  obstacleRepeatabilityComplete=true;
  throw Error('Препятствие не прошло проверку повторяемости, неопределённости и геометрии привязки. Оно не добавлено на карту.');
 }
 obstacleRepeatabilityComplete=true;
 const verticalStatus=window.TruckVisionCameraObstacleVerticalStatus||'Высота введена вручную; вертикальное разделение не подтверждено.';
-$('cameraObstacleRepeatabilityStatus').textContent=repeatabilityText+' Допуск повторяемости выполнен; основание добавлено с консервативной оболочкой. '+verticalStatus;
+$('cameraObstacleRepeatabilityStatus').textContent=repeatabilityText+' Допуск повторяемости выполнен; основание добавлено с консервативной оболочкой. Происхождение: 3 кадра; координаты, курс и высота введены вручную; кадры и идентификаторы устройства не сохраняются. '+verticalStatus;
 say('Основание добавлено после трёх отдельных кадров: '+repeatability.meanWidth.toFixed(2)+' × '+repeatability.meanHeight.toFixed(2)+' м. Нелинейная проверка включает совместный парный screen '+measurement.jointSensitivityChecks+' сценариев. Высота '+verticalMeasurement.height.toFixed(2)+' м введена вручную, а не измерена камерой. '+verticalStatus+' Положение и курс введены вручную; перепроверьте размеры рулеткой.');
 }else{if(c.width!==fw||c.height!==fh)throw Error('Размер кадра изменился. Повторите калибровку.');if(!geometry.validQuad(pts,1000,20))throw Error('Углы ворот должны образовывать чёткий четырёхугольник по часовой стрелке.');const {sigmaPixels,sigmaReference}=readMeasurementUncertainty();const measurement=geometry.estimateUncertainty({referencePoints,referenceWidth,referenceHeight,measuredPoints:pts,sigmaPixels,sigmaReferenceWidth:sigmaReference,sigmaReferenceHeight:sigmaReference});const w=measurement.width,h=measurement.height;const conditioningWarning=measurement.conditioningWarning===true;const nonlinearWarning=measurement.nonlinearSensitivityAvailable!==true||measurement.nonlinearWarning===true||measurement.jointSensitivityAvailable!==true||measurement.jointSensitivityChecks!==33;const shape=measurement.shapeDiagnostics||{};const shapeWarning=measurement.shapeWarning===true;const nonlinearText=' Нелинейная проверка ±1σ: '+(measurement.nonlinearSensitivityAvailable?'выполнена; осевое расхождение ширины '+(100*Number(measurement.nonlinearMismatchWidth||0)).toFixed(1)+'%, чётный сдвиг '+(100*Number(measurement.maxAxisAsymmetryRatio||0)).toFixed(1)+'%; совместный парный screen '+measurement.jointSensitivityChecks+' сценариев: расхождение ширины '+(100*Number(measurement.jointMismatchWidth||0)).toFixed(1)+'%, высоты '+(100*Number(measurement.jointMismatchHeight||0)).toFixed(1)+'%, порог 25%.':'недоступна; результат не переносится на карту.');const shapeText=' Геометрия проёма: разброс ширины '+(100*Number(shape.widthSpreadRatio||0)).toFixed(1)+'%, разброс высоты '+(100*Number(shape.heightSpreadRatio||0)).toFixed(1)+'%, отклонение угла '+Number(shape.maxOrthogonalityErrorDeg||0).toFixed(1)+'°, расхождение диагоналей '+(100*Number(shape.diagonalSpreadRatio||0)).toFixed(1)+'%.';const dimensions='Предварительный результат: ширина ≈ '+w.toFixed(2)+' м (локальная оценка чувствительности ±'+measurement.sigmaWidth.toFixed(3)+' м, 1σ); высота ≈ '+h.toFixed(2)+' м (±'+measurement.sigmaHeight.toFixed(3)+' м, 1σ).'+shapeText+nonlinearText;if(conditioningWarning){$('gateResult').textContent='Калибровка численно неустойчива. '+dimensions+' Результат не передан в настройки ворот. Увеличьте эталон в кадре, измените угол съёмки и выполните калибровку заново.';say('Калибровка плохо обусловлена. Предварительные размеры показаны только для диагностики; ширина ворот не обновлена. Увеличьте площадь эталона в кадре и повторите калибровку.');}else if(nonlinearWarning){$('gateResult').textContent='Нелинейная проверка неопределённости не прошла. '+dimensions+' Результат не передан в настройки ворот. Повторите калибровку с более крупным эталоном, меньшей перспективной деформацией или обоснованно меньшей погрешностью отметки.';say('Нелинейная проверка погрешности не пройдена. Ширина ворот не обновлена; повторите калибровку и измерение.');}else if(shapeWarning){$('gateResult').textContent='Форма измеренного проёма не соответствует прямоугольнику в заданных пределах. '+dimensions+' Результат не передан в настройки ворот. Проверьте порядок четырёх углов, плоскость эталона и проёма, затем повторите измерение.';say('Форма измеренного проёма заметно отличается от прямоугольника. Ширина ворот не обновлена; проверьте четыре угла и положение эталона в той же плоскости.');}else{
  if(gateReadings.length>=10)throw Error('Достигнут предел 10 повторных кадров. Очистите серию и начните заново.');

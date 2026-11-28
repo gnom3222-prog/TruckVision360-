@@ -261,3 +261,59 @@ PWA v196: `truckvision360-v196`, `truckvision.js?v=20261128-12`; остальн�
 5. Улучшить происхождение измерений и проверить чувствительность рекомендации стороны/направления к одновременным изменениям геометрии.
 
 Положительные допуски вводятся оператором; приложение не подтверждает их источник и фактическую точность. Конечные endpoint/pairwise сценарии не являются непрерывным доказательством отсутствия столкновений. Модель не воспроизводит полностью боковое скольжение шин, динамику/демпфирование подвески, реальную рулевую трапецию, люфты и деформацию рамы/сцепки. Реальные iPhone и закрытая площадка ещё не испытаны. TruckVision 360 остаётся расчётным парковочным помощником, а не сертифицированной системой предотвращения столкновений.
+
+
+## Актуальное состояние после PR #60 и PR #61 — 28 ноября 2026
+
+- PR #60 «Record gate camera measurement provenance and invalidate stale registrations» объединён коммитом `78e828d454be359e3e9b2101f9c71da3dede7596`.
+- На последнем проверенном HEAD PR #60 оба workflow прошли: TruckVision 360 checks — 476/476; Vehicle physics tests — 476/476.
+- PR #61 «Validate gate camera provenance against captured samples and applied geometry» объединён коммитом `901a7078c13cb67696b0cdca9f3699d4627b106d`.
+- На последнем проверенном HEAD PR #61 оба workflow прошли: TruckVision 360 checks — 477/477; Vehicle physics tests — 477/477. Семь `node --check` также прошли.
+- PWA v217 закоммичена в main: `truckvision.js?v=20261128-29`, `camera-measure.js?v=20261128-5`, Service Worker `truckvision360-v217`. Production/Pages deployment после merge отдельно не подтверждён этим запуском.
+- `voice.js` не менялся; SHA `67e9f981f1d69109b8ed760e0cea9fcad874ec18`.
+
+PR #61 добавил согласованность gate provenance: монотонные client timestamps, разрешение кадров, mean/range/sample standard deviation, screening envelope, связь последнего sample с measurement и связь map registration с реально применёнными координатами, курсом, размерами, допусками, косяками и перемычкой.
+
+Следующий программный этап — provenance для камерных препятствий: сохранять три кадра/повторяемость и явно отделять измеренные размеры основания от ручной привязки и ручной высоты. Реальный Safari/iPhone 17 Pro Max, рулетка/лазерный дальномер, калибровка конкретной фуры и закрытая площадка остаются обязательными. Вся provenance остаётся session-local и не доказывает точность/независимость кадров.
+
+
+## Происхождение камерных измерений препятствий — PR #62 (PWA v218)
+
+- В camera-measure.js три повтора основания препятствия теперь сохраняют frameId, client capturedAt, video.currentTime, размеры кадра, ширину/глубину и локальные оценки 1σ.
+- В truckvision.js добавлена валидация согласованности samples, повторяемости, screening-оболочки, последнего кадра, ручного map pose и отдельной ручной высоты/datum до добавления препятствия.
+- Добавлен session-local getter TruckVisionGetCameraObstacleProvenance() и статус происхождения в clearance diagnostics. Очистка camera obstacles удаляет и provenance.
+- Изображения, deviceId и сырая метка камеры не сохраняются. Отсутствие provenance у прямого тестового/API-вызова помечается not-recorded; браузерный camera flow передаёт запись.
+- PR #62 открыт: https://github.com/gnom3222-prog/TruckVision360-/pull/62. Текущий HEAD до обновления этой записи: d6fe62584026cc77756426fa9148acdba404b600; CI ещё не подтверждён.
+- PWA исходники обновлены до v218: truckvision.js?v=20261128-30, camera-measure.js?v=20261128-6, Service Worker truckvision360-v218. Публикация Pages после merge пока не проверена.
+- voice.js остаётся неизменным: SHA 67e9f981f1d69109b8ed760e0cea9fcad874ec18.
+
+Ограничение: provenance показывает внутреннюю согласованность, а не точность или подлинность. Три кадра могут иметь общую систематическую ошибку; map pose и высота остаются ручными вводами. Реальный Safari/iPhone и сравнение с рулеткой/лазерным дальномером не выполнены.
+
+
+## Дополнительное усиление provenance камерных препятствий — 28 ноября 2026
+
+В PR #62 дополнена проверка внутренней согласованности obstacle provenance. Для каждого из трёх кадров теперь сохраняются параметры применённой калибровки (размер эталона, sigma отметки угла и sigma размера эталона), а валидатор требует их совпадения с общей записью reference. Вложенный measurement provenance сверяется с фактически применённым measurement по размерам, локальным 1σ, моделям чувствительности, статусам, числу joint-screen сценариев и mismatch. Joint mismatch выше 25% отклоняется независимо от переданного вызывающей стороной флага warning. Опциональные browser-reported width/height/frameRate допускаются только как отсутствующая пара либо корректные положительные значения.
+
+Коммиты hardening: f29bed0a (связать provenance с фактическими sensitivity diagnostics), 5af14e19 (разрешить отсутствие необязательных browser diagnostics), b65ed465 (регрессии против изменённых nested measurement/reference), 85645b02 (сохранить calibration inputs в каждом кадре), 95431d65 (сверить per-frame calibration inputs), fb5a8c48 (тесты согласованности reference), da260fdb (документация физической модели), ef36f752 (iPhone checklist). PWA cache подготовлен к v219: truckvision.js?v=20261128-31, Service Worker truckvision360-v219. PR #62 остаётся открытым; на HEAD ef36f75 GitHub Actions TruckVision 360 checks run #997 и Vehicle physics tests run #1405 выполняются. Результаты пока не подтверждены. Реальная проверка Safari/iPhone, сравнение с рулеткой/лазером и подтверждение точности не выполнены.
+
+Эта проверка подтверждает только внутреннюю согласованность переданных метаданных. Она не аутентифицирует кадры и не устраняет коррелированную перспективную/калибровочную ошибку. voice.js и голосовой помощник не изменялись.
+
+
+## Привязка provenance препятствий к каждому кадру — 28 ноября 2026
+
+В PR #62 расширен контроль происхождения камерных измерений препятствий. В каждом из трёх samples теперь сохраняются параметры калибровки, использованные именно для этого кадра: referenceWidth/referenceHeight, sigmaPixels и sigmaReference. Валидатор сверяет их с общей записью reference для всех кадров, а вложенный measurement provenance — с фактическим measurement, переданным в регистрацию. Добавлен fail-closed отказ при joint mismatch выше 25%, несогласованных nested sensitivity diagnostics, некорректных опциональных browser diagnostics и подмене per-frame calibration settings.
+
+Интеграционный тест camera-measure.test.js выполняет три цикла фиксации/калибровки/измерения основания и проверяет frameId, videoTimeSeconds, client timestamps и параметры эталона для каждого sample. Коммиты этапа: f29bed0a, 5af14e19, b65ed465, 85645b02, 95431d65, fb5a8c48, 2702d560 (трёхкадровый integration test), 1d1af35d (index camera-measure v7), 80ead669 (Service Worker v220), 532576c3 (physics docs), d429e03a (iPhone checklist). PWA подготовлена к v220: truckvision.js?v=20261128-31, camera-measure.js?v=20261128-7, Service Worker truckvision360-v220.
+
+PR #62 остаётся открытым; после последнего изменения тестов и ресурсов GitHub Actions должны быть проверены на новом HEAD. Результаты предыдущих HEAD не переносятся на последний коммит. Реальный iPhone/Safari, сравнение с рулеткой/лазером и физическая калибровка автопоезда остаются незавершёнными. voice.js и голосовой помощник не менялись.
+
+Provenance и тесты проверяют внутреннюю согласованность и прохождение заданного сценария, но не доказывают аутентичность кадра, независимость ошибок, точность камеры или безопасность манёвра.
+
+
+## PR #62: исправление области действия валидатора и PWA v221 — 28 ноября 2026
+
+При первом прогоне после добавления новых проверок provenance обнаружено, что общий текстовый якорь попал в validateGateMeasurementProvenance вместо validateCameraObstacleMeasurementProvenance. Это вызвало два регрессионных отказа: некорректная обработка gate provenance и недостаточная проверка части obstacle metadata. Исправление в коммите 5083f337 восстановило gate validator из main и ограничило дополнительные проверки областью obstacle validator. Синтаксическая проверка truckvision.js прошла.
+
+На коммите 5083f337 оба GitHub Actions workflow завершились успешно: TruckVision 360 checks run #1003 — 481/481, Vehicle physics tests run #1411 — 481/481; все семь node --check в физическом workflow прошли. Затем PWA cache обновлён до v221: index.html использует truckvision.js?v=20261128-32 и camera-measure.js?v=20261128-7; Service Worker — truckvision360-v221. Cloudflare Pages Preview на b38f0ff9 успешен: https://134a7319.truckvision360.pages.dev. После cache-only коммита запущены повторные CI #1004 и #1412; их результаты ещё ожидаются.
+
+Отдельная Cloudflare Workers сборка на 5083f337 завершилась ошибкой (Build ID 2ebf2f09-5d99-4fbd-9ad2-82304fd18e3d); приватный журнал не исследован, поэтому причина неизвестна. PR #62 остаётся открытым, mergeable=true, от main не отстаёт. Последний известный head перед этой записью: 224f386b6892c97714175947265eb723cf73d18e. voice.js не менялся.
