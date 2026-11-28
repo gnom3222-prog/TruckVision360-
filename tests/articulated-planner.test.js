@@ -2006,6 +2006,7 @@ test('strict per-wheel obstacle clearance requires bounded measured axle tracks 
   ...params,
   tractorFrontTrack:2.05,tractorRearTrack:2.05,trailerTrack:2.79
  };
+ delete p.tractorSteeringTrack;
  const straight={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
  const obstacle={x:50,y:50,w:1,h:1,name:'distant wheel-track calibration obstacle'};
  assert.throws(
