@@ -236,3 +236,100 @@ test('planner worker reports not-applicable when geometry and initial-pose uncer
  assert.equal(coverage.poseScenarioCount,0);
  assert.equal(coverage.crossProductScenarioCount,0);
 });
+
+
+test('planner worker evaluates the finite joint geometry-by-initial-pose replay',()=>{
+ const messages=[];
+ let onMessage=null;
+ const geometryCalls=[];
+ const sandbox={};
+ sandbox.self=sandbox;
+ sandbox.postMessage=message=>messages.push(message);
+ sandbox.addEventListener=(type,handler)=>{if(type==='message')onMessage=handler;};
+ sandbox.importScripts=()=>{};
+ sandbox.TruckVisionPhysics={rk4:q=>({...q})};
+ const states=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:1}
+ ];
+ sandbox.TruckVisionPlanner={
+  planAlternativesWithVehicleParameterBounds:()=>({
+   ok:true,states,selectedCandidate:0,
+   candidateRoutes:[{index:0,states}],
+   parameterSensitivity:{
+    status:'stable-across-joint-endpoint-combinations',
+    coverage:'full-endpoint-combinations',
+    interiorCoverage:'one-factor-midpoints',
+    activeParameterCount:1,testedScenarioCount:2,
+    completedScenarios:[
+     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
+     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
+    ]
+   }
+  }),
+  analyzeInitialPoseUncertainty:(route,obstacles,params)=> {
+   geometryCalls.push(params.wheelbase);
+   const clearance=params.wheelbase===3.9?0.4:params.wheelbase===3.7?0.6:0.5;
+   return {
+    ok:true,status:'stable-across-16-corners-plus-nominal',
+    scenarioCount:17,scenariosEvaluated:17,
+    scenarioResults:Array.from({length:17},(_,index)=>({name:index?'corner-'+index:'nominal'})),
+    minimumClearanceLowerBound:clearance,
+    minimumBodyClearanceLowerBound:clearance,
+    minimumWheelClearanceLowerBound:clearance,
+    clearanceFailures:0,goalFailures:0,wheelClearanceIncompleteScenarios:0,
+    maximumArticulationDegrees:8,limitingScenario:'corner-16'
+   };
+  },
+  compareCandidateRecommendationAcrossPoseScenarios:()=>({
+   ok:true,status:'stable',stable:true,scenarioCount:17,
+   recommendation:{initialGear:1,firstTurn:null}
+  }),
+  createGateObstacles:()=>[],
+  inflateConvexPolygon:polygon=>polygon
+ };
+ const context=vm.createContext(sandbox);
+ const workerSource=fs.readFileSync(path.join(__dirname,'..','planner-worker.js'),'utf8');
+ vm.runInContext(workerSource,context,{filename:'planner-worker.js'});
+ assert.equal(typeof onMessage,'function');
+ const options={
+  start:{x:0,y:0,psi:0,psiT:0},
+  goal:{x:1,y:0},
+  params:{wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,footprintUncertainty:0},
+  obstacles:[],
+  vehicleParameterBounds:{wheelbase:{min:3.7,max:3.9}},
+  initialPoseUncertainty:{positionX:0.1,positionY:0.1,tractorHeadingDeg:1,trailerHeadingDeg:1},
+  maxCandidatePoseReplayStates:1000,
+  maxJointUncertaintyReplayStates:1000
+ };
+ onMessage({data:{id:31,options}});
+ const message=messages.find(item=>item.id===31&&item.type==='result');
+ assert.ok(message,'worker should return a result');
+ const coverage=message.result.jointUncertaintyCoverage;
+ assert.equal(coverage.status,'stable-across-sampled-joint-geometry-pose-scenarios');
+ assert.equal(coverage.evaluated,true);
+ assert.equal(coverage.passed,true);
+ assert.equal(coverage.geometryScenarioCount,3,'nominal plus two completed geometry scenarios');
+ assert.equal(coverage.poseScenarioCountPerGeometry,17);
+ assert.equal(coverage.plannedCrossProductScenarioCount,51);
+ assert.equal(coverage.crossProductScenarioCount,51);
+ assert.equal(coverage.completedGeometryScenarioCount,3);
+ assert.equal(coverage.minimumClearanceLowerBound,0.4);
+ assert.equal(coverage.replanningIncluded,false);
+ assert.equal(coverage.continuousBoundVerified,false);
+ assert.equal(coverage.kinematicParameterUncertaintyIncluded,true);
+ assert.deepEqual(geometryCalls,[3.8,3.8,3.7,3.9],
+  'one base pose screen and three joint geometry/pose screens should use nominal, min and max geometry');
+ assert.match(coverage.note,/не непрерывная граница/);
+
+ const callsBeforeBudget=geometryCalls.length;
+ onMessage({data:{id:32,options:{...options,maxJointUncertaintyReplayStates:1}}});
+ const budgetMessage=messages.find(item=>item.id===32&&item.type==='result');
+ assert.ok(budgetMessage);
+ assert.equal(budgetMessage.result.jointUncertaintyCoverage.status,'not-evaluated');
+ assert.equal(budgetMessage.result.jointUncertaintyCoverage.reason,'joint-replay-budget-exceeded');
+ assert.equal(budgetMessage.result.jointUncertaintyCoverage.evaluated,false);
+ assert.equal(budgetMessage.result.jointUncertaintyCoverage.crossProductScenarioCount,0);
+ assert.equal(geometryCalls.length,callsBeforeBudget+1,
+  'budget rejection must skip all joint replay calls after the separate base pose screen');
+});
