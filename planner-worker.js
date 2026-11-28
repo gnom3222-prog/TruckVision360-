@@ -151,6 +151,10 @@ self.addEventListener('message',event=>{
   );
   const activeParameterCount=Number.isInteger(parameterSensitivity.activeParameterCount)?
    parameterSensitivity.activeParameterCount:0;
+  const initialPoseEvidence=result.initialPoseSensitivity;
+  const poseScenarioCount=initialPoseEvidence?.ok===true&&Number.isInteger(initialPoseEvidence.scenarioCount)?
+   initialPoseEvidence.scenarioCount:
+   (poseSensitivity.ok===true&&Number.isInteger(poseSensitivity.scenarioCount)?poseSensitivity.scenarioCount:0);
   const jointCoverageRequired=activeParameterCount>0&&poseBoundsActive;
   result.jointUncertaintyCoverage={
    status:jointCoverageRequired?'not-evaluated':'not-applicable',
@@ -158,7 +162,7 @@ self.addEventListener('message',event=>{
    activeParameterCount,
    parameterScenarioCount:Number.isInteger(parameterSensitivity.testedScenarioCount)?
     parameterSensitivity.testedScenarioCount:0,
-   poseScenarioCount:Number.isInteger(poseSensitivity.scenarioCount)?poseSensitivity.scenarioCount:0,
+   poseScenarioCount,
    crossProductScenarioCount:0,
    note:jointCoverageRequired?
     'Диапазоны геометрических параметров и исходной позы проверены раздельно; их совместное декартово произведение не оценивалось. Отдельная устойчивость по каждому набору не доказывает устойчивость при их одновременном изменении.':
