@@ -324,7 +324,8 @@ test('kinematic uncertainty settings include Ackermann, axle tracks and tire dim
   'trailerTrackUncertainty','tractorRearTireGroupWidthUncertainty','trailerTireGroupWidthUncertainty',
   'tireLengthUncertainty','tireWidthUncertainty',
   'cabOffsetUncertainty','cabFrontUncertainty','cabRearUncertainty',
-  'cabWidthUncertainty','mirrorOutboardUncertainty',
+  'cabWidthUncertainty','tractorFrontOverhangUncertainty','tractorRearOverhangUncertainty',
+  'tractorBodyWidthUncertainty','mirrorOutboardUncertainty',
   'mirrorLongitudinalUncertainty','mirrorLengthUncertainty'
  ];
  for(const id of ids)assert.equal(elements[id].value,'0',id+' should start as not-varied');
@@ -354,12 +355,18 @@ test('kinematic uncertainty settings include Ackermann, axle tracks and tire dim
  elements.cabFrontUncertainty.value='0.05';
  elements.cabRearUncertainty.value='0.05';
  elements.cabWidthUncertainty.value='0.05';
+ elements.tractorFrontOverhangUncertainty.value='0.02';
+ elements.tractorRearOverhangUncertainty.value='0.02';
+ elements.tractorBodyWidthUncertainty.value='0.02';
  elements.mirrorOutboardUncertainty.value='0.15';
  elements.mirrorLongitudinalUncertainty.value='0.10';
  elements.mirrorLengthUncertainty.value='0.10';
  elements.apply.onclick();
  assert.doesNotMatch(elements.routeAdvice.textContent,/Параметры не применены/);
- const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
+ const uiSource=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
+ const physicsSource=fs.readFileSync(path.join(__dirname,'..','vehicle-physics.js'),'utf8');
+ assert.match(uiSource,/const parameterUncertaintyMap=physics\.VEHICLE_PARAMETER_UNCERTAINTY_MAP/);
+ assert.match(uiSource,/return physics\.vehicleParameterBoundsFromUncertainties\(cfg\)/);
  for(const mapping of [
   /trailerAxleSpacingUncertainty:'trailerAxleSpacing'/,
   /trailerAxleSpacing12Uncertainty:'trailerAxleSpacing12'/,
@@ -379,10 +386,52 @@ test('kinematic uncertainty settings include Ackermann, axle tracks and tire dim
   /cabFrontUncertainty:'cabFront'/,
   /cabRearUncertainty:'cabRear'/,
   /cabWidthUncertainty:'cabWidth'/,
+  /tractorFrontOverhangUncertainty:'tractorFrontOverhang'/,
+  /tractorRearOverhangUncertainty:'tractorRearOverhang'/,
+  /tractorBodyWidthUncertainty:'tractorBodyWidth'/,
   /mirrorOutboardUncertainty:'mirrorOutboard'/,
   /mirrorLongitudinalUncertainty:'mirrorLongitudinal'/,
   /mirrorLengthUncertainty:'mirrorLength'/
- ])assert.match(source,mapping);
+ ])assert.match(physicsSource,mapping);
+});
+
+test('settings reject negative and non-finite tractor envelope tolerances before applying them',()=>{
+ for(const field of [
+  'tractorFrontOverhangUncertainty',
+  'tractorRearOverhangUncertainty',
+  'tractorBodyWidthUncertainty'
+ ]){
+  for(const invalidValue of ['-0.01','NaN']){
+   const {elements}=bootSimulator();
+   elements[field].value=invalidValue;
+   elements.apply.onclick();
+   assert.match(elements.routeAdvice.textContent,new RegExp(field+': погрешность должна быть конечным неотрицательным числом'));
+   elements.routeStart.onclick();
+   assert.match(elements.routeAdvice.textContent,/Автопроезд заблокирован/);
+  }
+ }
+});
+
+test('settings reject uncertainty intervals outside model limits instead of clipping them',()=>{
+ const {elements}=bootSimulator();
+ elements.tractorFrontOverhangUncertainty.value='100';
+ elements.apply.onclick();
+ assert.match(elements.routeAdvice.textContent,/tractorFrontOverhangUncertainty/);
+ assert.match(elements.routeAdvice.textContent,/вне допустимого диапазона/);
+});
+
+test('unused common axle spacing and trailer track uncertainty are ignored when individual values are measured',()=>{
+ const {elements}=bootSimulator();
+ elements.trailerAxleSpacing12.value='1.2';
+ elements.trailerAxleSpacing23.value='1.4';
+ elements.trailerAxle1Track.value='2.7';
+ elements.trailerAxle2Track.value='2.8';
+ elements.trailerAxle3Track.value='2.85';
+ elements.trailerAxleSpacingUncertainty.value='2';
+ elements.trailerTrack.value='1.2';
+ elements.trailerTrackUncertainty.value='1.5';
+ elements.apply.onclick();
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Параметры не применены/);
 });
 
 test('tire-group uncertainty is rejected until a measured nominal group width is entered',()=>{
