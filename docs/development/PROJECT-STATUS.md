@@ -343,3 +343,8 @@ PR #63 открыт: https://github.com/gnom3222-prog/TruckVision360-/pull/63. �
 
 
 Проверка в инструментальном V8 harness на PR #63 выполнена: реальный planner-worker.js с заглушенными планировщиком/физикой вернул status=not-evaluated, activeParameterCount=1, parameterScenarioCount=2, poseScenarioCount=17 и crossProductScenarioCount=0; проверка завершилась PASS. Синтаксис четырёх изменённых JS-файлов также PASS. GitHub Actions workflow runs на PR HEAD не созданы/не возвращаются через доступный read-only Actions интерфейс; доступного workflow_dispatch действия нет. Поэтому полные Node test suites на точном PR HEAD не подтверждены, PR остаётся открытым.
+
+
+### Дополнение PR #63 — PWA v223
+
+Уточнён подсчёт jointUncertaintyCoverage.poseScenarioCount: учитываются только завершённые проверки исходной позы. При not-assessed/ошибке значение равно 0, даже если базовая структура результата содержит scenarioCount=17. Добавлен регрессионный сценарий. PWA cache обновлён до v223: truckvision.js?v=20261128-34, planner-worker.js?v=20261128-17, Service Worker truckvision360-v223. Полные GitHub Actions по-прежнему не подтверждены; доступный V8 harness и синтаксические проверки выполняются отдельно.
