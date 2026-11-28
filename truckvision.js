@@ -2927,10 +2927,10 @@ function validateGateMeasurementProvenance(provenance){
     reference.referenceHeight<0.05||reference.referenceHeight>20||
     reference.sigmaPixels<0.5||reference.sigmaPixels>20||
     reference.sigmaReference<0.0001||reference.sigmaReference>0.05)return false;
- if((camera.reportedWidth!==null&&(!Number.isInteger(camera.reportedWidth)||camera.reportedWidth<=0))||
-    (camera.reportedHeight!==null&&(!Number.isInteger(camera.reportedHeight)||camera.reportedHeight<=0))||
-    ((camera.reportedWidth===null)!==(camera.reportedHeight===null))||
-    (camera.reportedFrameRate!==null&&(!Number.isFinite(camera.reportedFrameRate)||camera.reportedFrameRate<=0)))return false;
+ if((camera.reportedWidth!=null&&(!Number.isInteger(camera.reportedWidth)||camera.reportedWidth<=0))||
+    (camera.reportedHeight!=null&&(!Number.isInteger(camera.reportedHeight)||camera.reportedHeight<=0))||
+    ((camera.reportedWidth==null)!==(camera.reportedHeight==null))||
+    (camera.reportedFrameRate!=null&&(!Number.isFinite(camera.reportedFrameRate)||camera.reportedFrameRate<=0)))return false;
  if(!Array.isArray(provenance.samples)||provenance.samples.length!==3)return false;
  let previousFrameId=0,previousVideoTime=-Infinity,previousCapturedAt=-Infinity;
  for(const sample of provenance.samples){
