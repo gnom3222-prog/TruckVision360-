@@ -1706,3 +1706,35 @@ test('camera obstacle vertical range is enabled only after a valid road-surface 
  ),true);
  assert.match(windowObject.TruckVisionCameraObstacleVerticalStatus,/Вертикальный диапазон привязан к откалиброванной плоскости дороги/);
 });
+
+
+test('manual alternative cannot bypass an unevaluated joint geometry and initial-pose screen',async()=>{
+ const workerResult=perPartClearanceWorkerResult();
+ const jointUncertaintyCoverage={
+  status:'not-evaluated',evaluated:false,passed:false,
+  activeParameterCount:2,parameterScenarioCount:4,poseScenarioCount:17,
+  geometryScenarioCount:5,poseScenarioCountPerGeometry:17,
+  plannedCrossProductScenarioCount:85,crossProductScenarioCount:0,
+  reason:'joint-replay-budget-exceeded',
+  note:'Совместная проверка не выполнена: превышен вычислительный бюджет.'
+ };
+ workerResult.jointUncertaintyCoverage=jointUncertaintyCoverage;
+ workerResult.candidateRoutes=workerResult.candidateRoutes.map(candidate=>({
+  ...candidate,jointUncertaintyCoverage
+ }));
+ const simulator=bootSimulator({workerResult});
+ const {elements}=simulator;
+ calibrateSyntheticClearanceGeometry(elements);
+ elements.goalX.value='1';
+ elements.goalY.value='0';
+ elements.goalHeading.value='0';
+ await elements.planRoute.onclick();
+ assert.equal(elements.alternativeRouteSelect.children.length,1);
+ elements.alternativeRouteSelect.value='0';
+ elements.alternativeRouteSelect.onchange();
+ assert.match(elements.difficultyAdvice.textContent,/совместная проверка выбранной альтернативы не завершена/);
+ assert.match(elements.difficultyAdvice.textContent,/Автопроезд остаётся заблокирован/);
+ elements.routeStart.onclick();
+ assert.match(elements.routeAdvice.textContent,/Автопроезд не запущен/);
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Виртуальный автопроезд начат/);
+});
