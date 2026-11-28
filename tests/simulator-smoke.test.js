@@ -100,9 +100,12 @@ function calibrateSyntheticClearanceGeometry(elements){
   trailerTrackUncertainty:'0.03',tractorSteeringTrackUncertainty:'0.02'
  };
  for(const [id,value] of Object.entries({...syntheticValues,...syntheticBounds})){
-  if(elements[id])elements[id].value=value;
+  assert.ok(elements[id], 'Synthetic calibration input is missing: '+id);
+  elements[id].value=value;
  }
  elements.apply.onclick();
+ assert.match(elements.routeAdvice.textContent,/Параметры модели изменены/,
+  'Synthetic vehicle calibration must be accepted before a geometry test runs');
 }
 
 
@@ -1048,7 +1051,8 @@ test('route assessment names the individual trailer wheel that limits the swept 
   // obstacle is placed at the first axle used by the live collision model.
   wheelbase:3.8,hitchOffset:0.58,kingpinAxles:6.2,
   trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.31,
-  trailerTrack:2.70,tireLength:0.72,tireWidth:0.44
+  trailerTrack:2.70,trailerTireGroupWidth:0.82,
+  tireLength:0.72,tireWidth:0.44
  };
  const firstAxle=physics.trailerAxlePoints({x:0,y:0,psi:0,psiT:0},p)[0];
  const frame=windowObject.TruckVisionSetPerceptionFrame({
@@ -1058,7 +1062,7 @@ test('route assessment names the individual trailer wheel that limits the swept 
   vehiclePose:{x:0,y:0,heading:0},
   objects:[{
    id:'outer-wheel-post',type:'post',
-   pose:{x:firstAxle.x,y:1.66,heading:0},
+   pose:{x:firstAxle.x,y:1.35,heading:0},
    dimensions:{length:0.1,width:0.1,height:1.0},
    confidence:0.99,source:'fused'
   }]
