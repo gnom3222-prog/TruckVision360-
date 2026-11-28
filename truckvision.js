@@ -2963,6 +2963,18 @@ function validateGateMeasurementProvenance(provenance){
   const variance=values.reduce((sum,value)=>sum+(value-mean)**2,0)/(values.length-1);
   return {mean,range:Math.max(...values)-Math.min(...values),sampleStdDev:Math.sqrt(variance)};
  };
+ const recordedRepeatability=provenance.repeatability;
+ const repeatabilityKeys=[
+  'meanWidth','meanHeight','rangeWidth','rangeHeight','sampleStdDevWidth','sampleStdDevHeight',
+  'maxDeviationWidth','maxDeviationHeight','widthTolerance','heightTolerance',
+  'maxSigmaWidth','maxSigmaHeight','widthEnvelopeBound','heightEnvelopeBound'
+ ];
+ if(!repeatability||!recordedRepeatability||
+    recordedRepeatability.count!==repeatability.count||
+    recordedRepeatability.withinTolerance!==repeatability.withinTolerance||
+    recordedRepeatability.status!==repeatability.status||
+    recordedRepeatability.uncertaintyModel!==repeatability.uncertaintyModel||
+    repeatabilityKeys.some(key=>!close(recordedRepeatability[key],repeatability[key])))return false;
  const width=stats('width'),height=stats('height');
  const expectedWidthEnvelope=Math.max(...provenance.samples.map(sample=>Math.abs(sample.width-width.mean)+2*sample.sigmaWidth));
  const expectedHeightEnvelope=Math.max(...provenance.samples.map(sample=>Math.abs(sample.height-height.mean)+2*sample.sigmaHeight));
