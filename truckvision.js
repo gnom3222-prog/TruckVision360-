@@ -2954,6 +2954,14 @@ function validateGateMeasurementProvenance(provenance){
  return provenance.imagesStored===false&&provenance.deviceIdentifiersStored===false&&provenance.independenceClaimed===false;
 }
 
+function snapshotGateMeasurementSettings(){
+ return Object.fromEntries(GATE_MEASUREMENT_SNAPSHOT_KEYS.map(key=>{
+  const input=$(key);
+  const value=key==='gateLintelEnabled'?!!(input&&input.checked):input?Number(input.value):cfg[key];
+  return [key,value];
+ }));
+}
+
 function renderGateMeasurementProvenance(){
  const output=$('gateMeasurementProvenance');
  if(!output)return;
@@ -3069,7 +3077,7 @@ function applyCameraGateRegistration(registration){
  $('gateEnabled').checked=true;
  gateMeasurementProvenance=measurementProvenance?{
   status:'current',metadata:measurementProvenance,
-  snapshot:Object.fromEntries(GATE_MEASUREMENT_SNAPSHOT_KEYS.map(key=>[key,cfg[key]]))
+  snapshot:snapshotGateMeasurementSettings()
  }:null;
  renderGateMeasurementProvenance();
  invalidateRouteForSettingsChange();
