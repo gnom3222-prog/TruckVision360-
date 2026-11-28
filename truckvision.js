@@ -10,7 +10,7 @@ let SCALE=26;
 const ARTICULATION_WARNING_DEG=45;
 const ARTICULATION_STOP_DEMO_DEG=55;
 
-const OPTIONAL_UNMEASURED_SUPPORT_TRACK_KEYS=new Set(['tractorFrontTrack','tractorRearTrack','trailerTrack']);
+const OPTIONAL_UNMEASURED_SUPPORT_TRACK_KEYS=new Set(['tractorFrontTrack','tractorSteeringTrack','tractorRearTrack','trailerTrack']);
 
 const cfg={
  wheelbase:3.8,
@@ -35,7 +35,7 @@ const cfg={
  mirrorLongitudinal:3.0,
  mirrorLength:0.8,
  tractorFrontTrack:null,
- tractorSteeringTrack:2.05,
+ tractorSteeringTrack:null,
  tractorRearTrack:null,
  trailerTrack:null,
  trailerAxle1Track:0,
@@ -522,6 +522,7 @@ function readSettings(){
   return !Object.is(before,after);
  });
  Object.assign(cfg,candidate);
+ updateSteeringControlAvailability();
  return {ok:true,changed,errors:[]};
 }
 
@@ -902,7 +903,16 @@ function drawSweptCorridor(path,kind){
  const obstaclePolygons=showObstacles?sceneObstacles().map(obstacleEnvelopePolygon):[];
  let previous=null;
  for(const q of samples){
-  const polygons=vehicleCollisionParts(q).flatMap(group=>group.components.map(component=>component.polygon));
+  let polygons;
+  try{
+   polygons=vehicleCollisionParts(q).flatMap(group=>group.components.map(component=>component.polygon));
+  }catch(error){
+   if(kind==='planned'){
+    const routeAdvice=$('routeAdvice');
+    if(routeAdvice)routeAdvice.textContent+=' Коридор не отрисован: '+(error&&error.message?error.message:String(error))+'. Проверка зазора не подтверждена; виртуальный автопроезд заблокирован.';
+   }
+   return;
+  }
   const fill=sweptClearanceColor(0,polygons,obstaclePolygons);
   polygons.forEach((poly,index)=>{
    const points=poly.map(toScreen);
@@ -1098,9 +1108,14 @@ function planAStar(start,goal){
 
 function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDetail=null,trajectoryClearance=null){
  let length=0,gearChanges=0,steeringChanges=0,initialSteeringActions=0,reverseDistance=0,reverseSegments=0;
- let minClearance=Infinity,minClearanceDetail=null,maxBeta=0,collision=false;
+ let minClearance=Infinity,minClearanceDetail=null,maxBeta=0,collision=false,clearanceError=null;
  const routeObstacles=showObstacles?sceneObstacles():[];
  const checkClearance=showObstacles?planner.createClearanceChecker(routeObstacles,cfg):null;
+ const hasTurningCommand=path.some(state=>Number.isFinite(state?.steer)&&Math.abs(state.steer)>1e-12);
+ const steeringTrackAvailable=Number.isFinite(cfg.tractorSteeringTrack)&&cfg.tractorSteeringTrack>=1&&cfg.tractorSteeringTrack<=3.5;
+ if(hasTurningCommand&&!steeringTrackAvailable){
+  clearanceError='для поворотной траектории требуется измеренное tractorSteeringTrack; колея шин не является заменой';
+ }
  let previousGear=path[0]?.gear||1,previousSteer=path[0]?.steer||0;
  let previousGearKnown=path[0]?.gearKnown!==false;
  let previousSteerKnown=path[0]?.steerKnown!==false,wasReverse=false;
@@ -1128,14 +1143,18 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   }else wasReverse=currentGear<0;
   previousGear=currentGear;
   previousSteer=currentSteer;
-  if(showObstacles){
-   const c=checkClearance(q);
-   if(c.distance<minClearance){
-    minClearance=c.distance;
-    minClearanceDetail=Number.isFinite(c.distance)?
-     {...c,state:{x:q.x,y:q.y,psi:q.psi,psiT:q.psiT,gear:q.gear,steer:q.steer}}:null;
+  if(showObstacles&&!clearanceError){
+   try{
+    const c=checkClearance(q);
+    if(c.distance<minClearance){
+     minClearance=c.distance;
+     minClearanceDetail=Number.isFinite(c.distance)?
+      {...c,state:{x:q.x,y:q.y,psi:q.psi,psiT:q.psiT,gear:q.gear,steer:q.steer}}:null;
+    }
+    if(c.distance<=1e-9)collision=true;
+   }catch(error){
+    clearanceError=error&&error.message?error.message:String(error);
    }
-   if(c.distance<=1e-9)collision=true;
   }
  }
  const articulationPeak=planner.articulationExposure(path);
@@ -1211,7 +1230,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  const wheelClearanceIncomplete=!!wheelClearance&&wheelClearance.segmentsWithoutIntermediateKinematicSamples>0;
  const wheelClearanceSpacingUncertaintyIncomplete=!!wheelClearance&&routeObstacles.length>0&&
   wheelClearance.axleSpacingUncertaintyStatus!=='complete';
- const clearanceInsufficient=!!wheelClearanceError||wheelClearanceIncomplete||
+ const clearanceInsufficient=!!clearanceError||!!wheelClearanceError||wheelClearanceIncomplete||
   wheelClearanceSpacingUncertaintyIncomplete||
   (Number.isFinite(effectiveClearance)&&effectiveClearance<0.35);
  const articulationWarning=maxBeta>=ARTICULATION_WARNING_DEG;
@@ -1263,6 +1282,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  if(gearChanges)reasons.push('переключений передачи: '+gearChanges);
  if(steeringChanges)reasons.push('изменений рулевого режима: '+steeringChanges);
  if(initialSteeringActions)reasons.push('первое рулевое действие при начале маршрута');
+ if(clearanceError)reasons.push('Проверка зазора по контуру не подтверждена: '+clearanceError+'; нижняя оценка зазора не считается действительной, виртуальный автопроезд заблокирован');
  if(collision)reasons.push('пересечение с препятствием');
  if(intermediateWheelContact)reasons.push('промежуточная RK4-выборка контура шины пересекает препятствие; виртуальный автопроезд заблокирован');
  if(!reached)reasons.push('конечное положение не достигнуто в заданных допусках');
@@ -1350,7 +1370,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   },
   clearance:minClearance,clearanceDetail:minClearanceDetail,
   clearanceLowerBound:clearanceForAssessment,effectiveClearance,
-  clearanceByPart,limitingPartClearance,trajectoryClearance,sweptClearanceDetail,
+  clearanceByPart,limitingPartClearance,trajectoryClearance,sweptClearanceDetail,clearanceError,
   wheelClearance,limitingWheelClearance,wheelClearanceError,intermediateWheelContact,wheelClearanceIncomplete,
   wheelClearanceSpacingUncertaintyIncomplete,
   vehicleGeometryCalibration,
@@ -2695,7 +2715,36 @@ function frame(timestamp){
  requestAnimationFrame(frame);
 }
 
+function updateSteeringControlAvailability(){
+ const measured=Number.isFinite(cfg.tractorSteeringTrack)&&cfg.tractorSteeringTrack>=1&&cfg.tractorSteeringTrack<=3.5;
+ ['steer','left','right'].forEach(id=>{
+  const control=$(id);
+  if(control)control.disabled=!measured;
+ });
+ if(!measured){
+  steer=0;
+  const slider=$('steer');
+  if(slider)slider.value='0';
+  const label=$('steerLabel');
+  if(label)label.textContent='0°';
+  if(state&&typeof state==='object')state.steer=0;
+ }
+ const bounded=Number.isFinite(cfg.tractorSteeringTrackUncertainty)&&cfg.tractorSteeringTrackUncertainty>0;
+ const status=$('steeringCalibrationStatus');
+ if(status){
+  status.textContent=!measured
+   ?'Рулевой ввод заблокирован: измерьте расстояние между осями поворота передних колёс. Колея шин его не заменяет.'
+   :!bounded
+    ?'Номинальное расстояние введено, но его положительная погрешность не задана: углы остаются предварительными.'
+    :'Номинал и положительная погрешность рулевой оси введены оператором; точность измерения приложением не подтверждается.';
+ }
+}
+
 function setSteer(){
+ if(!Number.isFinite(cfg.tractorSteeringTrack)||cfg.tractorSteeringTrack<1||cfg.tractorSteeringTrack>3.5){
+  updateSteeringControlAvailability();
+  return;
+ }
  steer=Number($('steer').value)*Math.PI/180;
  draw();
 }

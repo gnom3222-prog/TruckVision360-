@@ -274,6 +274,7 @@ main{padding:8px 8px calc(94px + env(safe-area-inset-bottom))}.cockpit{padding:8
 <input id="speedSet" type="range" min="0.2" max="8" step="0.1" value="2">
 <label for="steer">Эквивалентный угол руления (велосипедная модель): <b id="steerLabel">0°</b></label>
 <input id="steer" type="range" min="-35" max="35" step="1" value="0">
+<p id="steeringCalibrationStatus" class="small" role="status">Рулевой ввод заблокирован до измерения расстояния между осями поворота передних колёс.</p>
 
 <div class="section">Тягач и сцепка</div>
 <div class="grid">
@@ -374,7 +375,7 @@ main{padding:8px 8px calc(94px + env(safe-area-inset-bottom))}.cockpit{padding:8
 <div class="section">Колея и размеры шин · калибровка</div>
 <div class="grid">
 <div><label for="tractorFrontTrack">Колея передней оси тягача, м (измерить; пусто — предварительная геометрия)</label><input id="tractorFrontTrack" type="number" min="1" max="3.5" value="" step="0.01"></div>
-<div><label for="tractorSteeringTrack">Расстояние между осями поворота передних колёс, м</label><input id="tractorSteeringTrack" type="number" min="1" max="3.5" value="2.05" step="0.01"></div>
+<div><label for="tractorSteeringTrack">Измеренное расстояние между осями поворота передних колёс, м (пусто — углы Аккермана для поворота не рассчитываются)</label><input id="tractorSteeringTrack" type="number" min="1" max="3.5" value="" step="0.01"></div>
 <div><label for="tractorRearTrack">Колея задней оси тягача, м (измерить; пусто — предварительная геометрия)</label><input id="tractorRearTrack" type="number" min="1" max="3.5" value="" step="0.01"></div>
 <div><label for="trailerTrack">Общая колея трёхосной тележки, м (резерв; пусто — только индивидуальные измерения)</label><input id="trailerTrack" type="number" min="1" max="4.5" value="" step="0.01"></div>
 <div><label for="trailerAxle1Track">Колея 1-й оси полуприцепа, м (0 — общая)</label><input id="trailerAxle1Track" type="number" min="0" max="4.5" value="0" step="0.01"></div>
@@ -426,7 +427,7 @@ main{padding:8px 8px calc(94px + env(safe-area-inset-bottom))}.cockpit{padding:8
 <div><label for="trailerAxleSpacingUncertainty">Общий шаг осей ±, м</label><input id="trailerAxleSpacingUncertainty" type="number" min="0" max="2" value="0" step="0.01"></div>
 <div><label for="trailerAxleSpacing12Uncertainty">Расстояние 1–2 оси ±, м</label><input id="trailerAxleSpacing12Uncertainty" type="number" min="0" max="2" value="0" step="0.01"></div>
 <div><label for="trailerAxleSpacing23Uncertainty">Расстояние 2–3 оси ±, м</label><input id="trailerAxleSpacing23Uncertainty" type="number" min="0" max="2" value="0" step="0.01"></div>
-<div><label for="tractorSteeringTrackUncertainty">Расстояние между осями поворота передних колёс ±, м</label><input id="tractorSteeringTrackUncertainty" type="number" min="0" max="1.25" value="0" step="0.01"></div>
+<div><label for="tractorSteeringTrackUncertainty">Погрешность измеренного расстояния между осями поворота ±, м (0 — не оценена)</label><input id="tractorSteeringTrackUncertainty" type="number" min="0" max="1.25" value="0" step="0.01"></div>
 <div><label for="tractorFrontTrackUncertainty">Колея передней оси тягача ±, м</label><input id="tractorFrontTrackUncertainty" type="number" min="0" max="1.25" value="0" step="0.01"></div>
 <div><label for="tractorRearTrackUncertainty">Колея задней оси тягача ±, м</label><input id="tractorRearTrackUncertainty" type="number" min="0" max="1.25" value="0" step="0.01"></div>
 <div><label for="trailerTrackUncertainty">Общая колея полуприцепа ±, м</label><input id="trailerTrackUncertainty" type="number" min="0" max="1.5" value="0" step="0.01"></div>
@@ -556,10 +557,10 @@ main{padding:8px 8px calc(94px + env(safe-area-inset-bottom))}.cockpit{padding:8
 </section>
 </main>
 
-<script src="vehicle-physics.js?v=20261128-8"></script>
+<script src="vehicle-physics.js?v=20261128-10"></script>
 <script src="articulated-planner.js?v=20261128-5"></script>
 <script src="sensor-perception.js?v=20261126-2"></script>
-<script src="truckvision.js?v=20261128-14"></script>
+<script src="truckvision.js?v=20261128-18"></script>
 <script src="voice.js?v=20261123-4"></script>
 <script src="camera-geometry.js?v=20261128-7"></script>
 <script src="camera-measure.js?v=20261128-4"></script>

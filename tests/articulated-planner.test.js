@@ -1987,6 +1987,19 @@ test('per-wheel trajectory clearance reports no limiting wheel when the obstacle
 });
 
 
+test('per-wheel clearance allows straight travel but rejects turning without measured Ackermann steering track',()=>{
+ const p={...params};
+ delete p.tractorSteeringTrack;
+ const straight={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const straightResult=planner.analyzeWheelTrajectoryClearance([straight],[],p);
+ assert.equal(straightResult.wheels.length,10);
+ const turning={...straight,steer:0.2};
+ assert.throws(
+  ()=>planner.analyzeWheelTrajectoryClearance([turning],[],p),
+  /измеренное tractorSteeringTrack/
+ );
+});
+
 test('clearance checker forwards steering to protruding front tire collision geometry',()=>{
  const p={
   ...params,
