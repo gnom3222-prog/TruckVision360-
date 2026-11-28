@@ -225,7 +225,14 @@
    ['trailerAxle3TireGroupWidth','trailerAxle3TireGroupWidthUncertainty','группы шин 3-й оси полуприцепа','trailerAxle3TireCenterSpacing','trailerAxle3TireCenterSpacingUncertainty']
   ];
   groups.forEach(([widthKey,uncertaintyKey,label,pairSpacingKey,pairUncertaintyKey])=>{
-   if(widthKey==='trailerTireGroupWidth'&&!usesCommonTrailerTireGroupWidth(params))return;
+   if(widthKey==='trailerTireGroupWidth'&&!usesCommonTrailerTireGroupWidth(params)){
+    const inactiveUncertainty=params[uncertaintyKey];
+    if(inactiveUncertainty!==undefined&&inactiveUncertainty!==null&&
+       (!Number.isFinite(inactiveUncertainty)||inactiveUncertainty<0)){
+     errors.push(uncertaintyKey+': погрешность должна быть конечным неотрицательным числом.');
+    }
+    return;
+   }
    const width=Number.isFinite(params[widthKey])?params[widthKey]:0;
    const uncertainty=Number.isFinite(params[uncertaintyKey])?params[uncertaintyKey]:0;
    if(pairSpacingKey&&Number.isFinite(params[pairSpacingKey])&&params[pairSpacingKey]>0){
