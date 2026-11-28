@@ -1089,7 +1089,7 @@ test('route assessment labels default geometry preliminary and withholds wheel c
  assert.match(elements.difficultyAdvice.textContent,/геометрия модели Volvo FH 4×2 и трёхосного полуприцепа предварительная/);
  assert.match(elements.difficultyAdvice.textContent,/Нулевой допуск означает «не задан», а не точность/);
  assert.match(elements.difficultyAdvice.textContent,/рекомендация стороны и направления начала манёвра не подтверждена/);
- assert.match(elements.difficultyAdvice.textContent,/Проверка отдельных колёс не выполнена/);
+ assert.match(elements.difficultyAdvice.textContent,/Проверка геометрии для оценки зазора не выполнена/);
  assert.match(elements.difficultyAdvice.textContent,/минимальный эффективный зазор не определён/);
  assert.match(elements.difficultyAdvice.textContent,/tractorFrontTrackUncertainty/);
  assert.match(elements.difficultyAdvice.textContent,/hitchOffset/);
