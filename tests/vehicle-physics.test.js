@@ -1800,6 +1800,8 @@ test('vehicle parameter bounds and tire-group validation ignore an unused common
  const bounds=physics.vehicleParameterBoundsFromUncertainties(params);
  assert.equal(Object.prototype.hasOwnProperty.call(bounds,'trailerTireGroupWidth'),false);
  assert.deepEqual(physics.validateTireGroupWidthUncertainty(params),[]);
+ const invalidInactive={...params,trailerTireGroupWidthUncertainty:-0.01};
+ assert.match(physics.validateTireGroupWidthUncertainty(invalidInactive).join(' '),/конечным неотрицательным числом/);
 });
 
 test('vehicle parameter uncertainty bounds reject invalid or unmeasured active dimensions',()=>{
