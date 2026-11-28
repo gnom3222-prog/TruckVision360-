@@ -1287,6 +1287,63 @@ test('suspension travel requires every axle side and explicit compression, rebou
   .some(error=>error.includes('wheelbaseUncertainty')));
 });
 
+test('suspension travel requires explicit measured support geometry instead of nominal track fallbacks',()=>{
+ const config=makeSuspensionTravelConfig();
+ assert.ok(physics.validateSuspensionTravel(config,null).some(error=>error.includes('параметров автопоезда')));
+ const missingFront={...suspensionGeometryParams};delete missingFront.tractorFrontTrack;
+ assert.ok(physics.validateSuspensionTravel(config,missingFront).some(error=>error.includes('tractorFrontTrack')));
+ const missingRear={...suspensionGeometryParams};delete missingRear.tractorRearTrack;
+ assert.ok(physics.validateSuspensionTravel(config,missingRear).some(error=>error.includes('tractorRearTrack')));
+ const missingCommon={...suspensionGeometryParams};delete missingCommon.trailerTrack;
+ assert.ok(physics.validateSuspensionTravel(config,missingCommon).some(error=>error.includes('trailerTrack')));
+ const individualTracks={...suspensionGeometryParams};
+ delete individualTracks.trailerTrack;
+ delete individualTracks.trailerTrackUncertainty;
+ for(let index=1;index<=3;index++){
+  individualTracks['trailerAxle'+index+'Track']=2.1+index*0.01;
+  individualTracks['trailerAxle'+index+'TrackUncertainty']=0.02;
+ }
+ assert.deepEqual(physics.validateSuspensionTravel(config,individualTracks),[]);
+});
+
+test('suspension travel does not treat invalid individual axle tracks as missing common fallbacks',()=>{
+ const config=makeSuspensionTravelConfig();
+ const negative={...suspensionGeometryParams,trailerAxle1Track:-0.2};
+ assert.ok(physics.validateSuspensionTravel(config,negative).some(
+  error=>error.includes('trailerAxle1Track')&&error.includes('некорректно')
+ ));
+ const nonFinite={...suspensionGeometryParams,trailerAxle2Track:NaN};
+ assert.ok(physics.validateSuspensionTravel(config,nonFinite).some(
+  error=>error.includes('trailerAxle2Track')&&error.includes('некорректно')
+ ));
+});
+
+test('suspension travel rejects support-geometry uncertainty intervals outside physical model limits',()=>{
+ const config=makeSuspensionTravelConfig();
+ const badTractorTrack={
+  ...suspensionGeometryParams,tractorFrontTrackUncertainty:1.1
+ };
+ assert.ok(physics.validateSuspensionTravel(config,badTractorTrack).some(
+  error=>error.includes('tractorFrontTrack')&&error.includes('интервал')
+ ));
+ const badAxleSpacing={
+  ...suspensionGeometryParams,trailerAxleSpacingUncertainty:1.1
+ };
+ assert.ok(physics.validateSuspensionTravel(config,badAxleSpacing).some(
+  error=>error.includes('trailerAxleSpacing')&&error.includes('интервал')
+ ));
+});
+
+test('suspension displacement fails with a clear geometry error when support measurements are absent',()=>{
+ const q={x:0,y:0,psi:0,psiT:0};
+ const polygon=physics.vehiclePolygons(q,suspensionGeometryParams)[0];
+ const config=makeSuspensionTravelConfig();
+ assert.throws(
+  ()=>physics.suspensionTravelDisplacementRange(polygon,q,{suspensionTravel:config},'tractor'),
+  /kingpinAxles|wheelbase|trailerAxleSpacing/
+ );
+});
+
 test('suspension travel reports missing axle spacing fallback without throwing',()=>{
  const incomplete={...suspensionGeometryParams};
  delete incomplete.trailerAxleSpacing;

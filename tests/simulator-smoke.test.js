@@ -335,6 +335,9 @@ test('kinematic uncertainty settings include Ackermann, axle tracks and tire dim
  elements.trailerAxle1Track.value='2.7';
  elements.trailerAxle2Track.value='2.8';
  elements.trailerAxle3Track.value='2.85';
+ // These are explicit synthetic test measurements; suspension support tracks are blank by default.
+ elements.tractorFrontTrack.value='2.05';
+ elements.tractorRearTrack.value='2.05';
  elements.trailerAxleSpacingUncertainty.value='0.02';
  elements.trailerAxleSpacing12Uncertainty.value='0.02';
  elements.trailerAxleSpacing23Uncertainty.value='0.02';
@@ -921,12 +924,40 @@ test('simulator applies measured mirror geometry and reports a mirror-side obsta
 });
 
 
+test('blank support-track defaults remain unmeasured and suspension requires explicit nominal inputs',()=>{
+ const {elements}=bootSimulator();
+ for(const key of ['tractorFrontTrack','tractorRearTrack','trailerTrack'])assert.equal(elements[key].value,'');
+ elements.apply.onclick();
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Параметры не применены/,
+  'blank support tracks should remain optional for the preliminary 2D drawing model');
+ const point={compression:0.03,rebound:0.03,uncertainty:0.005};
+ const axle=()=>({left:{...point},right:{...point}});
+ elements.suspensionTravel.value=JSON.stringify({
+  tractor:{front:axle(),rear:axle()},
+  trailer:{axle1:axle(),axle2:axle(),axle3:axle()}
+ });
+ elements.apply.onclick();
+ assert.match(elements.routeAdvice.textContent,/Параметры не применены/);
+ assert.match(elements.routeAdvice.textContent,/tractorFrontTrack|tractorRearTrack|trailerTrack/);
+ elements.tractorFrontTrack.value='2.05';
+ elements.tractorRearTrack.value='2.05';
+ elements.trailerTrack.value='2.79';
+ elements.wheelbaseUncertainty.value='0.02';
+ elements.tractorFrontTrackUncertainty.value='0.02';
+ elements.tractorRearTrackUncertainty.value='0.02';
+ elements.trailerTrackUncertainty.value='0.02';
+ elements.trailerAxleSpacingUncertainty.value='0.02';
+ elements.apply.onclick();
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Параметры не применены/,
+  'explicitly entered nominal tracks and positive support bounds should pass structural validation');
+});
+
 test('simulator exposes calibrated wheel tracks and invalidates a route when they change',()=>{
  const {elements}=bootSimulator();
- assert.equal(elements.tractorFrontTrack.value,'2.05');
+ assert.equal(elements.tractorFrontTrack.value,'');
  assert.equal(elements.tractorSteeringTrack.value,'2.05');
- assert.equal(elements.tractorRearTrack.value,'2.05');
- assert.equal(elements.trailerTrack.value,'2.79');
+ assert.equal(elements.tractorRearTrack.value,'');
+ assert.equal(elements.trailerTrack.value,'');
  assert.equal(elements.tireLength.value,'0.72');
  assert.equal(elements.tireWidth.value,'0.44');
  elements.tractorSteeringTrack.value='2.12';
