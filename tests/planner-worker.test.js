@@ -110,6 +110,7 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
   {x:1,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:1}
  ];
  let poseScreenOk=true;
+ let recommendationScreenOk=true;
  sandbox.TruckVisionPlanner={
   planAlternativesWithVehicleParameterBounds:()=>({
    ok:true,states,selectedCandidate:0,
@@ -124,7 +125,7 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
    scenarioResults:Array.from({length:17},(_,index)=>({name:index?'corner-'+index:'nominal'}))
   }),
   compareCandidateRecommendationAcrossPoseScenarios:()=>({
-   ok:poseScreenOk,status:poseScreenOk?'stable':'not-assessed',stable:poseScreenOk,scenarioCount:17,
+   ok:recommendationScreenOk,status:recommendationScreenOk?'stable':'not-assessed',stable:recommendationScreenOk,scenarioCount:17,
    recommendation:{initialGear:1,firstTurn:null}
   }),
   createGateObstacles:()=>[],
@@ -157,6 +158,7 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
  assert.equal(coverage.crossProductScenarioCount,0);
  assert.match(coverage.note,/совместное декартово произведение не оценивалось/);
  poseScreenOk=false;
+ recommendationScreenOk=true;
  onMessage({data:{
   id:20,
   options:{
@@ -176,7 +178,7 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
   'an unassessed pose screen must not be reported as 17 completed scenarios');
 });
 
-test('planner worker discloses that geometry and initial-pose uncertainty screens are separate',()=>{
+test('planner worker reports not-applicable when geometry and initial-pose uncertainty are not active together',()=>{
  const messages=[];
  let onMessage=null;
  const sandbox={};
@@ -198,9 +200,9 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
     activeParameterCount:1,testedScenarioCount:2
    }
   }),
-  analyzeInitialPoseUncertainty:()=>({
-   ok:true,status:'stable',scenarioCount:17,
-   scenarioResults:Array.from({length:17},(_,index)=>({name:index?'corner-'+index:'nominal'}))
+  analyzeInitialPoseUncertainty:(states,obstacles,params,uncertainty)=>({
+   ok:!!uncertainty,status:uncertainty?'stable':'not-assessed',scenarioCount:uncertainty?17:0,
+   scenarioResults:uncertainty?Array.from({length:17},(_,index)=>({name:index?'corner-'+index:'nominal'})):[]
   }),
   compareCandidateRecommendationAcrossPoseScenarios:()=>({
    ok:true,status:'stable',stable:true,scenarioCount:17,
@@ -221,18 +223,16 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
    params:{wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,footprintUncertainty:0},
    obstacles:[],
    vehicleParameterBounds:{wheelbase:{min:3.7,max:3.9}},
-   initialPoseUncertainty:{positionX:0.1,positionY:0.1,tractorHeadingDeg:1,trailerHeadingDeg:1},
    maxCandidatePoseReplayStates:1000
   }
  }});
  const resultMessage=messages.find(message=>message.id===19&&message.type==='result');
  assert.ok(resultMessage,'worker should return a result');
  const coverage=resultMessage.result.jointUncertaintyCoverage;
- assert.equal(coverage.status,'not-evaluated');
+ assert.equal(coverage.status,'not-applicable');
  assert.equal(coverage.evaluated,false);
  assert.equal(coverage.activeParameterCount,1);
  assert.equal(coverage.parameterScenarioCount,2);
- assert.equal(coverage.poseScenarioCount,17);
+ assert.equal(coverage.poseScenarioCount,0);
  assert.equal(coverage.crossProductScenarioCount,0);
- assert.match(coverage.note,/совместное декартово произведение не оценивалось/);
 });
