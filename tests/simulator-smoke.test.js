@@ -1085,15 +1085,20 @@ function conservativeSelectionWorkerResult(){
   {x:11,y:0,psi:0,psiT:0,gear:1,steer:0},
   {x:22,y:0,psi:0,psiT:0,gear:1,steer:0}
  ];
+ const jointUncertaintyCoverage={
+  status:'not-applicable',evaluated:false,passed:null,
+  note:'Совместная проверка не требуется: активные границы геометрии и исходной позы одновременно не заданы.'
+ };
  return {
   ok:false,
   reason:'uncertainty-sensitive-start',
+  jointUncertaintyCoverage,
   conservativeCandidateRoutes:[
-   {index:0,label:'проверенный резервный кандидат',cost:22,states,initialPoseSensitivity:verifiedPoseSensitivityForTests(),metrics:{
+   {index:0,label:'проверенный резервный кандидат',cost:22,states,initialPoseSensitivity:verifiedPoseSensitivityForTests(),jointUncertaintyCoverage,metrics:{
     minimumClearanceLowerBound:1.2,
     sweptClearanceDetail:null
    }},
-   {index:1,label:'второй резервный кандидат',cost:23,states:states.map(state=>({...state})),initialPoseSensitivity:verifiedPoseSensitivityForTests(),metrics:{
+   {index:1,label:'второй резервный кандидат',cost:23,states:states.map(state=>({...state})),initialPoseSensitivity:verifiedPoseSensitivityForTests(),jointUncertaintyCoverage,metrics:{
     minimumClearanceLowerBound:1.1,
     sweptClearanceDetail:null
    }}
