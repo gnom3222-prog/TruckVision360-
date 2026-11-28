@@ -460,8 +460,19 @@ test('tire-group uncertainty is rejected until a measured nominal group width is
  assert.match(elements.routeAdvice.textContent,/сначала задайте измеренную номинальную ширину группы задних шин тягача/);
 });
 
+
+test('live assistant withholds numeric clearance when wheel tracks are uncalibrated',()=>{
+ const {elements}=bootSimulator();
+ assert.match(elements.assistantAdvice.textContent,/Зазор до препятствий не подтверждён/);
+ assert.match(elements.assistantAdvice.textContent,/колёсная геометрия не откалибрована/);
+ assert.equal(elements.cockpitClearance.textContent,'—');
+ assert.match(elements.cockpitNearest.textContent,/Колеи не откалиброваны; зазор не подтверждён/);
+});
+
+
 test('live assistant identifies the nearest vehicle part and named obstacle',()=>{
  const {elements}=bootSimulator();
+ calibrateSyntheticWheelTracks(elements);
  assert.match(elements.assistantAdvice.textContent,/Ближайший объект:/);
  assert.match(elements.assistantAdvice.textContent,/Часть автопоезда: (тягач|кабина|полуприцеп)\./);
  assert.match(elements.assistantAdvice.textContent,/Расчётный зазор/);
@@ -469,6 +480,7 @@ test('live assistant identifies the nearest vehicle part and named obstacle',()=
 
 test('current-pose and per-part clearance include vehicle and obstacle uncertainty envelopes',()=>{
  const {elements,windowObject}=bootSimulator();
+ calibrateSyntheticWheelTracks(elements);
  const getDiagnostics=windowObject.TruckVisionGetClearanceDiagnostics;
  assert.equal(typeof getDiagnostics,'function');
  const baseline=getDiagnostics();
@@ -491,6 +503,7 @@ test('current-pose and per-part clearance include vehicle and obstacle uncertain
 
 test('uncertainty-envelope overlap is not misreported as a nominal collision',()=>{
  const {elements,windowObject}=bootSimulator();
+ calibrateSyntheticWheelTracks(elements);
  elements.measurementUncertainty.value='5';
  elements.apply.onclick();
  const diagnostics=windowObject.TruckVisionGetClearanceDiagnostics();
