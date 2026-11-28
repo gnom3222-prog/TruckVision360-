@@ -1160,6 +1160,7 @@ test('route assessment blocks virtual driving for incomplete wheel sampling even
 
 test('simulator collision diagnostics use the current Ackermann steering angle for a protruding front tire',()=>{
  const {elements,windowObject}=bootSimulator();
+ calibrateSyntheticClearanceGeometry(elements);
  elements.tractorFrontTrack.value='2.4';
  elements.tractorSteeringTrack.value='2.4';
  elements.tireLength.value='1.2';
@@ -1169,8 +1170,8 @@ test('simulator collision diagnostics use the current Ackermann steering angle f
  elements.steer.value='35';
  elements.steer.oninput();
  const p={
-  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
-  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
+  wheelbase:3.8,hitchOffset:0.58,kingpinAxles:6.2,
+  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.31,
   tractorFrontTrack:2.4,tractorSteeringTrack:2.4,tractorRearTrack:2.05,
   trailerTrack:2.5,tireLength:1.2,tireWidth:0.8,footprintUncertainty:0.03
  };
