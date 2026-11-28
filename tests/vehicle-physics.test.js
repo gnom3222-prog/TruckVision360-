@@ -1328,7 +1328,7 @@ test('suspension displacement fails with a clear geometry error when support mea
  const config=makeSuspensionTravelConfig();
  assert.throws(
   ()=>physics.suspensionTravelDisplacementRange(polygon,q,{suspensionTravel:config},'tractor'),
-  /параметров автопоезда/
+  /kingpinAxles|wheelbase|trailerAxleSpacing/
  );
 });
 
