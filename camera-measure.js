@@ -1,6 +1,7 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),v=$('measureVideo'),c=$('measureOverlay'),ctx=c.getContext('2d'),status=$('cameraStatus'),streamInfo=$('cameraStreamInfo'),geometry=window.TruckVisionCameraGeometry;
 let stream=null,streamRequestId=0,startPending=false,mode=null,pts=[],Hcal=null,referencePoints=null,referenceWidth=0,referenceHeight=0,fw=0,fh=0,frameLocked=false,frameCaptureId=0,frameCaptureTime=null,lastGateMeasurementFrameId=-1,lastGateFrameTime=null,gateRepeatabilityTolerances=null,gateRepeatabilityPose=null,gateRepeatabilityMeasurementConfig=null,gateRepeatabilityComplete=false,lastObstacleMeasurementFrameId=-1,lastObstacleFrameTime=null,obstacleRepeatabilityTolerances=null,obstacleRepeatabilityPose=null,obstacleRepeatabilityMeasurementConfig=null,obstacleRepeatabilityVerticalMeasurement=null,obstacleRepeatabilityComplete=false;
+let cameraCaptureInfo=null,frameCapturedAt=null;
 const gateReadings=[],obstacleReadings=[];
 const say=s=>status.textContent=s,setStreamInfo=s=>{if(streamInfo)streamInfo.textContent=s;},dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function readCameraTrackDiagnostics(mediaStream){
@@ -29,6 +30,11 @@ function readCameraTrackDiagnostics(mediaStream){
  else parts.push('размер кадра не сообщён');
  const frameRate=Number(settings.frameRate);
  if(Number.isFinite(frameRate)&&frameRate>0)parts.push(frameRate.toFixed(1)+' кадр/с');
+ cameraCaptureInfo={requestedFacingMode:'environment',reportedFacingMode:facingMode||null,
+  reportedWidth:Number.isFinite(width)&&width>0?Math.round(width):null,
+  reportedHeight:Number.isFinite(height)&&height>0?Math.round(height):null,
+  reportedFrameRate:Number.isFinite(frameRate)&&frameRate>0?frameRate:null,
+  deviceLabelPresent:!!label};
  setStreamInfo('Параметры активной камеры: '+parts.join(' · ')+'. Объектив 1×/0,5× и точность геометрии этими данными не подтверждаются.');
  return track;
 }
@@ -202,7 +208,7 @@ function clearGateRepeatability(resetFrameTracking=false){
  gateRepeatabilityMeasurementConfig=null;
  gateRepeatabilityComplete=false;
  if(resetFrameTracking){
-  frameCaptureId=0;frameCaptureTime=null;lastGateMeasurementFrameId=-1;lastGateFrameTime=null;
+  frameCaptureId=0;frameCaptureTime=null;frameCapturedAt=null;lastGateMeasurementFrameId=-1;lastGateFrameTime=null;
  }
  const output=$('cameraRepeatabilityStatus');
  if(output)output.textContent='Повторяемость не оценена. Нужны минимум три отдельно зафиксированных кадра.';
@@ -231,7 +237,7 @@ function lockFrame(){
   say('Дождитесь следующего видеокадра после сброса калибровки.');
   return false;
  }
- v.pause();frameLocked=true;frameCaptureId++;frameCaptureTime=captureTime;return true;
+ v.pause();frameLocked=true;frameCaptureId++;frameCaptureTime=captureTime;frameCapturedAt=new Date().toISOString();return true;
 }
 function resumeFrame(){if(!frameLocked)return;frameLocked=false;if(stream)v.play().catch(()=>say('Не удалось возобновить видеопоток. Выключите и снова включите камеру.'));}
 function draw(){if(!v.videoWidth)return;const w=v.videoWidth,h=v.videoHeight;if(c.width!==w||c.height!==h){if(fw&&(w!==fw||h!==fh)){Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];clearGateRepeatability(true);clearObstacleRepeatability(true);resumeFrame();say('Изменился размер видеокадра. Калибровка и серия повторов сброшены; повторите её.');}c.width=w;c.height=h;fw=w;fh=h;}c.style.left=v.offsetLeft+'px';c.style.top=v.offsetTop+'px';c.style.width=v.clientWidth+'px';c.style.height=v.clientHeight+'px';ctx.clearRect(0,0,w,h);if(pts.length){ctx.strokeStyle='#ffe082';ctx.fillStyle='#ffe082';ctx.lineWidth=Math.max(3,w/500);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));if(pts.length===4)ctx.closePath();ctx.stroke();pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,Math.max(8,w/160),0,7);ctx.fill();ctx.fillStyle='#081321';ctx.font='bold '+Math.max(16,w/40)+'px system-ui';ctx.fillText((mode==='reference'?['1','2','3','4']:['A','B','C','D'])[i],p.x+8,p.y-8);ctx.fillStyle='#ffe082';});}}
@@ -300,7 +306,7 @@ async function start(){
   };
   const handleEnded=()=>{
    if(stream!==activeStream)return;
-   stream=null;
+   stream=null;cameraCaptureInfo=null;frameCapturedAt=null;
    streamRequestId++;
    startPending=false;
    cameraReady=false;
@@ -346,7 +352,7 @@ async function start(){
    acquiredStream?.getTracks().forEach(t=>t.stop());
    return;
   }
-  const failedStream=stream||acquiredStream;stream=null;failedStream?.getTracks().forEach(t=>t.stop());v.srcObject=null;
+  const failedStream=stream||acquiredStream;stream=null;cameraCaptureInfo=null;frameCapturedAt=null;failedStream?.getTracks().forEach(t=>t.stop());v.srcObject=null;
   setStreamInfo('Параметры потока не получены: камера не запущена.');
   const messages={
    CameraFacingMismatchError:'Браузер сообщил не заднее направление камеры. Поток остановлен; измерение запрещено.',
@@ -362,7 +368,7 @@ async function start(){
   if(requestId===streamRequestId)startPending=false;
  }
 }
-function stop(){streamRequestId++;startPending=false;const activeStream=stream;stream=null;v.pause();activeStream?.getTracks().forEach(t=>t.stop());v.srcObject=null;setStreamInfo('Параметры потока недоступны: камера выключена.');Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];frameLocked=false;clearGateRepeatability(true);clearObstacleRepeatability(true);ctx.clearRect(0,0,c.width,c.height);say('Камера выключена. При следующем запуске нужна новая калибровка.');}
+function stop(){streamRequestId++;startPending=false;const activeStream=stream;stream=null;cameraCaptureInfo=null;frameCapturedAt=null;v.pause();activeStream?.getTracks().forEach(t=>t.stop());v.srcObject=null;setStreamInfo('Параметры потока недоступны: камера выключена.');Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];frameLocked=false;clearGateRepeatability(true);clearObstacleRepeatability(true);ctx.clearRect(0,0,c.width,c.height);say('Камера выключена. При следующем запуске нужна новая калибровка.');}
 function choose(m){
  if(!stream||!v.videoWidth){say('Сначала включите камеру.');return;}
  if((m==='gate'||m==='obstacle')&&!Hcal){say('Сначала выполните калибровку.');return;}
@@ -499,7 +505,11 @@ say('Основание добавлено после трёх отдельны�
  if(!gateRepeatabilityTolerances)gateRepeatabilityTolerances=tolerances;
  if(!gateRepeatabilityPose)gateRepeatabilityPose=mapPose;
  if(!gateRepeatabilityMeasurementConfig)gateRepeatabilityMeasurementConfig=measurementConfig;
- gateReadings.push({width:w,height:h,sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight});
+ gateReadings.push({
+  frameId:frameCaptureId,capturedAt:frameCapturedAt,videoTimeSeconds:frameCaptureTime,
+  frameWidth:v.videoWidth,frameHeight:v.videoHeight,
+  width:w,height:h,sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight
+ });
  lastGateMeasurementFrameId=frameCaptureId;
  lastGateFrameTime=frameCaptureTime;
  if(gateReadings.length<3){
@@ -520,6 +530,40 @@ say('Основание добавлено после трёх отдельны�
  const anchor=gateRepeatabilityPose.anchor;
  const headingDeg=gateRepeatabilityPose.headingDeg;
  const registration=geometry.registerGateOnMap(measurement,anchor,headingDeg*Math.PI/180,repeatability);
+ if(!cameraCaptureInfo||gateReadings.length!==3||gateReadings.some(sample=>
+    !Number.isInteger(sample.frameId)||!sample.capturedAt||!Number.isFinite(sample.videoTimeSeconds))){
+  throw Error('Происхождение серии камерных измерений неполное. Очистите серию и выполните три новых отдельных кадра.');
+ }
+ registration.measurementProvenance={
+  schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
+  recordedAt:new Date().toISOString(),
+  camera:{...cameraCaptureInfo,videoWidth:v.videoWidth,videoHeight:v.videoHeight},
+  reference:{...gateRepeatabilityMeasurementConfig},
+  samples:gateReadings.map(sample=>({...sample})),
+  measurement:{
+   width:measurement.width,height:measurement.height,
+   sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight,
+   nonlinearSensitivityModel:measurement.nonlinearSensitivityModel,
+   jointSensitivityModel:measurement.jointSensitivityModel,
+   jointSensitivityChecks:measurement.jointSensitivityChecks,
+   jointMismatchWidth:measurement.jointMismatchWidth,jointMismatchHeight:measurement.jointMismatchHeight
+  },
+  repeatability:{
+   count:repeatability.count,withinTolerance:repeatability.withinTolerance,
+   meanWidth:repeatability.meanWidth,meanHeight:repeatability.meanHeight,
+   rangeWidth:repeatability.rangeWidth,rangeHeight:repeatability.rangeHeight,
+   sampleStdDevWidth:repeatability.sampleStdDevWidth,sampleStdDevHeight:repeatability.sampleStdDevHeight,
+   widthTolerance:repeatability.widthTolerance,heightTolerance:repeatability.heightTolerance,
+   widthEnvelopeBound:repeatability.widthEnvelopeBound,heightEnvelopeBound:repeatability.heightEnvelopeBound,
+   uncertaintyModel:repeatability.uncertaintyModel
+  },
+  mapRegistration:{
+   positionSource:'operator-manual',headingSource:'operator-manual',
+   anchor:{...mapPose.anchor},headingDeg:mapPose.headingDeg,
+   poseUncertainty:{...mapPose.poseUncertainty},jambGeometry:{...mapPose.jambGeometry}
+  },
+  imagesStored:false,deviceIdentifiersStored:false,independenceClaimed:false
+ };
  const applyRegistration=window.TruckVisionApplyGateRegistration;
  if(typeof applyRegistration!=='function')throw Error('Привязка ворот к карте недоступна. Обновите приложение и повторите измерение.');
  if(applyRegistration(registration)!==true)throw Error('Привязка ворот не прошла проверку. Координаты и ширина не применены.');
