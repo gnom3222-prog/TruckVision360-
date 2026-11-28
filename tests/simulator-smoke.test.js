@@ -120,6 +120,10 @@ function validCameraObstacleMeasurementProvenance({measurement,readings,repeatab
   measurement:{
    width:measurement.width,height:measurement.height,
    sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight,
+   nonlinearSensitivityAvailable:measurement.nonlinearSensitivityAvailable,
+   nonlinearWarning:measurement.nonlinearWarning,
+   jointSensitivityAvailable:measurement.jointSensitivityAvailable,
+   jointSensitivityFailure:measurement.jointSensitivityFailure,
    nonlinearSensitivityModel:measurement.nonlinearSensitivityModel,
    jointSensitivityModel:measurement.jointSensitivityModel,
    jointSensitivityChecks:measurement.jointSensitivityChecks,
