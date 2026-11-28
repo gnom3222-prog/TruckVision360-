@@ -395,6 +395,23 @@ test('kinematic uncertainty settings include Ackermann, axle tracks and tire dim
  ])assert.match(physicsSource,mapping);
 });
 
+test('settings reject negative and non-finite tractor envelope tolerances before applying them',()=>{
+ for(const field of [
+  'tractorFrontOverhangUncertainty',
+  'tractorRearOverhangUncertainty',
+  'tractorBodyWidthUncertainty'
+ ]){
+  for(const invalidValue of ['-0.01','NaN']){
+   const {elements}=bootSimulator();
+   elements[field].value=invalidValue;
+   elements.apply.onclick();
+   assert.match(elements.routeAdvice.textContent,new RegExp(field+': погрешность должна быть конечным неотрицательным числом'));
+   elements.routeStart.onclick();
+   assert.match(elements.routeAdvice.textContent,/Автопроезд заблокирован/);
+  }
+ }
+});
+
 test('settings reject uncertainty intervals outside model limits instead of clipping them',()=>{
  const {elements}=bootSimulator();
  elements.tractorFrontOverhangUncertainty.value='100';
