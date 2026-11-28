@@ -1765,6 +1765,11 @@ async function buildRoute(){
     '; угол сочленения '+(progress.articulationAngle*180/Math.PI).toFixed(1)+'°.';
   });
   if(token!==routeBuildToken)return;
+  const jointCoverage=result.jointUncertaintyCoverage||{};
+  const jointCoverageNote=jointCoverage.status==='not-evaluated'?
+   ' Совместная проверка диапазонов геометрических параметров ('+jointCoverage.parameterScenarioCount+
+    ' сценариев) и исходной позы ('+jointCoverage.poseScenarioCount+
+    ' сценариев) не выполнялась; отдельные проверки не подтверждают их совместные сочетания.':'';
 
   const positionChange=Math.hypot(state.x-startState.x,state.y-startState.y);
   const headingChange=Math.abs(norm(state.psi-startState.psi));
@@ -2008,10 +2013,10 @@ if(result.reason==='uncertainty-sensitive-start'){
    const gateUncertainty=geometrySensitivity.gateGeometryUncertainty;
    const gateEnvelopeNote=gateUncertainty?.enabled&&geometrySensitivity.status==='nominal-ambiguous'?
     ' Совместная оболочка погрешности ворот не проверялась: номинальный поиск уже неоднозначен. Сначала нужно устранить неоднозначность стартовых действий; отсутствие проверки оболочки не трактуется как устойчивость.':'';
-   $('routeAdvice').textContent='Найдено несколько близких по эвристической стоимости вариантов с разными начальными действиями. Однозначная сторона и передача не выбраны. '+alternatives+'. Балл объединяет длину пути, переключения, пиковый угол и запас зазора; это не вероятность безопасности и не доказательство глобального оптимума. '+poseRecommendationNote+gateEnvelopeNote;
+   $('routeAdvice').textContent='Найдено несколько близких по эвристической стоимости вариантов с разными начальными действиями. Однозначная сторона и передача не выбраны. '+alternatives+'. Балл объединяет длину пути, переключения, пиковый угол и запас зазора; это не вероятность безопасности и не доказательство глобального оптимума. '+poseRecommendationNote+gateEnvelopeNote+jointCoverageNote;
    const reserveNote=result.sensitivity?.status==='reserve-ambiguous'?' Повторный поиск с резервом неопределённости также дал неоднозначные варианты.':'';
-   $('difficultyAdvice').textContent='Показаны '+alternativeRoutes.length+' траекторий, прошедших собственную 17-сценарную проверку. Выбор и автопроезд заблокированы до ручного выбора. '+reserveNote+' '+poseRecommendationNote+gateEnvelopeNote;
-   updateRecommendationCard({status:'Несколько вариантов',level:'Не определена',start:'Сторона начала не выбрана: варианты близки по оценке',turn:alternatives||'Сравните варианты в списке',reasons:'Разные варианты требуют разных первых действий; автоматически выбирать сторону нельзя',check:'Выберите вариант вручную; после выбора программа повторно оценит маршрут'});
+   $('difficultyAdvice').textContent='Показаны '+alternativeRoutes.length+' траекторий, прошедших собственную 17-сценарную проверку. Выбор и автопроезд заблокированы до ручного выбора. '+reserveNote+' '+poseRecommendationNote+gateEnvelopeNote+jointCoverageNote;
+   updateRecommendationCard({status:'Несколько вариантов',level:'Не определена',start:'Сторона начала не выбрана: варианты близки по оценке',turn:alternatives||'Сравните варианты в списке',reasons:'Разные варианты требуют разных первых действий; автоматически выбирать сторону нельзя',check:'Выберите вариант вручную; после выбора программа повторно оценит маршрут.'+jointCoverageNote});
    draw();
    return;
   }
@@ -2257,7 +2262,7 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
    ' м; переключений передачи: '+m.gearChanges+'; изменений руля: '+m.steeringChanges+
    '; задний ход: '+m.reverseDistance.toFixed(1)+' м. Заданный конечный курс '+headingDegrees.toFixed(0)+
    '°; ошибка курса '+m.finalHeadingErrorDeg.toFixed(1)+'°; угол сочленения у цели '+
-   m.finalArticulationDeg.toFixed(1)+'° (допуск '+articulationLimitDegrees.toFixed(0)+'°); '+articulationPeakText+'.'+geometryNote+parameterNote+poseSensitivityNote+poseRecommendationNote;
+   m.finalArticulationDeg.toFixed(1)+'° (допуск '+articulationLimitDegrees.toFixed(0)+'°); '+articulationPeakText+'.'+geometryNote+parameterNote+poseSensitivityNote+poseRecommendationNote+jointCoverageNote;
 
   const closestLocationText=m.clearanceDetail?
    m.clearanceDetail.vehiclePart+(m.clearanceDetail.component?' · '+m.clearanceDetail.component:'')+
@@ -2306,7 +2311,7 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
    start:startActionText,
    turn:firstTurnText,
    reasons:m.reasons.slice(0,4).join('; ')+'. Пиковый угол сочленения '+m.maxBeta.toFixed(1)+'°. '+clearanceText+selectionEvidenceText,
-   check:confidenceText+poseRecommendationNote+' Это учебный расчёт виртуальной модели, не гарантия безопасности.'
+   check:confidenceText+geometryNote+parameterNote+poseRecommendationNote+jointCoverageNote+' Это учебный расчёт виртуальной модели, не гарантия безопасности.'
   });
   $('difficultyAdvice').textContent=
    'Сложность: '+m.level+'. Причины: '+m.reasons.join('; ')+
@@ -2321,7 +2326,7 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
    '; после резерва погрешности: '+(Number.isFinite(m.effectiveClearance)?m.effectiveClearance.toFixed(2)+' м':'не определено')+
    '; устойчивость стартового действия: '+(sensitivity.status==='stable-start-action'?'сохранилось при повторном поиске с увеличенным требуемым зазором':sensitivity.status==='zero-reserve'?'не проверялась из-за нулевого резерва':'не подтверждена')+
    '; столкновение: '+(m.collision?'да':'не выявлено')+
-   '. Курс у цели проверен относительно заданного угла и допуска; учебный расчёт, не гарантия безопасности.'+geometryNote+poseRecommendationNote;
+   '. Курс у цели проверен относительно заданного угла и допуска; учебный расчёт, не гарантия безопасности.'+geometryNote+parameterNote+poseRecommendationNote+jointCoverageNote;
   draw();
  }catch(error){
   if(token!==routeBuildToken)return;
