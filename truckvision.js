@@ -2064,6 +2064,14 @@ if(result.reason==='uncertainty-sensitive-start'){
   }
   routeAssessment=m;
   routeAssessment.jointUncertaintyCoverage=jointCoverage;
+  const jointRawClearance=Number(jointCoverage.minimumClearanceLowerBound);
+  if(Number.isFinite(jointRawClearance)){
+   const jointEffectiveClearance=jointRawClearance-2*cfg.measurementUncertainty;
+   m.clearanceLowerBound=Math.min(Number.isFinite(m.clearanceLowerBound)?m.clearanceLowerBound:Infinity,jointRawClearance);
+   m.effectiveClearance=Math.min(Number.isFinite(m.effectiveClearance)?m.effectiveClearance:Infinity,jointEffectiveClearance);
+   m.jointScenarioEffectiveClearance=jointEffectiveClearance;
+   m.reasons.push('минимальная нижняя оценка зазора в совместных сценариях геометрии и исходной позы '+jointRawClearance.toFixed(2)+' м; после резерва измерения '+jointEffectiveClearance.toFixed(2)+' м');
+  }
   if(jointCoverage.status!=='not-applicable'&&
      !(jointCoverage.evaluated===true&&jointCoverage.passed===true)){
    m.clearanceInsufficient=true;
@@ -3678,6 +3686,14 @@ $('alternativeRouteSelect').onchange=()=>{
   note:'Для выбранной альтернативы отсутствует совместная проверка геометрии и исходной позы.'
  };
  routeAssessment.jointUncertaintyCoverage=candidateJointCoverage;
+ const candidateJointRawClearance=Number(candidateJointCoverage.minimumClearanceLowerBound);
+ if(Number.isFinite(candidateJointRawClearance)){
+  const candidateJointEffectiveClearance=candidateJointRawClearance-2*cfg.measurementUncertainty;
+  routeAssessment.clearanceLowerBound=Math.min(Number.isFinite(routeAssessment.clearanceLowerBound)?routeAssessment.clearanceLowerBound:Infinity,candidateJointRawClearance);
+  routeAssessment.effectiveClearance=Math.min(Number.isFinite(routeAssessment.effectiveClearance)?routeAssessment.effectiveClearance:Infinity,candidateJointEffectiveClearance);
+  routeAssessment.jointScenarioEffectiveClearance=candidateJointEffectiveClearance;
+  routeAssessment.reasons.push('минимальная нижняя оценка зазора в совместных сценариях выбранной альтернативы '+candidateJointRawClearance.toFixed(2)+' м; после резерва измерения '+candidateJointEffectiveClearance.toFixed(2)+' м');
+ }
  if(candidateJointCoverage.status!=='not-applicable'&&
     !(candidateJointCoverage.evaluated===true&&candidateJointCoverage.passed===true)){
   routeAssessment.clearanceInsufficient=true;
