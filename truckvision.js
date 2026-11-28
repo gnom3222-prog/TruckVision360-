@@ -2923,7 +2923,14 @@ function validateGateMeasurementProvenance(provenance){
     !Number.isFinite(camera.videoHeight)||camera.videoHeight<=0||
     typeof camera.deviceLabelPresent!=='boolean')return false;
  if(!reference||![reference.referenceWidth,reference.referenceHeight,reference.sigmaPixels,reference.sigmaReference].every(Number.isFinite)||
-    reference.referenceWidth<=0||reference.referenceHeight<=0||reference.sigmaPixels<0.5||reference.sigmaReference<=0)return false;
+    reference.referenceWidth<0.05||reference.referenceWidth>20||
+    reference.referenceHeight<0.05||reference.referenceHeight>20||
+    reference.sigmaPixels<0.5||reference.sigmaPixels>20||
+    reference.sigmaReference<0.0001||reference.sigmaReference>0.05)return false;
+ if((camera.reportedWidth!==null&&(!Number.isInteger(camera.reportedWidth)||camera.reportedWidth<=0))||
+    (camera.reportedHeight!==null&&(!Number.isInteger(camera.reportedHeight)||camera.reportedHeight<=0))||
+    ((camera.reportedWidth===null)!==(camera.reportedHeight===null))||
+    (camera.reportedFrameRate!==null&&(!Number.isFinite(camera.reportedFrameRate)||camera.reportedFrameRate<=0)))return false;
  if(!Array.isArray(provenance.samples)||provenance.samples.length!==3)return false;
  let previousFrameId=0,previousVideoTime=-Infinity,previousCapturedAt=-Infinity;
  for(const sample of provenance.samples){
@@ -3182,7 +3189,18 @@ function validateCameraObstacleMeasurementProvenance(provenance,measurement,anch
  if(recordedAt<previousCapturedAt)return false;
  const lastSample=provenance.samples[2];
  const close=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-8;
- if(!measurement||!close(measurement.width,lastSample.width)||
+ const recordedMeasurement=provenance.measurement;
+ const recordedMeasurementMatches=!!recordedMeasurement&&
+  ['width','height','sigmaWidth','sigmaHeight','jointMismatchWidth','jointMismatchHeight']
+   .every(key=>close(recordedMeasurement[key],measurement?.[key]))&&
+  recordedMeasurement.nonlinearSensitivityAvailable===measurement?.nonlinearSensitivityAvailable&&
+  recordedMeasurement.nonlinearWarning===measurement?.nonlinearWarning&&
+  recordedMeasurement.jointSensitivityAvailable===measurement?.jointSensitivityAvailable&&
+  recordedMeasurement.jointSensitivityFailure===measurement?.jointSensitivityFailure&&
+  recordedMeasurement.nonlinearSensitivityModel===measurement?.nonlinearSensitivityModel&&
+  recordedMeasurement.jointSensitivityModel===measurement?.jointSensitivityModel&&
+  recordedMeasurement.jointSensitivityChecks===measurement?.jointSensitivityChecks;
+ if(!recordedMeasurementMatches||!measurement||!close(measurement.width,lastSample.width)||
     !close(measurement.height,lastSample.height)||
     !close(measurement.sigmaWidth,lastSample.sigmaWidth)||
     !close(measurement.sigmaHeight,lastSample.sigmaHeight)||
@@ -3192,7 +3210,8 @@ function validateCameraObstacleMeasurementProvenance(provenance,measurement,anch
     typeof measurement.jointSensitivityModel!=='string'||
     measurement.jointSensitivityChecks!==33||
     ![measurement.jointMismatchWidth,measurement.jointMismatchHeight].every(Number.isFinite)||
-    measurement.jointMismatchWidth<0||measurement.jointMismatchHeight<0)return false;
+    measurement.jointMismatchWidth<0||measurement.jointMismatchHeight<0||
+    measurement.jointMismatchWidth>0.25||measurement.jointMismatchHeight>0.25)return false;
  const stats=key=>{
   const values=provenance.samples.map(sample=>sample[key]);
   const mean=values.reduce((sum,value)=>sum+value,0)/values.length;
