@@ -819,7 +819,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   }
   throw new Error('Unknown vehicle part in wheel swept-clearance analysis.');
  }
- function analyzeWheelTrajectoryClearance(states,obstacles,p){
+ function analyzeWheelTrajectoryClearance(states,obstacles,p,options={}){
   if(!Array.isArray(states)||states.length===0){
    throw new Error('Route states are required for per-wheel clearance analysis.');
   }
@@ -841,6 +841,12 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     roadSurfaceStatus:hasVerticalDefinition?
      (verticalRange&&verticalRange.roadSurfaceStatus||'road-surface-unverified-horizontal-only'):null};
   });
+  const wheelTrackCalibration=typeof rootPhysics.wheelClearanceGeometryStatus==='function'?
+   rootPhysics.wheelClearanceGeometryStatus(p,states):
+   {status:'diagnostic-unavailable',errors:['Проверка измеренных колей недоступна.'],measurementProvenanceVerified:false};
+  if(prepared.length&&options.requireMeasuredTrackBounds===true&&wheelTrackCalibration.errors.length){
+   throw new Error('Измеренная геометрия колёс для проверки препятствий не подтверждена: '+wheelTrackCalibration.errors.join(' '));
+  }
   const uncertainty=Number.isFinite(p.footprintUncertainty)?p.footprintUncertainty:0;
   const axleSpacingInfo=typeof rootPhysics.trailerAxleSpacingUncertaintyInfo==='function'?
    rootPhysics.trailerAxleSpacingUncertaintyInfo(p):null;
@@ -1256,6 +1262,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    distanceAlongRoute,wheels,limitingWheel,verticalUnverifiedChecks,verticalEvaluatedChecks,
    axleSpacingUncertaintyStatus,
    axleSpacingUncertaintyByAxle,
+   wheelTrackCalibration,
    minimumClearanceLowerBoundCompleteForAxleSpacing:axleSpacingUncertaintyStatus==='complete',
    minimumClearanceLowerBoundScope:axleSpacingUncertaintyStatus==='complete'?
     'includes entered adjacent axle-spacing bounds; other vehicle, pose, obstacle and model uncertainties remain separate':
@@ -3042,7 +3049,7 @@ function analyzeInitialPoseUncertainty(states,obstacles,params,uncertainty,integ
   let clearance,wheelClearance=null;
   try{
    clearance=analyzeTrajectoryClearance(replayed,obstacles,params);
-   if(hasObstacles)wheelClearance=analyzeWheelTrajectoryClearance(replayed,obstacles,params);
+   if(hasObstacles)wheelClearance=analyzeWheelTrajectoryClearance(replayed,obstacles,params,{requireMeasuredTrackBounds:options.requireMeasuredWheelTrackBounds===true});
   }catch(error){
    return {
     ...base,status:'clearance-analysis-failed',reason:'clearance-analysis-failed',

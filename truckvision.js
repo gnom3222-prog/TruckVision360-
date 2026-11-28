@@ -703,8 +703,27 @@ function obstacleEnvelopePolygon(obstacle){
 function clearanceMeasurementReserve(){return 2*Math.max(0,cfg.measurementUncertainty);}
 
 function assessScene(q=state){
- const nominalParts=vehicleCollisionParts(q,0);
- const boundedParts=vehicleCollisionParts(q,cfg.vehicleFootprintUncertainty);
+ const activeObstacles=showObstacles?sceneObstacles():[];
+ const wheelTrackCalibration=activeObstacles.length&&typeof physics.wheelClearanceGeometryStatus==='function'?
+  physics.wheelClearanceGeometryStatus(cfg,[q]):
+  (activeObstacles.length?{status:'diagnostic-unavailable',errors:['Проверка измеренных колей недоступна.']}:{status:'not-required',errors:[]});
+ let calibrationErrors=Array.isArray(wheelTrackCalibration.errors)?[...wheelTrackCalibration.errors]:['Проверка измеренных колей недоступна.'];
+ let nominalParts,boundedParts;
+ try{
+  nominalParts=vehicleCollisionParts(q,0);
+  boundedParts=vehicleCollisionParts(q,cfg.vehicleFootprintUncertainty);
+ }catch(error){
+  calibrationErrors.push(error&&error.message?error.message:String(error));
+  return{
+   nearest:{distance:NaN,geometryLowerBound:NaN,effectiveDistance:NaN,
+    name:'геометрия колёс не откалибрована',vehiclePart:null,bodyIndex:null,component:null},
+   collision:false,collisionDetail:null,obstacleChecksEnabled:showObstacles,
+   wheelTrackCalibration:{...wheelTrackCalibration,status:'incomplete',errors:calibrationErrors},
+   wheelTrackCalibrationIncomplete:true,
+   beta:Math.abs(norm(q.psi-q.psiT))*180/Math.PI
+  };
+ }
+ const wheelTrackCalibrationIncomplete=activeObstacles.length>0&&calibrationErrors.length>0;
  let nearest={
   distance:Infinity,geometryLowerBound:Infinity,effectiveDistance:Infinity,
   name:'нет заданных препятствий',vehiclePart:null,bodyIndex:null,component:null
@@ -712,7 +731,7 @@ function assessScene(q=state){
  let collision=false,collisionDetail=null;
 
  if(showObstacles){
-  for(const obstacle of sceneObstacles()){
+  for(const obstacle of activeObstacles){
    const nominalObstacle=obstaclePolygon(obstacle);
    const boundedObstacle=obstacleEnvelopePolygon(obstacle);
    for(let i=0;i<boundedParts.length;i++){
@@ -739,6 +758,8 @@ function assessScene(q=state){
  return{
   nearest,collision,collisionDetail,
   obstacleChecksEnabled:showObstacles,
+  wheelTrackCalibration:{...wheelTrackCalibration,errors:calibrationErrors},
+  wheelTrackCalibrationIncomplete,
   beta:Math.abs(norm(q.psi-q.psiT))*180/Math.PI
  };
 }
@@ -763,10 +784,22 @@ function updateAssistant(){
 
   if(a.collision){
    const hit=a.collisionDetail||a.nearest;
-   message='Стоп! Расчётные контуры '+(hit.vehiclePart||'автопоезда')+
+   message='Стоп! Номинальные расчётные контуры '+(hit.vehiclePart||'автопоезда')+
     (hit.component?' · '+hit.component:'')+
     ' пересекаются с препятствием '+hit.name+'. Остановитесь и измените траекторию.';
+   if(a.wheelTrackCalibrationIncomplete)message+=' Колеи не откалиброваны; расчёт не подтверждает фактический зазор.';
    color='#ff8585';
+  }else if(a.wheelTrackCalibrationIncomplete){
+   const trackReasons=a.wheelTrackCalibration.errors.slice(0,3).join(' ');
+   message='Зазор до препятствий не подтверждён: колёсная геометрия не откалибрована. '+
+    trackReasons+(a.wheelTrackCalibration.errors.length>3?' Имеются и другие незаданные колеи или допуски.':'')+
+    ' Числовое значение зазора не показывается; проверьте фактическое пространство.';
+   if(a.beta>=ARTICULATION_STOP_DEMO_DEG){
+    message+=' Дополнительно: большой угол сочленения '+a.beta.toFixed(0)+'°; не продолжайте резкий задний ход.';
+   }else if(a.beta>=ARTICULATION_WARNING_DEG){
+    message+=' Дополнительно: угол сочленения '+a.beta.toFixed(0)+'° требует внимания.';
+   }
+   color='#ffd18b';
   }else if(Number.isFinite(effectiveClearance)&&effectiveClearance<=0){
    message='Заданная оболочка погрешности пересекается с контуром. '+partText+
     'Объект: '+a.nearest.name+'. Номинальный зазор '+a.nearest.distance.toFixed(2)+
@@ -891,6 +924,18 @@ window.TruckVisionGetClearanceDiagnostics=()=>({
 
 function drawSweptCorridor(path,kind){
  if(!Array.isArray(path)||path.length<2)return;
+ if(kind==='planned'&&showObstacles&&sceneObstacles().length){
+  const calibration=typeof physics.wheelClearanceGeometryStatus==='function'?
+   physics.wheelClearanceGeometryStatus(cfg,path):
+   {errors:['Проверка измеренных колей недоступна.']};
+  if(calibration.errors.length){
+   const routeAdvice=$('routeAdvice');
+   if(routeAdvice&&!routeAdvice.textContent.includes('Коридор не отрисован из-за неоткалиброванных колей')){
+    routeAdvice.textContent+=' Коридор не отрисован из-за неоткалиброванных колей: '+calibration.errors.join(' ')+'. Проверка колёс и виртуальный автопроезд заблокированы.';
+   }
+   return;
+  }
+ }
  const stride=Math.max(1,Math.ceil(path.length/240));
  const samples=[];
  for(let i=0;i<path.length;i+=stride){
@@ -1116,6 +1161,15 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  if(hasTurningCommand&&!steeringTrackAvailable){
   clearanceError='для поворотной траектории требуется измеренное tractorSteeringTrack; колея шин не является заменой';
  }
+ const wheelTrackCalibration=routeObstacles.length&&typeof physics.wheelClearanceGeometryStatus==='function'?
+  physics.wheelClearanceGeometryStatus(cfg,path):
+  (routeObstacles.length?
+   {status:'diagnostic-unavailable',errors:['Проверка измеренных колей недоступна.']}:
+   {status:'not-required',errors:[]});
+ const wheelTrackCalibrationIncomplete=routeObstacles.length>0&&wheelTrackCalibration.errors.length>0;
+ if(wheelTrackCalibrationIncomplete){
+  clearanceError='измеренная геометрия колёс не подтверждена: '+wheelTrackCalibration.errors.join(' ');
+ }
  let previousGear=path[0]?.gear||1,previousSteer=path[0]?.steer||0;
  let previousGearKnown=path[0]?.gearKnown!==false;
  let previousSteerKnown=path[0]?.steerKnown!==false,wasReverse=false;
@@ -1189,7 +1243,9 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   };
  });
  let wheelClearance=null,wheelClearanceError=null;
- if(showObstacles){
+ if(showObstacles&&routeObstacles.length&&wheelTrackCalibration.errors.length){
+  wheelClearanceError='Измеренная геометрия колёс не подтверждена: '+wheelTrackCalibration.errors.join(' ');
+ }else if(showObstacles){
   try{
    const wheelObstacles=routeObstacles.map(obstacle=>({
     name:obstacle.name||'препятствие',polygon:obstacleEnvelopePolygon(obstacle),
@@ -1199,7 +1255,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
    }));
    wheelClearance=planner.analyzeWheelTrajectoryClearance(path,wheelObstacles,{
     ...cfg,footprintUncertainty:cfg.vehicleFootprintUncertainty
-   });
+   },{requireMeasuredTrackBounds:true});
   }catch(error){
    wheelClearanceError=error&&error.message?error.message:String(error);
   }
@@ -1216,10 +1272,11 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  const turns=gearChanges+steeringChanges+initialSteeringActions;
  const clearanceByPart=Array.isArray(trajectoryClearance?.parts)?trajectoryClearance.parts:[];
  const partLowerBounds=clearanceByPart.map(part=>part.minimumClearanceLowerBound).filter(Number.isFinite);
- const clearanceForAssessment=Math.min(minClearance,minimumClearanceLowerBound,...partLowerBounds,...wheelLowerBounds);
+ const clearanceForAssessment=wheelTrackCalibrationIncomplete?
+  NaN:Math.min(minClearance,minimumClearanceLowerBound,...partLowerBounds,...wheelLowerBounds);
  const limitingPartClearance=clearanceByPart.reduce((best,part)=>
   !best||part.minimumClearanceLowerBound<best.minimumClearanceLowerBound?part:best,null);
- const effectiveClearance=clearanceForAssessment-2*Math.max(0,cfg.measurementUncertainty);
+ const effectiveClearance=Number.isFinite(clearanceForAssessment)?clearanceForAssessment-2*Math.max(0,cfg.measurementUncertainty):NaN;
  const finalErrors=planner.goalErrors(path[path.length-1],routeGoal);
  const terminalHeadingMismatch=finalErrors.headingError!==null&&finalErrors.headingError>routeGoal.headingTolerance;
  const terminalArticulationMismatch=finalErrors.articulation>routeGoal.maxTerminalArticulation;
@@ -1282,6 +1339,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  if(gearChanges)reasons.push('переключений передачи: '+gearChanges);
  if(steeringChanges)reasons.push('изменений рулевого режима: '+steeringChanges);
  if(initialSteeringActions)reasons.push('первое рулевое действие при начале маршрута');
+ if(wheelTrackCalibration.errors.length)reasons.push('Проверка отдельных колёс не выполнена: '+wheelTrackCalibration.errors.join(' '));
  if(clearanceError)reasons.push('Проверка зазора по контуру не подтверждена: '+clearanceError+'; нижняя оценка зазора не считается действительной, виртуальный автопроезд заблокирован');
  if(collision)reasons.push('пересечение с препятствием');
  if(intermediateWheelContact)reasons.push('промежуточная RK4-выборка контура шины пересекает препятствие; виртуальный автопроезд заблокирован');
@@ -1373,7 +1431,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   clearanceByPart,limitingPartClearance,trajectoryClearance,sweptClearanceDetail,clearanceError,
   wheelClearance,limitingWheelClearance,wheelClearanceError,intermediateWheelContact,wheelClearanceIncomplete,
   wheelClearanceSpacingUncertaintyIncomplete,
-  vehicleGeometryCalibration,
+  vehicleGeometryCalibration,wheelTrackCalibration,wheelTrackCalibrationIncomplete,
   gearTransitionEvents:Array.isArray(wheelClearance?.temporalEvents)?wheelClearance.temporalEvents:[],
   timeModelComplete:false,totalDurationSeconds:null,
   collision,reached,finalHeadingErrorDeg,finalArticulationDeg,clearanceInsufficient,articulationBlocked,reasons};
@@ -1523,7 +1581,7 @@ function runPlannerWorker(options,onProgress){
   };
   const cancel=reason=>finish(new Error(reason));
   try{
-   worker=new Worker('./planner-worker.js?v=20261128-13');
+   worker=new Worker('./planner-worker.js?v=20261128-14');
    plannerWorker=worker;
    plannerReject=cancel;
    timeout=setTimeout(()=>finish(new Error('Фоновый расчёт превысил 90 секунд и был остановлен. Попробуйте более близкую конечную точку.')),90000);
@@ -2479,13 +2537,23 @@ function updateReadouts(){
  const cockpitClearance=$('cockpitClearance');
  if(cockpitClearance){
   const assessment=assessScene();
-  const partClearances=clearanceForVehicleParts(state);
-  const nearestPart=partClearances.reduce((best,item)=>item.effective<best.effective?item:best,partClearances[0]||{effective:Infinity});
-  const effectiveClearance=nearestPart.effective;
-  cockpitClearance.textContent=Number.isFinite(effectiveClearance)?effectiveClearance.toFixed(2)+' м':'—';
-  cockpitClearance.style.color=!showObstacles?'#9bb2c3':assessment.collision||effectiveClearance<=0||effectiveClearance<0.45?'#ff6262':effectiveClearance<1?'#ffc45f':'#42d6a0';
   const nearestLabel=$('cockpitNearest');
-  if(nearestLabel)nearestLabel.textContent=showObstacles&&Number.isFinite(effectiveClearance)?nearestPart.name+' · '+nearestPart.vehiclePart+' · после допусков':'Проверка препятствий отключена';
+  if(!showObstacles){
+   cockpitClearance.textContent='—';
+   cockpitClearance.style.color='#9bb2c3';
+   if(nearestLabel)nearestLabel.textContent='Проверка препятствий отключена';
+  }else if(assessment.wheelTrackCalibrationIncomplete){
+   cockpitClearance.textContent='—';
+   cockpitClearance.style.color=assessment.collision?'#ff6262':'#ffc45f';
+   if(nearestLabel)nearestLabel.textContent='Колеи не откалиброваны; зазор не подтверждён'+(assessment.collision?' · номинальное пересечение':'');
+  }else{
+   const partClearances=clearanceForVehicleParts(state);
+   const nearestPart=partClearances.reduce((best,item)=>item.effective<best.effective?item:best,partClearances[0]||{effective:Infinity});
+   const effectiveClearance=nearestPart.effective;
+   cockpitClearance.textContent=Number.isFinite(effectiveClearance)?effectiveClearance.toFixed(2)+' м':'—';
+   cockpitClearance.style.color=!showObstacles?'#9bb2c3':assessment.collision||effectiveClearance<=0||effectiveClearance<0.45?'#ff6262':effectiveClearance<1?'#ffc45f':'#42d6a0';
+   if(nearestLabel)nearestLabel.textContent=showObstacles&&Number.isFinite(effectiveClearance)?nearestPart.name+' · '+nearestPart.vehiclePart+' · после допусков':'Проверка препятствий отключена';
+  }
  }
  const cockpitStatus=$('cockpitStatus');
  if(cockpitStatus)cockpitStatus.textContent=perceptionFrameTimestamp?'Датчики передали '+perceptionObstacles.length+' объектов':'Система готова · демонстрационный режим';
@@ -3257,7 +3325,7 @@ $('alternativeRouteSelect').onchange=()=>{
    detail?.kind==='sampled-pose'?'поза '+Number(detail.distanceAlongRoute).toFixed(1)+' м':'положение не определено';
   return part.vehiclePart+': '+lower+', '+obstacleText+', '+location;
  }).join('; ');
- $('difficultyAdvice').textContent='Сложность: '+routeAssessment.level+'. Длина '+routeAssessment.length.toFixed(1)+' м; пиковый угол сочленения '+routeAssessment.maxBeta.toFixed(1)+'°; минимальный эффективный зазор '+(Number.isFinite(routeAssessment.effectiveClearance)?routeAssessment.effectiveClearance.toFixed(2)+' м':'не определён')+'. Зазоры по частям вдоль маршрута: '+selectedPartClearanceText+'. '+wheelClearanceSummaryText(routeAssessment)+'. '+wheelTrackSummaryText(routeAssessment)+'. Причины: '+routeAssessment.reasons.join('; ')+'. '+(passed?'Автопроезд разрешён только в виртуальной модели.':'Автопроезд остаётся заблокирован.');
+ $('difficultyAdvice').textContent='Сложность: '+routeAssessment.level+'. Длина '+routeAssessment.length.toFixed(1)+' м; пиковый угол сочленения '+routeAssessment.maxBeta.toFixed(1)+'°; минимальный эффективный зазор '+(routeAssessment.wheelTrackCalibrationIncomplete?'не определён':(Number.isFinite(routeAssessment.effectiveClearance)?routeAssessment.effectiveClearance.toFixed(2)+' м':'не определён'))+'. Зазоры по частям вдоль маршрута: '+selectedPartClearanceText+'. '+wheelClearanceSummaryText(routeAssessment)+'. '+wheelTrackSummaryText(routeAssessment)+'. Причины: '+routeAssessment.reasons.join('; ')+'. '+(passed?'Автопроезд разрешён только в виртуальной модели.':'Автопроезд остаётся заблокирован.');
  const selectedRecommendation=planner.recommendStart(plannedRoute);
  updateRecommendationCard({
   status:'Вариант '+(index+1)+' выбран',
@@ -3266,7 +3334,7 @@ $('alternativeRouteSelect').onchange=()=>{
   turn:selectedRecommendation.firstTurn?
    (selectedRecommendation.steeringWheelDirection==='left'?'Руль влево':'Руль вправо')+' примерно через '+selectedRecommendation.firstTurnDistance.toFixed(1)+' м'+(selectedRecommendation.firstTurnGear<0?' задним ходом':' вперёд')+'; '+(selectedRecommendation.tractorYawDirection==='left'?'курс тягача влево':'курс тягача вправо'):
    'Значимого первого поворота руля не найдено',
-  reasons:routeAssessment.reasons.slice(0,4).join('; ')+'. Пиковый угол '+routeAssessment.maxBeta.toFixed(1)+'°; эффективный зазор '+(Number.isFinite(routeAssessment.effectiveClearance)?routeAssessment.effectiveClearance.toFixed(2)+' м':'не определён')+'.',
+  reasons:routeAssessment.reasons.slice(0,4).join('; ')+'. Пиковый угол '+routeAssessment.maxBeta.toFixed(1)+'°; эффективный зазор '+(routeAssessment.wheelTrackCalibrationIncomplete?'не определён':(Number.isFinite(routeAssessment.effectiveClearance)?routeAssessment.effectiveClearance.toFixed(2)+' м':'не определён'))+'.',
   check:passed?'Вариант выбран вручную после сравнения неоднозначных первых действий; проверка относится только к виртуальной модели и не доказывает оптимальность.':'Проверка не пройдена; виртуальный автопроезд остаётся заблокирован.'
  });
 

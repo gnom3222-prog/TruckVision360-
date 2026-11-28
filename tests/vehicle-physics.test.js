@@ -1799,3 +1799,49 @@ test('vehicle parameter uncertainty bounds reject invalid or unmeasured active d
   tractorFrontOverhang:5,tractorFrontOverhangUncertainty:5
  }),/погрешность нельзя молча обрезать/);
 });
+
+
+test('wheel-clearance calibration requires measured positive bounds for tractor and each trailer axle track',()=>{
+ const base={
+  tractorFrontTrack:2.05,tractorRearTrack:2.05,trailerTrack:2.79,
+  tractorSteeringTrack:2.12
+ };
+ const uncalibrated=physics.wheelClearanceGeometryStatus(base,[{steer:0}]);
+ assert.equal(uncalibrated.status,'incomplete');
+ assert.ok(uncalibrated.errors.some(error=>error.includes('tractorFrontTrackUncertainty')));
+ assert.ok(uncalibrated.errors.some(error=>error.includes('tractorRearTrackUncertainty')));
+ assert.ok(uncalibrated.errors.some(error=>error.includes('trailerTrackUncertainty')));
+ const calibrated={
+  ...base,
+  tractorFrontTrackUncertainty:0.02,
+  tractorRearTrackUncertainty:0.02,
+  trailerTrackUncertainty:0.03
+ };
+ const straight=physics.wheelClearanceGeometryStatus(calibrated,[{steer:0}]);
+ assert.equal(straight.status,'bounded-operator-inputs',JSON.stringify(straight));
+ assert.equal(straight.steeringGeometryRequired,false);
+ const turning=physics.wheelClearanceGeometryStatus({
+  ...calibrated,tractorSteeringTrackUncertainty:0.02
+ },[{steer:0.2}]);
+ assert.equal(turning.status,'bounded-operator-inputs',JSON.stringify(turning));
+ assert.equal(turning.steeringGeometryRequired,true);
+ const turningWithoutBound={...calibrated};
+ delete turningWithoutBound.tractorSteeringTrackUncertainty;
+ const unboundedTurn=physics.wheelClearanceGeometryStatus(turningWithoutBound,[{steer:0.2}]);
+ assert.equal(unboundedTurn.status,'incomplete');
+ assert.ok(unboundedTurn.errors.some(error=>error.includes('tractorSteeringTrackUncertainty')));
+ const individual={
+  ...calibrated,
+  trailerAxle1Track:2.76,trailerAxle1TrackUncertainty:0.02,
+  trailerAxle2Track:2.79,trailerAxle2TrackUncertainty:0.02,
+  trailerAxle3Track:2.82,trailerAxle3TrackUncertainty:0.02
+ };
+ delete individual.trailerTrack;
+ delete individual.trailerTrackUncertainty;
+ const perAxle=physics.wheelClearanceGeometryStatus(individual,[{steer:0}]);
+ assert.equal(perAxle.status,'bounded-operator-inputs',JSON.stringify(perAxle));
+ const invalid={...calibrated,tractorFrontTrackUncertainty:2};
+ const invalidStatus=physics.wheelClearanceGeometryStatus(invalid,[{steer:0}]);
+ assert.equal(invalidStatus.status,'incomplete');
+ assert.ok(invalidStatus.errors.some(error=>error.includes('tractorFrontTrackUncertainty')));
+});

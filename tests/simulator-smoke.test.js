@@ -71,6 +71,20 @@ function bootSimulator(options={}){
  return {elements,frames,windowObject,get drawCalls(){return drawCalls;}};
 }
 
+
+function calibrateSyntheticWheelTracks(elements){
+ elements.tractorFrontTrack.value='2.05';
+ elements.tractorFrontTrackUncertainty.value='0.02';
+ elements.tractorRearTrack.value='2.05';
+ elements.tractorRearTrackUncertainty.value='0.02';
+ elements.trailerTrack.value='2.79';
+ elements.trailerTrackUncertainty.value='0.03';
+ elements.tractorSteeringTrack.value='2.12';
+ elements.tractorSteeringTrackUncertainty.value='0.02';
+ elements.apply.onclick();
+}
+
+
 test('planner goal pose checks wrapped heading and trailer articulation',()=>{
  const q={x:0.2,y:-0.1,psi:-179*Math.PI/180,psiT:171*Math.PI/180};
  const goal={x:0,y:0,heading:179*Math.PI/180};
@@ -446,8 +460,19 @@ test('tire-group uncertainty is rejected until a measured nominal group width is
  assert.match(elements.routeAdvice.textContent,/сначала задайте измеренную номинальную ширину группы задних шин тягача/);
 });
 
+
+test('live assistant withholds numeric clearance when wheel tracks are uncalibrated',()=>{
+ const {elements}=bootSimulator();
+ assert.match(elements.assistantAdvice.textContent,/Зазор до препятствий не подтверждён/);
+ assert.match(elements.assistantAdvice.textContent,/колёсная геометрия не откалибрована/);
+ assert.equal(elements.cockpitClearance.textContent,'—');
+ assert.match(elements.cockpitNearest.textContent,/Колеи не откалиброваны; зазор не подтверждён/);
+});
+
+
 test('live assistant identifies the nearest vehicle part and named obstacle',()=>{
  const {elements}=bootSimulator();
+ calibrateSyntheticWheelTracks(elements);
  assert.match(elements.assistantAdvice.textContent,/Ближайший объект:/);
  assert.match(elements.assistantAdvice.textContent,/Часть автопоезда: (тягач|кабина|полуприцеп)\./);
  assert.match(elements.assistantAdvice.textContent,/Расчётный зазор/);
@@ -455,6 +480,7 @@ test('live assistant identifies the nearest vehicle part and named obstacle',()=
 
 test('current-pose and per-part clearance include vehicle and obstacle uncertainty envelopes',()=>{
  const {elements,windowObject}=bootSimulator();
+ calibrateSyntheticWheelTracks(elements);
  const getDiagnostics=windowObject.TruckVisionGetClearanceDiagnostics;
  assert.equal(typeof getDiagnostics,'function');
  const baseline=getDiagnostics();
@@ -477,6 +503,7 @@ test('current-pose and per-part clearance include vehicle and obstacle uncertain
 
 test('uncertainty-envelope overlap is not misreported as a nominal collision',()=>{
  const {elements,windowObject}=bootSimulator();
+ calibrateSyntheticWheelTracks(elements);
  elements.measurementUncertainty.value='5';
  elements.apply.onclick();
  const diagnostics=windowObject.TruckVisionGetClearanceDiagnostics();
@@ -828,6 +855,7 @@ function routeControlBoundaryWorkerResult(states){
 test('selected alternative displays per-part swept clearance, limiting obstacles and route segment direction',async()=>{
  const simulator=bootSimulator({workerResult:perPartClearanceWorkerResult()});
  const {elements}=simulator;
+ calibrateSyntheticWheelTracks(elements);
  elements.goalX.value='1';
  elements.goalY.value='0';
  elements.goalHeading.value='0';
@@ -883,6 +911,7 @@ test('invalid alternative-route indices fail closed and never keep a stale candi
 
 test('simulator applies measured mirror geometry and reports a mirror-side obstacle component',()=>{
  const {elements,windowObject}=bootSimulator();
+ calibrateSyntheticWheelTracks(elements);
  assert.equal(elements.mirrorOutboard.value,'0');
  assert.match(elements.assistantAdvice.textContent,/Геометрия зеркал не задана/);
  elements.mirrorOutboard.value='0.45';
@@ -982,6 +1011,7 @@ test('simulator exposes calibrated wheel tracks and invalidates a route when the
 test('route assessment names the individual trailer wheel that limits the swept clearance',async()=>{
  const simulator=bootSimulator({workerResult:perPartClearanceWorkerResult()});
  const {elements,windowObject}=simulator;
+ calibrateSyntheticWheelTracks(elements);
  const p={
   wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
   trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
@@ -1013,7 +1043,7 @@ test('route assessment names the individual trailer wheel that limits the swept 
  assert.match(elements.difficultyAdvice.textContent,/отсутствует положительная погрешность расстояния между осями/);
 });
 
-test('route assessment labels the default Volvo FH and tri-axle geometry as preliminary when bounds are zero',async()=>{
+test('route assessment labels default geometry preliminary and withholds wheel clearance without measured tracks',async()=>{
  const simulator=bootSimulator({workerResult:perPartClearanceWorkerResult()});
  const {elements}=simulator;
  await elements.planRoute.onclick();
@@ -1022,11 +1052,18 @@ test('route assessment labels the default Volvo FH and tri-axle geometry as prel
  assert.match(elements.difficultyAdvice.textContent,/геометрия модели Volvo FH 4×2 и трёхосного полуприцепа предварительная/);
  assert.match(elements.difficultyAdvice.textContent,/Нулевой допуск означает «не задан», а не точность/);
  assert.match(elements.difficultyAdvice.textContent,/рекомендация стороны и направления начала манёвра не подтверждена/);
+ assert.match(elements.difficultyAdvice.textContent,/Проверка отдельных колёс не выполнена/);
+ assert.match(elements.difficultyAdvice.textContent,/минимальный эффективный зазор не определён/);
+ assert.match(elements.difficultyAdvice.textContent,/tractorFrontTrackUncertainty/);
+ assert.match(elements.routeAdvice.textContent,/Коридор не отрисован из-за неоткалиброванных колей/);
+ elements.routeStart.onclick();
+ assert.match(elements.routeAdvice.textContent,/Автопроезд не запущен/);
 });
 
 test('route assessment fails closed when per-wheel swept clearance cannot validate integration steps',async()=>{
  const simulator=bootSimulator({workerResult:conservativeSelectionWorkerResult()});
  const {elements}=simulator;
+ calibrateSyntheticWheelTracks(elements);
  elements.goalX.value='22';
  elements.goalY.value='0';
  elements.goalHeading.value='0';
@@ -1044,6 +1081,7 @@ test('route assessment fails closed when per-wheel swept clearance cannot valida
 test('route assessment blocks virtual driving for incomplete wheel sampling even when the route reaches its goal',async()=>{
  const simulator=bootSimulator({workerResult:incompleteWheelSamplingWorkerResult()});
  const {elements}=simulator;
+ calibrateSyntheticWheelTracks(elements);
  elements.goalX.value='1';
  elements.goalY.value='0';
  elements.goalHeading.value=String(0.2*180/Math.PI);
@@ -1219,6 +1257,7 @@ test('virtual playback holds at the gear boundary until the explicit confirmatio
  ];
  const simulator=bootSimulator({workerResult:routeControlBoundaryWorkerResult(states)});
  const {elements,frames}=simulator;
+ calibrateSyntheticWheelTracks(elements);
  elements.trailerAxleSpacingUncertainty.value='0.02';
  elements.measurementUncertainty.value='0.05';
  elements.apply.onclick();
@@ -1281,6 +1320,7 @@ test('virtual playback blocks when initial pose uncertainty is not assessed even
  }));
  const simulator=bootSimulator({workerResult:result});
  const {elements}=simulator;
+ calibrateSyntheticWheelTracks(elements);
  elements.trailerAxleSpacingUncertainty.value='0.02';
  elements.measurementUncertainty.value='0.05';
  elements.apply.onclick();

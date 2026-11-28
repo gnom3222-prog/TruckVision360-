@@ -1,5 +1,5 @@
 'use strict';
-importScripts('./vehicle-physics.js?v=20261128-10','./articulated-planner.js?v=20261128-5');
+importScripts('./vehicle-physics.js?v=20261128-11','./articulated-planner.js?v=20261128-6');
 
 self.addEventListener('message',event=>{
  const data=event.data||{};
@@ -46,7 +46,8 @@ self.addEventListener('message',event=>{
    minClearance:requiredClearance,
    positionTolerance:options.positionTolerance,
    headingTolerance:options.headingTolerance,
-   maxTerminalArticulation:options.maxTerminalArticulation
+   maxTerminalArticulation:options.maxTerminalArticulation,
+   requireMeasuredWheelTrackBounds:true
   };
   const assessPose=states=>{
    const analysis=self.TruckVisionPlanner.analyzeInitialPoseUncertainty(
