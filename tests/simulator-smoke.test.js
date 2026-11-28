@@ -365,8 +365,8 @@ test('kinematic uncertainty settings include Ackermann, axle tracks and tire dim
  assert.doesNotMatch(elements.routeAdvice.textContent,/Параметры не применены/);
  const uiSource=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  const physicsSource=fs.readFileSync(path.join(__dirname,'..','vehicle-physics.js'),'utf8');
- assert.match(uiSource,/const parameterUncertaintyMap=physics\\.VEHICLE_PARAMETER_UNCERTAINTY_MAP/);
- assert.match(uiSource,/return physics\\.vehicleParameterBoundsFromUncertainties\\(cfg\\)/);
+ assert.match(uiSource,/const parameterUncertaintyMap=physics\.VEHICLE_PARAMETER_UNCERTAINTY_MAP/);
+ assert.match(uiSource,/return physics\.vehicleParameterBoundsFromUncertainties\(cfg\)/);
  for(const mapping of [
   /trailerAxleSpacingUncertainty:'trailerAxleSpacing'/,
   /trailerAxleSpacing12Uncertainty:'trailerAxleSpacing12'/,
@@ -400,7 +400,7 @@ test('settings reject uncertainty intervals outside model limits instead of clip
  elements.tractorFrontOverhangUncertainty.value='100';
  elements.apply.onclick();
  assert.match(elements.routeAdvice.textContent,/tractorFrontOverhangUncertainty/);
- assert.match(elements.routeAdvice.textContent,/допустимый диапазон/);
+ assert.match(elements.routeAdvice.textContent,/вне допустимого диапазона/);
 });
 
 test('unused common axle spacing and trailer track uncertainty are ignored when individual values are measured',()=>{
