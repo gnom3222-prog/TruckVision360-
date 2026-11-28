@@ -799,3 +799,11 @@
 Критерий приёмки: номинальная траектория может быть показана как предварительная, но численная оценка зазора и виртуальный автопроезд недоступны, пока активная геометрия автопоезда не имеет положительных интервалов. Испытания на реальном iPhone и закрытой площадке остаются обязательными.
 
 - [ ] Если заданы индивидуальные размеры групп шин для всех трёх осей полуприцепа, убедиться, что неиспользуемая общая ширина группы не блокирует расчёт; если хотя бы одна ось использует общую ширину, её собственная положительная погрешность обязательна.
+
+ 
+## Live clearance and uncalibrated steering display (PWA v214)
+
+- [ ] With default/unmeasured vehicle geometry and obstacle checks enabled, confirm the map shows **ЗАЗОР НЕ РАССЧИТАН** in a neutral warning color; no numeric current-pose gap may be shown.
+- [ ] Inspect `TruckVisionGetClearanceDiagnostics()`: all three part clearances must be non-finite and have `clearanceScope: "not-calculated"` while active geometry bounds are incomplete.
+- [ ] After entering the required positive geometry bounds, confirm the map label changes to **НОМИНАЛЬНЫЙ ЗАЗОР**. Do not interpret this instantaneous value as worst-case parameter sensitivity; inspect the separate route scenario report.
+- [ ] Clear or invalidate the steering-pivot measurement while an old route/steering state is present. The map must remain responsive, suppress unverified wheel/collision overlays, and keep virtual playback blocked.

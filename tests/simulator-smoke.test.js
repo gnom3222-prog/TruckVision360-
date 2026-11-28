@@ -485,12 +485,18 @@ test('tire-group uncertainty is rejected until a measured nominal group width is
 });
 
 
-test('live assistant withholds numeric clearance when wheel tracks are uncalibrated',()=>{
- const {elements}=bootSimulator();
+test('live assistant and map withhold numeric clearance when vehicle geometry bounds are uncalibrated',()=>{
+ const {elements,windowObject}=bootSimulator();
  assert.match(elements.assistantAdvice.textContent,/Зазор до препятствий не подтверждён/);
  assert.match(elements.assistantAdvice.textContent,/геометрия автопоезда не откалибрована/);
  assert.equal(elements.cockpitClearance.textContent,'—');
  assert.match(elements.cockpitNearest.textContent,/Геометрия автопоезда не откалибрована; зазор не подтверждён/);
+ const diagnostics=windowObject.TruckVisionGetClearanceDiagnostics();
+ assert.equal(diagnostics.scene.clearanceGeometryCalibration.status,'incomplete');
+ assert.equal(diagnostics.parts.length,3);
+ assert.ok(diagnostics.parts.every(part=>!Number.isFinite(part.effective)));
+ assert.ok(diagnostics.parts.every(part=>part.clearanceScope==='not-calculated'));
+ assert.ok(diagnostics.parts.every(part=>part.color==='#8795a4'));
 });
 
 
@@ -510,6 +516,8 @@ test('current-pose and per-part clearance include vehicle and obstacle uncertain
  const baseline=getDiagnostics();
  assert.equal(baseline.parts.length,3);
  assert.ok(baseline.parts.every(part=>Number.isFinite(part.effective)));
+ assert.ok(baseline.parts.every(part=>part.clearanceScope==='nominal-current-pose'));
+ assert.ok(baseline.parts.every(part=>part.calibrationStatus==='bounded-operator-inputs'));
  assert.ok(baseline.parts.every(part=>part.geometryLowerBound<=part.distance+1e-9));
  elements.obstaclePositionUncertainty.value='0.80';
  elements.obstacleSizeUncertainty.value='0.40';
@@ -1152,6 +1160,7 @@ test('route assessment blocks virtual driving for incomplete wheel sampling even
 
 test('simulator collision diagnostics use the current Ackermann steering angle for a protruding front tire',()=>{
  const {elements,windowObject}=bootSimulator();
+ calibrateSyntheticClearanceGeometry(elements);
  elements.tractorFrontTrack.value='2.4';
  elements.tractorSteeringTrack.value='2.4';
  elements.tireLength.value='1.2';
@@ -1161,8 +1170,8 @@ test('simulator collision diagnostics use the current Ackermann steering angle f
  elements.steer.value='35';
  elements.steer.oninput();
  const p={
-  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
-  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
+  wheelbase:3.8,hitchOffset:0.58,kingpinAxles:6.2,
+  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.31,
   tractorFrontTrack:2.4,tractorSteeringTrack:2.4,tractorRearTrack:2.05,
   trailerTrack:2.5,tireLength:1.2,tireWidth:0.8,footprintUncertainty:0.03
  };
