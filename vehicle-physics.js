@@ -939,7 +939,7 @@
    ['tractorRearTireCenterSpacingUncertainty','tractorRearTireGroupWidthUncertainty'],
    'Сдвоенная группа задней оси тягача'
   );
-  const commonTrailerGroup=positive(params&&params.trailerTireGroupWidth);
+  const commonTrailerGroup=positive('trailerTireGroupWidth');
   for(let index=1;index<=3;index++){
    const spacingKey='trailerAxle'+index+'TireCenterSpacing';
    const widthKey='trailerAxle'+index+'TireGroupWidth';
@@ -951,7 +951,7 @@
    }
    requireDualGroup(nominalKeys,uncertaintyKeys,'Сдвоенная группа шин '+index+'-й оси полуприцепа');
   }
-  if(!positive(params&&params.mirrorOutboard)){
+  if(!positive('mirrorOutboard')){
    errors.push('Геометрия зеркал не измерена: требуется положительный вынос mirrorOutboard.');
   }
   let boundsValid=true;
