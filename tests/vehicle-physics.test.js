@@ -1873,7 +1873,7 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
   vehicleFootprintUncertainty:0.05,
   tractorFrontTrack:2.05,tractorFrontTrackUncertainty:0.02,
   tractorRearTrack:2.05,tractorRearTrackUncertainty:0.02,
-  trailerTrack:2.79,trailerTrackUncertainty:0.03
+  trailerTrack:2.70,trailerTrackUncertainty:0.03
  };
  const straight=physics.obstacleClearanceGeometryStatus(calibrated,[{steer:0}]);
  assert.equal(straight.status,'bounded-operator-inputs',JSON.stringify(straight));
