@@ -297,3 +297,14 @@ PR #61 добавил согласованность gate provenance: монот
 Коммиты hardening: f29bed0a (связать provenance с фактическими sensitivity diagnostics), 5af14e19 (разрешить отсутствие необязательных browser diagnostics), b65ed465 (регрессии против изменённых nested measurement/reference), 85645b02 (сохранить calibration inputs в каждом кадре), 95431d65 (сверить per-frame calibration inputs), fb5a8c48 (тесты согласованности reference), da260fdb (документация физической модели), ef36f752 (iPhone checklist). PWA cache подготовлен к v219: truckvision.js?v=20261128-31, Service Worker truckvision360-v219. PR #62 остаётся открытым; на HEAD ef36f75 GitHub Actions TruckVision 360 checks run #997 и Vehicle physics tests run #1405 выполняются. Результаты пока не подтверждены. Реальная проверка Safari/iPhone, сравнение с рулеткой/лазером и подтверждение точности не выполнены.
 
 Эта проверка подтверждает только внутреннюю согласованность переданных метаданных. Она не аутентифицирует кадры и не устраняет коррелированную перспективную/калибровочную ошибку. voice.js и голосовой помощник не изменялись.
+
+
+## Привязка provenance препятствий к каждому кадру — 28 ноября 2026
+
+В PR #62 расширен контроль происхождения камерных измерений препятствий. В каждом из трёх samples теперь сохраняются параметры калибровки, использованные именно для этого кадра: referenceWidth/referenceHeight, sigmaPixels и sigmaReference. Валидатор сверяет их с общей записью reference для всех кадров, а вложенный measurement provenance — с фактическим measurement, переданным в регистрацию. Добавлен fail-closed отказ при joint mismatch выше 25%, несогласованных nested sensitivity diagnostics, некорректных опциональных browser diagnostics и подмене per-frame calibration settings.
+
+Интеграционный тест camera-measure.test.js выполняет три цикла фиксации/калибровки/измерения основания и проверяет frameId, videoTimeSeconds, client timestamps и параметры эталона для каждого sample. Коммиты этапа: f29bed0a, 5af14e19, b65ed465, 85645b02, 95431d65, fb5a8c48, 2702d560 (трёхкадровый integration test), 1d1af35d (index camera-measure v7), 80ead669 (Service Worker v220), 532576c3 (physics docs), d429e03a (iPhone checklist). PWA подготовлена к v220: truckvision.js?v=20261128-31, camera-measure.js?v=20261128-7, Service Worker truckvision360-v220.
+
+PR #62 остаётся открытым; после последнего изменения тестов и ресурсов GitHub Actions должны быть проверены на новом HEAD. Результаты предыдущих HEAD не переносятся на последний коммит. Реальный iPhone/Safari, сравнение с рулеткой/лазером и физическая калибровка автопоезда остаются незавершёнными. voice.js и голосовой помощник не менялись.
+
+Provenance и тесты проверяют внутреннюю согласованность и прохождение заданного сценария, но не доказывают аутентичность кадра, независимость ошибок, точность камеры или безопасность манёвра.
