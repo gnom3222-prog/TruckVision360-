@@ -96,6 +96,14 @@
   'tractorRearTireGroupWidth','trailerTireGroupWidth',
   'trailerAxle1TireGroupWidth','trailerAxle2TireGroupWidth','trailerAxle3TireGroupWidth'
  ]);
+ function hasIndividualTrailerTireGroupGeometry(params,index){
+  const spacing=params&&params['trailerAxle'+index+'TireCenterSpacing'];
+  const width=params&&params['trailerAxle'+index+'TireGroupWidth'];
+  return (Number.isFinite(spacing)&&spacing>0)||(Number.isFinite(width)&&width>0);
+ }
+ function usesCommonTrailerTireGroupWidth(params){
+  return [1,2,3].some(index=>!hasIndividualTrailerTireGroupGeometry(params,index));
+ }
  function vehicleParameterBoundsFromUncertainties(params){
   if(!params||typeof params!=='object'||Array.isArray(params)){
    throw new Error('Для построения диапазонов неопределённости нужны параметры автопоезда.');
@@ -112,6 +120,7 @@
    if(parameterKey==='trailerTrack'&&[1,2,3].every(index=>
       Number.isFinite(params['trailerAxle'+index+'Track'])&&params['trailerAxle'+index+'Track']>0
    ))continue;
+   if(parameterKey==='trailerTireGroupWidth'&&!usesCommonTrailerTireGroupWidth(params))continue;
    const nominal=params[parameterKey];
    const limits=VEHICLE_PARAMETER_LIMITS[parameterKey];
    if(!Number.isFinite(nominal)||!limits){
@@ -216,6 +225,14 @@
    ['trailerAxle3TireGroupWidth','trailerAxle3TireGroupWidthUncertainty','группы шин 3-й оси полуприцепа','trailerAxle3TireCenterSpacing','trailerAxle3TireCenterSpacingUncertainty']
   ];
   groups.forEach(([widthKey,uncertaintyKey,label,pairSpacingKey,pairUncertaintyKey])=>{
+   if(widthKey==='trailerTireGroupWidth'&&!usesCommonTrailerTireGroupWidth(params)){
+    const inactiveUncertainty=params[uncertaintyKey];
+    if(inactiveUncertainty!==undefined&&inactiveUncertainty!==null&&
+       (!Number.isFinite(inactiveUncertainty)||inactiveUncertainty<0)){
+     errors.push(uncertaintyKey+': погрешность должна быть конечным неотрицательным числом.');
+    }
+    return;
+   }
    const width=Number.isFinite(params[widthKey])?params[widthKey]:0;
    const uncertainty=Number.isFinite(params[uncertaintyKey])?params[uncertaintyKey]:0;
    if(pairSpacingKey&&Number.isFinite(params[pairSpacingKey])&&params[pairSpacingKey]>0){
@@ -795,8 +812,8 @@
   }else if(params&&params.tractorRearTireGroupWidth>0){
    check('tractorRearTireGroupWidth','tractorRearTireGroupWidthUncertainty','ширина группы задних шин тягача');
   }
-  if(params&&params.trailerTireGroupWidth>0){
-   check('trailerTireGroupWidth','trailerTireGroupWidthUncertainty','ширина группы шин полуприцепа');
+  if(params&&params.trailerTireGroupWidth>0&&usesCommonTrailerTireGroupWidth(params)){
+   check('trailerTireGroupWidth','trailerTireGroupWidthUncertainty','ширина общей группы шин полуприцепа');
   }
   for(let index=1;index<=3;index++){
    const spacingKey='trailerAxle'+index+'TireCenterSpacing';
@@ -902,6 +919,75 @@
    steeringGeometryRequired:hasTurningCommand,
    measurementProvenanceVerified:false,
    note:'Проверены только введённые оператором номиналы и положительные интервалы; источник и фактическая точность измерений не подтверждаются.'
+  };
+ }
+
+
+ function obstacleClearanceGeometryStatus(params,states=[]){
+  const geometry=vehicleGeometryCalibrationStatus(params);
+  const wheel=wheelClearanceGeometryStatus(params,states);
+  const trackParameters=new Set([
+   'tractorSteeringTrack','tractorFrontTrack','tractorRearTrack','trailerTrack',
+   'trailerAxle1Track','trailerAxle2Track','trailerAxle3Track'
+  ]);
+  const missingGeometryBounds=(geometry&&Array.isArray(geometry.missingBounds)?
+   geometry.missingBounds:[]).filter(item=>!trackParameters.has(item.parameter));
+  const errors=[
+   ...(Array.isArray(wheel.errors)?wheel.errors:[]),
+   ...missingGeometryBounds.map(item=>
+    item.label+': требуется измеренное значение '+item.parameter+
+    ' и положительная погрешность '+item.uncertainty+'.')
+  ];
+  const positive=(key)=>Number.isFinite(params&&params[key])&&params[key]>0;
+  const positiveUncertainty=(key)=>Number.isFinite(params&&params[key])&&params[key]>0;
+  const requireDualGroup=(nominalKeys,uncertaintyKeys,label)=>{
+   const selected=nominalKeys.find(positive);
+   if(!selected){
+    errors.push(label+': требуется измеренная ширина группы сдвоенных шин или расстояние между центрами покрышек.');
+    return;
+   }
+   const uncertaintyKey=uncertaintyKeys[nominalKeys.indexOf(selected)];
+   if(!positiveUncertainty(uncertaintyKey)){
+    errors.push(label+': требуется положительная погрешность '+uncertaintyKey+'; ноль означает «не оценено».');
+   }
+  };
+  requireDualGroup(
+   ['tractorRearTireCenterSpacing','tractorRearTireGroupWidth'],
+   ['tractorRearTireCenterSpacingUncertainty','tractorRearTireGroupWidthUncertainty'],
+   'Сдвоенная группа задней оси тягача'
+  );
+  const commonTrailerGroup=usesCommonTrailerTireGroupWidth(params)&&positive('trailerTireGroupWidth');
+  for(let index=1;index<=3;index++){
+   const spacingKey='trailerAxle'+index+'TireCenterSpacing';
+   const widthKey='trailerAxle'+index+'TireGroupWidth';
+   const nominalKeys=[spacingKey,widthKey];
+   const uncertaintyKeys=[spacingKey+'Uncertainty',widthKey+'Uncertainty'];
+   if(commonTrailerGroup){
+    nominalKeys.push('trailerTireGroupWidth');
+    uncertaintyKeys.push('trailerTireGroupWidthUncertainty');
+   }
+   requireDualGroup(nominalKeys,uncertaintyKeys,'Сдвоенная группа шин '+index+'-й оси полуприцепа');
+  }
+  if(!positive('mirrorOutboard')){
+   errors.push('Геометрия зеркал не измерена: требуется положительный вынос mirrorOutboard.');
+  }
+  let boundsValid=true;
+  try{
+   vehicleParameterBoundsFromUncertainties(params);
+  }catch(error){
+   boundsValid=false;
+   errors.push(error&&error.message?error.message:'Не удалось проверить интервалы геометрии автопоезда.');
+  }
+  const uniqueErrors=[...new Set(errors)];
+  return {
+   status:uniqueErrors.length?'incomplete':'bounded-operator-inputs',
+   errors:uniqueErrors,
+   missingGeometryBounds,
+   wheelTrackCalibration:wheel,
+   geometryCalibration:geometry,
+   steeringGeometryRequired:wheel.steeringGeometryRequired===true,
+   measurementProvenanceVerified:false,
+   note:'Проверены введённые номиналы и положительные интервалы всех активных контуров; источник и фактическая точность измерений не подтверждаются.'
   };
  }
 
@@ -2197,5 +2283,5 @@
   };
  }
 
- return Object.freeze({norm,VEHICLE_PARAMETER_LIMITS,VEHICLE_PARAMETER_UNCERTAINTY_MAP,vehicleParameterBoundsFromUncertainties,wheelClearanceGeometryStatus,VEHICLE_VERTICAL_PROFILE_KEYS,vehicleGeometryCalibrationStatus,validateRoadSurface,roadSurfaceElevationRange,verticalRangeOnRoadSurface,validateSuspensionTravel,suspensionTravelStatus,suspensionTravelDisplacementRange,validateVehicleParams,validateTireGroupWidthUncertainty,validateAuxiliaryEnvelopes,validateVehicleVerticalProfiles,verticalRangeFromProfile,vehicleVerticalRange,auxiliaryEnvelopePolygons,trailerAxleTireGroupWidths,trailerAxleTireCenterSpacings,trailerAxleSpacings,trailerAxleSpacingUncertaintyInfo,trailerAxleTracks,trailerAxleOffsets,derivative,rk4,hitchPoint,axlePoint,tractorAxlePoints,trailerAxlePoints,frontWheelSteerAngles,wheelFootprints,trailerAxleDiagnostics,trailerAxleScrubExposure,trailerWheelTrajectoryDiagnostics,wheelTireTrajectoryDiagnostics,vehiclePolygons,mirrorPolygons,vehicleCollisionParts});
+ return Object.freeze({norm,VEHICLE_PARAMETER_LIMITS,VEHICLE_PARAMETER_UNCERTAINTY_MAP,vehicleParameterBoundsFromUncertainties,wheelClearanceGeometryStatus,obstacleClearanceGeometryStatus,VEHICLE_VERTICAL_PROFILE_KEYS,vehicleGeometryCalibrationStatus,validateRoadSurface,roadSurfaceElevationRange,verticalRangeOnRoadSurface,validateSuspensionTravel,suspensionTravelStatus,suspensionTravelDisplacementRange,validateVehicleParams,validateTireGroupWidthUncertainty,validateAuxiliaryEnvelopes,validateVehicleVerticalProfiles,verticalRangeFromProfile,vehicleVerticalRange,auxiliaryEnvelopePolygons,trailerAxleTireGroupWidths,trailerAxleTireCenterSpacings,trailerAxleSpacings,trailerAxleSpacingUncertaintyInfo,trailerAxleTracks,trailerAxleOffsets,derivative,rk4,hitchPoint,axlePoint,tractorAxlePoints,trailerAxlePoints,frontWheelSteerAngles,wheelFootprints,trailerAxleDiagnostics,trailerAxleScrubExposure,trailerWheelTrajectoryDiagnostics,wheelTireTrajectoryDiagnostics,vehiclePolygons,mirrorPolygons,vehicleCollisionParts});
 });
