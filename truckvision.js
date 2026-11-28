@@ -10,7 +10,7 @@ let SCALE=26;
 const ARTICULATION_WARNING_DEG=45;
 const ARTICULATION_STOP_DEMO_DEG=55;
 
-const OPTIONAL_UNMEASURED_SUPPORT_TRACK_KEYS=new Set(['tractorFrontTrack','tractorRearTrack','trailerTrack']);
+const OPTIONAL_UNMEASURED_SUPPORT_TRACK_KEYS=new Set(['tractorFrontTrack','tractorSteeringTrack','tractorRearTrack','trailerTrack']);
 
 const cfg={
  wheelbase:3.8,
@@ -35,7 +35,7 @@ const cfg={
  mirrorLongitudinal:3.0,
  mirrorLength:0.8,
  tractorFrontTrack:null,
- tractorSteeringTrack:2.05,
+ tractorSteeringTrack:null,
  tractorRearTrack:null,
  trailerTrack:null,
  trailerAxle1Track:0,
