@@ -156,7 +156,7 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
  assert.equal(coverage.parameterScenarioCount,2);
  assert.equal(coverage.poseScenarioCount,17);
  assert.equal(coverage.crossProductScenarioCount,0);
- assert.match(coverage.note,/совместное декартово произведение не оценивалось/);
+ assert.match(coverage.note,/набор завершённых геометрических сценариев неполон/);
  poseScreenOk=false;
  recommendationScreenOk=true;
  onMessage({data:{
