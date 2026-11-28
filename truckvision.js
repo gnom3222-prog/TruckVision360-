@@ -903,7 +903,16 @@ function drawSweptCorridor(path,kind){
  const obstaclePolygons=showObstacles?sceneObstacles().map(obstacleEnvelopePolygon):[];
  let previous=null;
  for(const q of samples){
-  const polygons=vehicleCollisionParts(q).flatMap(group=>group.components.map(component=>component.polygon));
+  let polygons;
+  try{
+   polygons=vehicleCollisionParts(q).flatMap(group=>group.components.map(component=>component.polygon));
+  }catch(error){
+   if(kind==='planned'){
+    const routeAdvice=$('routeAdvice');
+    if(routeAdvice)routeAdvice.textContent+=' Коридор не отрисован: '+(error&&error.message?error.message:String(error))+'. Проверка зазора не подтверждена; виртуальный автопроезд заблокирован.';
+   }
+   return;
+  }
   const fill=sweptClearanceColor(0,polygons,obstaclePolygons);
   polygons.forEach((poly,index)=>{
    const points=poly.map(toScreen);
@@ -1102,6 +1111,11 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  let minClearance=Infinity,minClearanceDetail=null,maxBeta=0,collision=false,clearanceError=null;
  const routeObstacles=showObstacles?sceneObstacles():[];
  const checkClearance=showObstacles?planner.createClearanceChecker(routeObstacles,cfg):null;
+ const hasTurningCommand=path.some(state=>Number.isFinite(state?.steer)&&Math.abs(state.steer)>1e-12);
+ const steeringTrackAvailable=Number.isFinite(cfg.tractorSteeringTrack)&&cfg.tractorSteeringTrack>=1&&cfg.tractorSteeringTrack<=3.5;
+ if(hasTurningCommand&&!steeringTrackAvailable){
+  clearanceError='для поворотной траектории требуется измеренное tractorSteeringTrack; колея шин не является заменой';
+ }
  let previousGear=path[0]?.gear||1,previousSteer=path[0]?.steer||0;
  let previousGearKnown=path[0]?.gearKnown!==false;
  let previousSteerKnown=path[0]?.steerKnown!==false,wasReverse=false;
