@@ -478,7 +478,11 @@ function readSettings(){
  const parameterUncertaintyMap=physics.VEHICLE_PARAMETER_UNCERTAINTY_MAP;
  for(const [uncertaintyKey,parameterKey] of Object.entries(parameterUncertaintyMap)){
   const uncertainty=candidate[uncertaintyKey];
-  if(!Number.isFinite(uncertainty)||uncertainty<0)continue;
+  if(uncertainty===undefined||uncertainty===null)continue;
+  if(!Number.isFinite(uncertainty)||uncertainty<0){
+   errors.push(uncertaintyKey+': погрешность должна быть конечным неотрицательным числом.');
+   continue;
+  }
   if(uncertainty===0)continue;
   const fallbackOnlyParameters=new Set([
    'trailerAxleSpacing12','trailerAxleSpacing23',
