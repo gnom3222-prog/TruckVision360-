@@ -905,6 +905,42 @@
   };
  }
 
+
+ function obstacleClearanceGeometryStatus(params,states=[]){
+  const geometry=vehicleGeometryCalibrationStatus(params);
+  const wheel=wheelClearanceGeometryStatus(params,states);
+  const trackParameters=new Set([
+   'tractorSteeringTrack','tractorFrontTrack','tractorRearTrack','trailerTrack',
+   'trailerAxle1Track','trailerAxle2Track','trailerAxle3Track'
+  ]);
+  const missingGeometryBounds=(geometry&&Array.isArray(geometry.missingBounds)?
+   geometry.missingBounds:[]).filter(item=>!trackParameters.has(item.parameter));
+  const errors=[
+   ...(Array.isArray(wheel.errors)?wheel.errors:[]),
+   ...missingGeometryBounds.map(item=>
+    item.label+': требуется измеренное значение '+item.parameter+
+    ' и положительная погрешность '+item.uncertainty+'.')
+  ];
+  let boundsValid=true;
+  try{
+   vehicleParameterBoundsFromUncertainties(params);
+  }catch(error){
+   boundsValid=false;
+   errors.push(error&&error.message?error.message:'Не удалось проверить интервалы геометрии автопоезда.');
+  }
+  const uniqueErrors=[...new Set(errors)];
+  return {
+   status:uniqueErrors.length?'incomplete':'bounded-operator-inputs',
+   errors:uniqueErrors,
+   missingGeometryBounds,
+   wheelTrackCalibration:wheel,
+   geometryCalibration:geometry,
+   steeringGeometryRequired:wheel.steeringGeometryRequired===true,
+   measurementProvenanceVerified:false,
+   note:'Проверены введённые номиналы и положительные интервалы всех активных контуров; источник и фактическая точность измерений не подтверждаются.'
+  };
+ }
+
  function validateVehicleParams(params){
   const errors=[];
   if(!params||typeof params!=='object'){
@@ -2197,5 +2233,5 @@
   };
  }
 
- return Object.freeze({norm,VEHICLE_PARAMETER_LIMITS,VEHICLE_PARAMETER_UNCERTAINTY_MAP,vehicleParameterBoundsFromUncertainties,wheelClearanceGeometryStatus,VEHICLE_VERTICAL_PROFILE_KEYS,vehicleGeometryCalibrationStatus,validateRoadSurface,roadSurfaceElevationRange,verticalRangeOnRoadSurface,validateSuspensionTravel,suspensionTravelStatus,suspensionTravelDisplacementRange,validateVehicleParams,validateTireGroupWidthUncertainty,validateAuxiliaryEnvelopes,validateVehicleVerticalProfiles,verticalRangeFromProfile,vehicleVerticalRange,auxiliaryEnvelopePolygons,trailerAxleTireGroupWidths,trailerAxleTireCenterSpacings,trailerAxleSpacings,trailerAxleSpacingUncertaintyInfo,trailerAxleTracks,trailerAxleOffsets,derivative,rk4,hitchPoint,axlePoint,tractorAxlePoints,trailerAxlePoints,frontWheelSteerAngles,wheelFootprints,trailerAxleDiagnostics,trailerAxleScrubExposure,trailerWheelTrajectoryDiagnostics,wheelTireTrajectoryDiagnostics,vehiclePolygons,mirrorPolygons,vehicleCollisionParts});
+ return Object.freeze({norm,VEHICLE_PARAMETER_LIMITS,VEHICLE_PARAMETER_UNCERTAINTY_MAP,vehicleParameterBoundsFromUncertainties,wheelClearanceGeometryStatus,obstacleClearanceGeometryStatus,VEHICLE_VERTICAL_PROFILE_KEYS,vehicleGeometryCalibrationStatus,validateRoadSurface,roadSurfaceElevationRange,verticalRangeOnRoadSurface,validateSuspensionTravel,suspensionTravelStatus,suspensionTravelDisplacementRange,validateVehicleParams,validateTireGroupWidthUncertainty,validateAuxiliaryEnvelopes,validateVehicleVerticalProfiles,verticalRangeFromProfile,vehicleVerticalRange,auxiliaryEnvelopePolygons,trailerAxleTireGroupWidths,trailerAxleTireCenterSpacings,trailerAxleSpacings,trailerAxleSpacingUncertaintyInfo,trailerAxleTracks,trailerAxleOffsets,derivative,rk4,hitchPoint,axlePoint,tractorAxlePoints,trailerAxlePoints,frontWheelSteerAngles,wheelFootprints,trailerAxleDiagnostics,trailerAxleScrubExposure,trailerWheelTrajectoryDiagnostics,wheelTireTrajectoryDiagnostics,vehiclePolygons,mirrorPolygons,vehicleCollisionParts});
 });
