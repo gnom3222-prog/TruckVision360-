@@ -1724,7 +1724,7 @@
    });
   };
   states.forEach(state=>evaluate(state.q,state.steer));
-  const sampleFractions=[0,0.25,0.5,0.75,1];
+  const sampleFractions=[0,0.125,0.25,0.375,0.5,0.625,0.75,0.875,1];
   const endpointTolerance={position:1e-5,heading:1e-6};
   let segmentsUsingStepDistance=0,segmentsUsingChordFallback=0;
   let segmentsWithKinematicEstimate=0,segmentsWithoutKinematicEstimate=0;
@@ -1774,16 +1774,15 @@
    // numerical estimate, not a certified integration-error bound.
    const elapsed=distance/nominalSpeed;
    for(let axle=0;axle<offsets.length;axle++){
-    const f0=samples[0][axle].speed,f1=samples[1][axle].speed,f2=samples[2][axle].speed;
-    const f3=samples[3][axle].speed,f4=samples[4][axle].speed;
-    partialAxleTravel[axle]+=elapsed*(f0+4*f1+2*f2+4*f3+f4)/12;
+    const simpsonEight=values=>
+     (values[0]+4*values[1]+2*values[2]+4*values[3]+2*values[4]+4*values[5]+2*values[6]+4*values[7]+values[8])/24;
+    partialAxleTravel[axle]+=elapsed*simpsonEight(samples.map(sample=>sample[axle].speed));
     const uncertaintySamples=samples.map(sample=>sample[axle].uncertaintyBound);
     if(uncertaintySamples.some(value=>value===null)){
      uncertaintyBoundAvailableByAxle[axle]=false;
     }else if(uncertaintyBoundAvailableByAxle[axle]){
-     const [u0,u1,u2,u3,u4]=uncertaintySamples;
      partialCumulativeAbsoluteLateralTravelUncertaintyBoundByAxle[axle]+=
-      elapsed*(u0+4*u1+2*u2+4*u3+u4)/12;
+      elapsed*simpsonEight(uncertaintySamples);
     }
    }
    segmentsWithKinematicEstimate++;
@@ -1830,7 +1829,7 @@
     'complete':'incomplete',
    uncertaintyScope:'adjacent-axle-spacing only; yaw-rate, pose, hitch/kingpin and numerical integration uncertainty excluded',
    integration:integratedExposureComplete?
-    (segmentsWithKinematicEstimate?'rk4-reconstructed-composite-simpson-4-subintervals':'no-segments'):
+    (segmentsWithKinematicEstimate?'rk4-reconstructed-composite-simpson-8-subintervals':'no-segments'):
     'incomplete-no-total-exposure',
    distanceMethod,
    segmentsUsingStepDistance,segmentsUsingChordFallback,
