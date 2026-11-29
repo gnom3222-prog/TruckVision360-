@@ -232,6 +232,20 @@
     }
     if(!finite(o.confidence)||o.confidence<0||o.confidence>1)errors.push(p+'.confidence должен быть в диапазоне 0–1.');
     if(!['lidar','camera','fused'].includes(o.source))errors.push(p+'.source должен быть lidar, camera или fused.');
+    if(o.sensorIds!==undefined){
+     if(!Array.isArray(o.sensorIds)||o.sensorIds.length<1||o.sensorIds.length>MAX_SENSOR_MODELS||
+        o.sensorIds.some(id=>typeof id!=='string'||!id.trim()||id.length>128)||
+        new Set(o.sensorIds).size!==o.sensorIds.length){
+      errors.push(p+'.sensorIds должен содержать уникальные идентификаторы физических датчиков.');
+     }else{
+      const models=new Map((frame.coverage.sensorModels||[]).map(model=>[model.id,model]));
+      for(const id of o.sensorIds){
+       const model=models.get(id);
+       if(!model)errors.push(p+'.sensorIds содержит неизвестный датчик '+id+'.');
+       else if(o.source!=='fused'&&model.source!==o.source)errors.push(p+'.sensorIds не соответствует source объекта.');
+      }
+     }
+    }
    });
   }
   return errors;
