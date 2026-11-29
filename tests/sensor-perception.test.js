@@ -356,3 +356,24 @@ test('does not promote a 2D planar blocker to a 3D occlusion without measured bl
  assert.deepEqual(target.potential3dCenterRayOccluders,[]);
  assert.deepEqual(target.unknownHeightPlanarOccluders,['blocker-without-height']);
 });
+
+
+test('treats a zero-degree vertical LiDAR FOV as a scan plane, not volumetric vertical coverage',()=>{
+ const f=frame({objects:[{
+  id:'scan-plane-object',type:'beam',pose:{x:10,y:0,heading:0},
+  dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar'],
+  verticalRange:{zMin:3.5,zMax:3.7,uncertainty:0.03,reference:'map-ground'}
+ }]});
+ f.coverage.sensorModels[0].fieldOfView.verticalDeg=0;
+ f.vehiclePose={
+  ...f.vehiclePose,verticalDatum:'map-ground',referenceHeightM:1,
+  referenceHeightUncertaintyM:0.02,pitchDeg:0,rollDeg:0,attitudeUncertaintyDeg:0.2
+ };
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const result=perception.assessObjectVisibility(f);
+ const vertical=result.objects[0].sensorResults.find(item=>item.sensorId==='front-lidar').verticalFov;
+ assert.equal(vertical.scanPlaneOnly,true);
+ assert.equal(vertical.status,'possible-vertical-fov-overlap');
+ assert.equal(vertical.centerWithin,false);
+ assert.equal(result.physicalVisibilityVerified,false);
+});
