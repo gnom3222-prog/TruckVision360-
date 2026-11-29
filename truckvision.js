@@ -327,7 +327,7 @@ window.TruckVisionSetPerceptionFrame=frame=>{
    'freshness-refreshed-route-preserved':'freshness-refreshed-no-route';
  }
  const coverageText=perceptionCoverageSummary?
-  ' · заявлено 360° / ≥'+perceptionCoverageSummary.declaredMaximumRangeM.toFixed(1)+' м · ближняя зона от '+perceptionCoverageSummary.minimumDetectionRangeM.toFixed(2)+' м · аппаратная полнота не подтверждена':'';
+  ' · заявлено 360° / ≥'+perceptionCoverageSummary.declaredMaximumRangeM.toFixed(1)+' м от задней оси тягача · ближняя зона от '+perceptionCoverageSummary.minimumDetectionRangeM.toFixed(2)+' м · аппаратная полнота не подтверждена':'';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
   perceptionLastUpdateAction==='freshness-refreshed-no-route'?
@@ -1539,8 +1539,8 @@ function assessRouteRangeCoverage(path){
 }
 window.TruckVisionAssessRouteCoverage=path=>assessRouteRangeCoverage(path);
 
-// Route states are sampled by the planner; this check is a range-envelope screen,
-// not a claim that every point is physically visible to a sensor.
+// Route states are sampled by the planner; this check screens declared sector ranges
+// from one fusion reference and does not claim physical sensor visibility.
 function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDetail=null,trajectoryClearance=null){
  let length=0,gearChanges=0,steeringChanges=0,initialSteeringActions=0,reverseDistance=0,reverseSegments=0;
  let minClearance=Infinity,minClearanceDetail=null,maxBeta=0,collision=false,clearanceError=null;
@@ -1757,7 +1757,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   (articulationPeak.zeroDistanceAngleChangeCount>0?
    '; обнаружено изменений угла без перемещения: '+articulationPeak.zeroDistanceAngleChangeCount:'')+
   '; непрерывный максимум между точками не подтверждён');
- if(perceptionRouteCoverageIncomplete)reasons.push('маршрут не подтверждён по заявленному радиальному диапазону датчиков: '+(perceptionRouteCoverage.reason||perceptionRouteCoverage.note||perceptionRouteCoverage.status)+'; виртуальный автопроезд заблокирован');
+ if(perceptionRouteCoverageIncomplete)reasons.push('маршрут не подтверждён по заявленным дальностям угловых секторов датчиков: '+(perceptionRouteCoverage.reason||perceptionRouteCoverage.note||perceptionRouteCoverage.status)+'; виртуальный автопроезд заблокирован');
  if(clearanceInsufficient)reasons.push('недостаточный зазор или неполная проверка после резерва погрешности');
  if(wheelClearanceIncomplete)reasons.push('промежуточная кинематическая проверка колёс не завершена для '+wheelClearance.segmentsWithoutIntermediateKinematicSamples+' сегментов; виртуальный автопроезд заблокирован');
  if(wheelClearanceSpacingUncertaintyIncomplete)reasons.push('нижняя оценка зазора по колёсам условна: отсутствует положительная погрешность расстояния между осями 1–2 и/или 2–3; для препятствий виртуальный автопроезд заблокирован до ввода обеих границ');
