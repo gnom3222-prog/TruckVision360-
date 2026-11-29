@@ -1953,17 +1953,17 @@ test('simulator trusts stable joint re-optimization when fixed-candidate first a
 });
 
 
-test('PWA v243 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
+test('PWA v244 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(index,/truckvision\.js\?v=20261129-15/);
- assert.match(index,/sensor-perception\.js\?v=20261129-5/);
+ assert.match(index,/truckvision\.js\?v=20261129-16/);
+ assert.match(index,/sensor-perception\.js\?v=20261129-6/);
  assert.match(app,/planner-worker\.js\?v=20261129-6/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v243'/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-15/);
- assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-5/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v244'/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-16/);
+ assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-6/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-6/);
 });
 
@@ -2183,27 +2183,67 @@ test('live route swept envelope is screened against the weakest declared radial 
 });
 
 
-test('live coverage diagnostics expose horizontal FOV and possible plan-view occlusion without claiming physical visibility',()=>{
+test('live coverage diagnostics expose horizontal and vertical FOV plus height-aware center-ray occlusion',()=>{
  const now=Date.now();
  const simulator=bootSimulator({now});
  const {windowObject,elements}=simulator;
  const frame={
   frameId:'sensor-fov-occlusion-001',timestamp:now,coordinateFrame:'vehicle-local',
-  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  vehiclePose:{
+   x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2,
+   verticalDatum:'map-ground',referenceHeightM:1,referenceHeightUncertaintyM:0.02,
+   pitchDeg:0,rollDeg:0,attitudeUncertaintyDeg:0.2
+  },
   trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   coverage:completeCoverage(now),
   objects:[
-   {id:'fov-target',type:'pallet',pose:{x:10,y:0,heading:0},dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar']},
-   {id:'fov-blocker',type:'wall',pose:{x:6,y:0,heading:0},dimensions:{length:1,width:2},confidence:0.99,source:'fused'}
+   {id:'fov-target',type:'pallet',pose:{x:10,y:0,heading:0},dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar'],
+    verticalRange:{zMin:1.8,zMax:2.2,uncertainty:0.05,reference:'map-ground'}},
+   {id:'fov-blocker',type:'wall',pose:{x:6,y:0,heading:0},dimensions:{length:1,width:2},confidence:0.99,source:'fused',
+    verticalRange:{zMin:2.9,zMax:3.2,uncertainty:0.05,reference:'map-ground'}}
   ]
  };
  const accepted=windowObject.TruckVisionSetPerceptionFrame(frame);
  assert.equal(accepted.ok,true);
  const diagnostics=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
  assert.equal(diagnostics.objectVisibility.physicalVisibilityVerified,false);
- assert.equal(diagnostics.objectVisibility.verticalFovAssessed,false);
+ assert.equal(diagnostics.objectVisibility.verticalFovAssessed,true);
+ assert.equal(diagnostics.objectVisibility.possibleVerticalFovCount,2);
  assert.equal(diagnostics.objectVisibility.possiblePlanarOcclusionCount,1);
- assert.equal(diagnostics.objectVisibility.objects.find(item=>item.id==='fov-target').status,'potentially-occluded-in-plan-view');
- assert.match(elements.perceptionStatus.textContent,/горизонтальный FOV/);
- assert.match(elements.perceptionStatus.textContent,/вертикальная видимость не оценена/);
+ assert.equal(diagnostics.objectVisibility.possible3dCenterRayOcclusionCount,1);
+ const target=diagnostics.objectVisibility.objects.find(item=>item.id==='fov-target');
+ assert.equal(target.status,'potentially-occluded-in-plan-view');
+ assert.equal(target.verticalStatus,'possible-vertical-fov-overlap');
+ assert.deepEqual(Array.from(target.potential3dCenterRayOccluders),['fov-blocker']);
+ assert.match(elements.perceptionStatus.textContent,/вертикальный FOV: 2\/2/);
+ assert.match(elements.perceptionStatus.textContent,/аппаратная видимость не подтверждена/);
+});
+
+test('changing the map-ground height or pitch datum invalidates the previous perception route',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {windowObject}=simulator;
+ const base={
+  frameId:'vertical-datum-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{
+   x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2,
+   verticalDatum:'map-ground',referenceHeightM:1,referenceHeightUncertaintyM:0.02,
+   pitchDeg:0,rollDeg:0,attitudeUncertaintyDeg:0.2
+  },
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  coverage:completeCoverage(now),
+  objects:[{
+   id:'vertical-target',type:'pallet',pose:{x:10,y:0,heading:0},dimensions:{length:1,width:1},
+   confidence:0.98,source:'lidar',sensorIds:['front-lidar'],
+   verticalRange:{zMin:1.8,zMax:2.2,uncertainty:0.05,reference:'map-ground'}
+  }]
+ };
+ assert.equal(windowObject.TruckVisionSetPerceptionFrame(base).ok,true);
+ const changed=windowObject.TruckVisionSetPerceptionFrame({
+  ...base,frameId:'vertical-datum-002',timestamp:now+10,
+  vehiclePose:{...base.vehiclePose,referenceHeightM:1.1,pitchDeg:1}
+ });
+ assert.equal(changed.ok,true);
+ assert.equal(changed.updateAction,'pose-uncertainty-changed-route-invalidated');
+ assert.equal(changed.routePreserved,false);
 });

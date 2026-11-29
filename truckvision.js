@@ -249,7 +249,12 @@ function perceptionPoseFromFrame(frame){
   trailerHeading:frame.trailerPose.heading,
   positionUncertaintyM:frame.vehiclePose.positionUncertaintyM,
   headingUncertaintyDeg:frame.vehiclePose.headingUncertaintyDeg,
-  trailerHeadingUncertaintyDeg:frame.trailerPose.headingUncertaintyDeg
+  trailerHeadingUncertaintyDeg:frame.trailerPose.headingUncertaintyDeg,
+  verticalDatum:frame.vehiclePose.verticalDatum??null,
+  referenceHeightM:frame.vehiclePose.referenceHeightM??null,
+  referenceHeightUncertaintyM:frame.vehiclePose.referenceHeightUncertaintyM??null,
+  pitchDeg:frame.vehiclePose.pitchDeg??null,rollDeg:frame.vehiclePose.rollDeg??null,
+  attitudeUncertaintyDeg:frame.vehiclePose.attitudeUncertaintyDeg??null
  };
 }
 function perceptionSceneSignatureFor(obstacles,summary,coverage){
@@ -309,7 +314,13 @@ window.TruckVisionSetPerceptionFrame=frame=>{
  const poseBoundsChanged=!hadFreshFrame||
   !Object.is(perceptionVehiclePose.positionUncertaintyM,nextPose.positionUncertaintyM)||
   !Object.is(perceptionVehiclePose.headingUncertaintyDeg,nextPose.headingUncertaintyDeg)||
-  !Object.is(perceptionVehiclePose.trailerHeadingUncertaintyDeg,nextPose.trailerHeadingUncertaintyDeg);
+  !Object.is(perceptionVehiclePose.trailerHeadingUncertaintyDeg,nextPose.trailerHeadingUncertaintyDeg)||
+  !Object.is(perceptionVehiclePose.verticalDatum,nextPose.verticalDatum)||
+  !Object.is(perceptionVehiclePose.referenceHeightM,nextPose.referenceHeightM)||
+  !Object.is(perceptionVehiclePose.referenceHeightUncertaintyM,nextPose.referenceHeightUncertaintyM)||
+  !Object.is(perceptionVehiclePose.pitchDeg,nextPose.pitchDeg)||
+  !Object.is(perceptionVehiclePose.rollDeg,nextPose.rollDeg)||
+  !Object.is(perceptionVehiclePose.attitudeUncertaintyDeg,nextPose.attitudeUncertaintyDeg);
  const sceneChanged=!hadFreshFrame||perceptionSceneSignature!==nextSceneSignature;
  perceptionObstacles=converted;
  perceptionFrameId=frame.frameId;
@@ -334,7 +345,13 @@ window.TruckVisionSetPerceptionFrame=frame=>{
  const coverageText=perceptionCoverageSummary?
   ' · заявлено 360° / ≥'+perceptionCoverageSummary.declaredMaximumRangeM.toFixed(1)+' м от задней оси тягача · ближняя зона от '+perceptionCoverageSummary.minimumDetectionRangeM.toFixed(2)+' м · датчиков: '+perceptionCoverageSummary.sensorModels.length+' · монтаж и FOV объявлены, калибровка и физическая видимость не подтверждены':'';
  const visibilityText=perceptionObjectVisibilitySummary&&perceptionObjectVisibilitySummary.assessedObjectCount?
-  ' · горизонтальный FOV: '+perceptionObjectVisibilitySummary.possibleHorizontalFovCount+'/'+perceptionObjectVisibilitySummary.assessedObjectCount+' объектов имеют геометрическое пересечение; возможные плановые перекрытия: '+perceptionObjectVisibilitySummary.possiblePlanarOcclusionCount+' · вертикальная видимость не оценена':'';
+  ' · горизонтальный FOV: '+perceptionObjectVisibilitySummary.possibleHorizontalFovCount+'/'+perceptionObjectVisibilitySummary.assessedObjectCount+
+  ' объектов имеют геометрическое пересечение; плановые перекрытия: '+perceptionObjectVisibilitySummary.possiblePlanarOcclusionCount+
+  (perceptionObjectVisibilitySummary.verticalFovAssessed?
+   ' · вертикальный FOV: '+perceptionObjectVisibilitySummary.possibleVerticalFovCount+'/'+perceptionObjectVisibilitySummary.verticalFovAssessedObjectCount+
+   ' объектов имеют возможное пересечение; вне заявленного вертикального FOV: '+perceptionObjectVisibilitySummary.outsideDeclaredVerticalFovCount+
+   ' · возможные 3D-пересечения центрального луча: '+perceptionObjectVisibilitySummary.possible3dCenterRayOcclusionCount:
+   ' · вертикальный FOV не оценён: нет общего высотного датума/измеренных высот')+' · аппаратная видимость не подтверждена':'';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
   perceptionLastUpdateAction==='freshness-refreshed-no-route'?
@@ -348,7 +365,20 @@ window.TruckVisionSetPerceptionFrame=frame=>{
 };
 window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary?{
  ...perceptionCoverageSummary,sources:[...perceptionCoverageSummary.sources],sensorIds:[...perceptionCoverageSummary.sensorIds],
- objectVisibility:perceptionObjectVisibilitySummary?{...perceptionObjectVisibilitySummary,objects:perceptionObjectVisibilitySummary.objects.map(item=>({...item,candidateSensorIds:[...item.candidateSensorIds],sensorsWithPossibleHorizontalFov:[...item.sensorsWithPossibleHorizontalFov],centerWithinHorizontalFov:[...item.centerWithinHorizontalFov],potentialPlanarOccluders:[...item.potentialPlanarOccluders]}))}:null,
+ objectVisibility:perceptionObjectVisibilitySummary?{...perceptionObjectVisibilitySummary,objects:perceptionObjectVisibilitySummary.objects.map(item=>({...item,
+  candidateSensorIds:[...item.candidateSensorIds],
+  sensorsWithPossibleHorizontalFov:[...item.sensorsWithPossibleHorizontalFov],
+  centerWithinHorizontalFov:[...item.centerWithinHorizontalFov],
+  potentialPlanarOccluders:[...item.potentialPlanarOccluders],
+  potential3dCenterRayOccluders:[...item.potential3dCenterRayOccluders],
+  unknownHeightPlanarOccluders:[...item.unknownHeightPlanarOccluders],
+  sensorResults:(item.sensorResults||[]).map(result=>({...result,
+   potentialPlanarOccluders:[...result.potentialPlanarOccluders],
+   potential3dCenterRayOccluders:[...result.potential3dCenterRayOccluders],
+   unknownHeightPlanarOccluders:[...result.unknownHeightPlanarOccluders],
+   verticalFov:{...result.verticalFov,verticalAngleRangeDeg:result.verticalFov.verticalAngleRangeDeg?[...result.verticalFov.verticalAngleRangeDeg]:undefined}
+  }))
+ }))}:null,
  sensorModels:perceptionCoverageSummary.sensorModels.map(model=>({
   ...model,extrinsics:{...model.extrinsics,position:{...model.extrinsics.position},orientation:{...model.extrinsics.orientation}},
   fieldOfView:{...model.fieldOfView},calibration:{...model.calibration}

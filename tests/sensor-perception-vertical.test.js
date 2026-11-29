@@ -53,3 +53,9 @@ test('perception requires an explicit map-ground reference for vertical coordina
  const invalid=perception.validateFrame(frame({zMin:2,zMax:3}),Date.now());
  assert.ok(invalid.some(message=>message.includes('reference')));
 });
+
+
+test('vertical intervals require an explicit uncertainty instead of silently assuming zero',()=>{
+ const invalid=perception.validateFrame(frame({zMin:2,zMax:3,reference:'map-ground'}),Date.now());
+ assert.ok(invalid.some(message=>message.includes('verticalRange.uncertainty')));
+});

@@ -260,7 +260,7 @@ test('reports possible plan-view occlusion but does not claim 3D occlusion proof
  const target=result.objects.find(item=>item.id==='target');
  assert.equal(target.status,'potentially-occluded-in-plan-view');
  assert.deepEqual(target.potentialPlanarOccluders,['blocker']);
- assert.equal(result.occlusionAssessment,'2d-plan-view-only; height-overlap-and-true-3d-occlusion-not-assessed');
+ assert.equal(result.occlusionAssessment,'3d-center-ray-screening-only-when-height-datum-and-intervals-are-present; otherwise-2d-plan-view-only');
  assert.equal(result.verticalFovAssessed,false);
 });
 
@@ -268,4 +268,155 @@ test('validates optional per-object sensor provenance identifiers',()=>{
  const f=frame();
  f.objects[0].sensorIds=['missing-sensor'];
  assert.ok(perception.validateFrame(f).some(error=>error.includes('неизвестный датчик')));
+});
+
+
+test('assesses vertical FOV only when an explicit map-ground vehicle height and attitude datum are present',()=>{
+ const f=frame({objects:[{
+  id:'elevated-object',type:'pallet',pose:{x:10,y:0,heading:0},
+  dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar'],
+  verticalRange:{zMin:1.8,zMax:2.2,uncertainty:0.05,reference:'map-ground'}
+ }]});
+ const noDatum=perception.assessObjectVisibility(f);
+ assert.equal(noDatum.verticalFovAssessed,false);
+ assert.equal(noDatum.objects[0].verticalStatus,'not-assessed');
+ f.vehiclePose={
+  ...f.vehiclePose,verticalDatum:'map-ground',referenceHeightM:1,
+  referenceHeightUncertaintyM:0.02,pitchDeg:0,rollDeg:0,attitudeUncertaintyDeg:0.2
+ };
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const result=perception.assessObjectVisibility(f);
+ assert.equal(result.verticalFovAssessed,true);
+ assert.equal(result.objects[0].verticalStatus,'possible-vertical-fov-overlap');
+ assert.ok(result.objects[0].sensorResults.find(item=>item.sensorId==='front-lidar').verticalFov.centerWithin);
+ assert.equal(result.physicalVisibilityVerified,false);
+});
+
+test('flags an object outside the declared vertical FOV without claiming physical visibility',()=>{
+ const f=frame({objects:[{
+  id:'low-object',type:'pallet',pose:{x:10,y:0,heading:0},
+  dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar'],
+  verticalRange:{zMin:0,zMax:0.2,uncertainty:0.03,reference:'map-ground'}
+ }]});
+ f.vehiclePose={
+  ...f.vehiclePose,verticalDatum:'map-ground',referenceHeightM:1,
+  referenceHeightUncertaintyM:0.02,pitchDeg:0,rollDeg:0,attitudeUncertaintyDeg:0.2
+ };
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const result=perception.assessObjectVisibility(f);
+ assert.equal(result.objects[0].verticalStatus,'outside-declared-vertical-fov');
+ assert.equal(result.outsideDeclaredVerticalFovCount,1);
+ assert.equal(result.physicalVisibilityVerified,false);
+});
+
+test('rejects a partial vertical pose datum instead of assuming a zero-height or level vehicle',()=>{
+ const f=frame();
+ f.vehiclePose.referenceHeightM=1;
+ const errors=perception.validateFrame(f);
+ assert.ok(errors.some(error=>error.includes('verticalDatum')));
+ assert.ok(errors.some(error=>error.includes('referenceHeightUncertaintyM')));
+ assert.ok(errors.some(error=>error.includes('pitchDeg')));
+});
+
+test('screens a 3D center ray against a blocker only when both objects have measured height intervals',()=>{
+ const f=frame({objects:[
+  {id:'target-3d',type:'pallet',pose:{x:10,y:0,heading:0},
+   dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar'],
+   verticalRange:{zMin:1.8,zMax:2.2,uncertainty:0.05,reference:'map-ground'}},
+  {id:'blocker-3d',type:'wall',pose:{x:6,y:0,heading:0},
+   dimensions:{length:1,width:2},confidence:0.99,source:'fused',
+   verticalRange:{zMin:2.9,zMax:3.2,uncertainty:0.05,reference:'map-ground'}}
+ ]});
+ f.vehiclePose={
+  ...f.vehiclePose,verticalDatum:'map-ground',referenceHeightM:1,
+  referenceHeightUncertaintyM:0.02,pitchDeg:0,rollDeg:0,attitudeUncertaintyDeg:0.2
+ };
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const result=perception.assessObjectVisibility(f);
+ const target=result.objects.find(item=>item.id==='target-3d');
+ assert.deepEqual(target.potential3dCenterRayOccluders,['blocker-3d']);
+ assert.equal(result.possible3dCenterRayOcclusionCount,1);
+ assert.equal(result.physicalVisibilityVerified,false);
+});
+
+test('does not promote a 2D planar blocker to a 3D occlusion without measured blocker height',()=>{
+ const f=frame({objects:[
+  {id:'target-unknown-blocker',type:'pallet',pose:{x:10,y:0,heading:0},
+   dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar'],
+   verticalRange:{zMin:1.8,zMax:2.2,uncertainty:0.05,reference:'map-ground'}},
+  {id:'blocker-without-height',type:'wall',pose:{x:6,y:0,heading:0},
+   dimensions:{length:1,width:2},confidence:0.99,source:'fused'}
+ ]});
+ f.vehiclePose={
+  ...f.vehiclePose,verticalDatum:'map-ground',referenceHeightM:1,
+  referenceHeightUncertaintyM:0.02,pitchDeg:0,rollDeg:0,attitudeUncertaintyDeg:0.2
+ };
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const target=perception.assessObjectVisibility(f).objects.find(item=>item.id==='target-unknown-blocker');
+ assert.deepEqual(target.potential3dCenterRayOccluders,[]);
+ assert.deepEqual(target.unknownHeightPlanarOccluders,['blocker-without-height']);
+});
+
+
+test('treats a zero-degree vertical LiDAR FOV as a scan plane, not volumetric vertical coverage',()=>{
+ const f=frame({objects:[{
+  id:'scan-plane-object',type:'beam',pose:{x:10,y:0,heading:0},
+  dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar'],
+  verticalRange:{zMin:3.5,zMax:3.7,uncertainty:0.03,reference:'map-ground'}
+ }]});
+ f.coverage.sensorModels[0].fieldOfView.verticalDeg=0;
+ f.vehiclePose={
+  ...f.vehiclePose,verticalDatum:'map-ground',referenceHeightM:1,
+  referenceHeightUncertaintyM:0.02,pitchDeg:0,rollDeg:0,attitudeUncertaintyDeg:0.2
+ };
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const result=perception.assessObjectVisibility(f);
+ const vertical=result.objects[0].sensorResults.find(item=>item.sensorId==='front-lidar').verticalFov;
+ assert.equal(vertical.scanPlaneOnly,true);
+ assert.equal(vertical.status,'possible-vertical-fov-overlap');
+ assert.equal(vertical.centerWithin,false);
+ assert.equal(result.physicalVisibilityVerified,false);
+});
+
+
+test('does not flag a 3D center-ray occlusion when the blocker height interval misses the ray',()=>{
+ const f=frame({objects:[
+  {id:'target-above-blocker',type:'pallet',pose:{x:10,y:0,heading:0},
+   dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar'],
+   verticalRange:{zMin:1.8,zMax:2.2,uncertainty:0.05,reference:'map-ground'}},
+  {id:'low-blocker',type:'wall',pose:{x:6,y:0,heading:0},
+   dimensions:{length:1,width:2},confidence:0.99,source:'fused',
+   verticalRange:{zMin:0,zMax:1,uncertainty:0.05,reference:'map-ground'}}
+ ]});
+ f.vehiclePose={
+  ...f.vehiclePose,verticalDatum:'map-ground',referenceHeightM:1,
+  referenceHeightUncertaintyM:0.02,pitchDeg:0,rollDeg:0,attitudeUncertaintyDeg:0.2
+ };
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const target=perception.assessObjectVisibility(f).objects.find(item=>item.id==='target-above-blocker');
+ assert.deepEqual(target.potentialPlanarOccluders,['low-blocker']);
+ assert.deepEqual(target.potential3dCenterRayOccluders,[]);
+});
+
+test('vehicle pitch and roll alter the map-ground vertical FOV transform',()=>{
+ const f=frame({objects:[{
+  id:'sloped-road-object',type:'pallet',pose:{x:10,y:0,heading:0},
+  dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar'],
+  verticalRange:{zMin:1.8,zMax:2.2,uncertainty:0.05,reference:'map-ground'}
+ }]});
+ f.vehiclePose={
+  ...f.vehiclePose,verticalDatum:'map-ground',referenceHeightM:1,
+  referenceHeightUncertaintyM:0.02,pitchDeg:0,rollDeg:0,attitudeUncertaintyDeg:0.2
+ };
+ const flat=perception.assessObjectVisibility(f).objects[0].sensorResults.find(item=>item.sensorId==='front-lidar').verticalFov;
+ f.vehiclePose={...f.vehiclePose,pitchDeg:8,rollDeg:3};
+ const tilted=perception.assessObjectVisibility(f).objects[0].sensorResults.find(item=>item.sensorId==='front-lidar').verticalFov;
+ assert.notDeepEqual(tilted.verticalAngleRangeDeg,flat.verticalAngleRangeDeg);
+});
+
+
+test('rejects a missing vehicle pose without throwing while checking optional vertical metadata',()=>{
+ const f=frame();
+ delete f.vehiclePose;
+ assert.ok(perception.validateFrame(f).some(error=>error.includes('vehiclePose')));
 });

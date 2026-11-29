@@ -204,6 +204,28 @@
   }else if(!finite(tp.headingUncertaintyDeg)||tp.headingUncertaintyDeg<0.001||tp.headingUncertaintyDeg>15){
    errors.push('trailerPose.headingUncertaintyDeg должен задавать положительную границу 0,001–15°.');
   }
+  const verticalPoseFields=vp?[
+   vp.verticalDatum,vp.referenceHeightM,vp.referenceHeightUncertaintyM,
+   vp.pitchDeg,vp.rollDeg,vp.attitudeUncertaintyDeg
+  ]:[];
+  if(vp&&verticalPoseFields.some(value=>value!==undefined)){
+   if(vp.verticalDatum!=='map-ground'){
+    errors.push('vehiclePose.verticalDatum должен быть map-ground для проверки вертикального FOV.');
+   }
+   if(!finite(vp.referenceHeightM)||vp.referenceHeightM< -2||vp.referenceHeightM>10){
+    errors.push('vehiclePose.referenceHeightM должен задавать высоту центра задней оси над map-ground в диапазоне −2…10 м.');
+   }
+   if(!finite(vp.referenceHeightUncertaintyM)||vp.referenceHeightUncertaintyM<0.001||vp.referenceHeightUncertaintyM>2){
+    errors.push('vehiclePose.referenceHeightUncertaintyM должен задавать положительную границу 0,001–2 м.');
+   }
+   if(!finite(vp.pitchDeg)||vp.pitchDeg< -45||vp.pitchDeg>45||
+      !finite(vp.rollDeg)||vp.rollDeg< -45||vp.rollDeg>45){
+    errors.push('vehiclePose.pitchDeg и rollDeg должны находиться в диапазоне −45…45°.');
+   }
+   if(!finite(vp.attitudeUncertaintyDeg)||vp.attitudeUncertaintyDeg<0.001||vp.attitudeUncertaintyDeg>15){
+    errors.push('vehiclePose.attitudeUncertaintyDeg должен задавать положительную границу 0,001–15°.');
+   }
+  }
   if(!Array.isArray(frame.objects))errors.push('objects должен быть массивом.');
   else{
    if(frame.objects.length>MAX_OBJECTS)errors.push('В одном кадре допускается не более 300 объектов.');
@@ -225,9 +247,8 @@
       errors.push(p+'.verticalRange должен содержать измеренные zMin/zMax в диапазоне −2…30 м.');
      }
      if(!range||range.reference!=='map-ground')errors.push(p+'.verticalRange.reference должен явно указывать map-ground.');
-     const uncertainty=range&&range.uncertainty!==undefined?range.uncertainty:0;
-     if(!finite(uncertainty)||uncertainty<0||uncertainty>2){
-      errors.push(p+'.verticalRange.uncertainty должен находиться в диапазоне 0–2 м.');
+     if(!finite(range&&range.uncertainty)||range.uncertainty<0||range.uncertainty>2){
+      errors.push(p+'.verticalRange.uncertainty должен явно задавать границу 0–2 м.');
      }
     }
     if(!finite(o.confidence)||o.confidence<0||o.confidence>1)errors.push(p+'.confidence должен быть в диапазоне 0–1.');
@@ -261,7 +282,8 @@
    {x:pose.x-hl*c-hw*s,y:pose.y-hl*s+hw*c}
   ];
  }
- function segmentCrossesPolygonBeforeTarget(start,end,polygon){
+ function segmentPolygonIntersectionParameters(start,end,polygon){
+  const values=[];
   for(let i=0;i<polygon.length;i++){
    const a=polygon[i],b=polygon[(i+1)%polygon.length];
    const rx=end.x-start.x,ry=end.y-start.y,sx=b.x-a.x,sy=b.y-a.y;
@@ -269,28 +291,126 @@
    if(Math.abs(denominator)<1e-12)continue;
    const qx=a.x-start.x,qy=a.y-start.y;
    const t=(qx*sy-qy*sx)/denominator,u=(qx*ry-qy*rx)/denominator;
-   if(t>1e-4&&t<1-1e-4&&u>=0&&u<=1)return true;
+   if(t>1e-4&&t<1-1e-4&&u>=0&&u<=1)values.push(t);
   }
-  return false;
+  return [...new Set(values)].sort((a,b)=>a-b);
+ }
+ function rotationMatrix(yaw,pitch,roll){
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
+  return [
+   [cy*cp,cy*sp*sr-sy*cr,cy*sp*cr+sy*sr],
+   [sy*cp,sy*sp*sr+cy*cr,sy*sp*cr-cy*sr],
+   [-sp,cp*sr,cp*cr]
+  ];
+ }
+ function multiplyMatrices(a,b){
+  return a.map(row=>b[0].map((_,j)=>row.reduce((sum,value,k)=>sum+value*b[k][j],0)));
+ }
+ function multiplyMatrixVector(matrix,vector){
+  return matrix.map(row=>row.reduce((sum,value,index)=>sum+value*vector[index],0));
+ }
+ function transposeMultiplyMatrixVector(matrix,vector){
+  return matrix[0].map((_,column)=>matrix.reduce((sum,row,index)=>sum+row[column]*vector[index],0));
+ }
+ function verticalPoseAvailable(vehiclePose){
+  return !!vehiclePose&&vehiclePose.verticalDatum==='map-ground'&&
+   [vehiclePose.x,vehiclePose.y,vehiclePose.heading,vehiclePose.referenceHeightM,
+    vehiclePose.referenceHeightUncertaintyM,vehiclePose.pitchDeg,vehiclePose.rollDeg,
+    vehiclePose.attitudeUncertaintyDeg].every(finite);
+ }
+ function vehicleLocalPointToMap(vehiclePose,x,y,mapGroundZ){
+  const rotation=rotationMatrix(vehiclePose.heading,vehiclePose.pitchDeg*Math.PI/180,vehiclePose.rollDeg*Math.PI/180);
+  const verticalCoefficient=rotation[2][2];
+  if(Math.abs(verticalCoefficient)<1e-6)return null;
+  const localZ=(mapGroundZ-vehiclePose.referenceHeightM-rotation[2][0]*x-rotation[2][1]*y)/verticalCoefficient;
+  const offset=multiplyMatrixVector(rotation,[x,y,localZ]);
+  return {x:vehiclePose.x+offset[0],y:vehiclePose.y+offset[1],z:vehiclePose.referenceHeightM+offset[2]};
+ }
+ function sensorPositionInMap(sensor,vehiclePose){
+  const position=sensor.extrinsics.position;
+  const rotation=rotationMatrix(vehiclePose.heading,vehiclePose.pitchDeg*Math.PI/180,vehiclePose.rollDeg*Math.PI/180);
+  const offset=multiplyMatrixVector(rotation,[position.x,position.y,position.z]);
+  return {x:vehiclePose.x+offset[0],y:vehiclePose.y+offset[1],z:vehiclePose.referenceHeightM+offset[2]};
+ }
+ function assessVerticalFov(sensor,object,vehiclePose){
+  if(!verticalPoseAvailable(vehiclePose)||!object.verticalRange) return {
+   status:'not-assessed',possible:false,centerWithin:false
+  };
+  const position=sensor.extrinsics.position,orientation=sensor.extrinsics.orientation;
+  const vehicleRotation=rotationMatrix(vehiclePose.heading,
+   vehiclePose.pitchDeg*Math.PI/180,vehiclePose.rollDeg*Math.PI/180);
+  const sensorRotation=rotationMatrix(orientation.yawDeg*Math.PI/180,
+   orientation.pitchDeg*Math.PI/180,orientation.rollDeg*Math.PI/180);
+  const combinedRotation=multiplyMatrices(vehicleRotation,sensorRotation);
+  const sensorWorld=sensorPositionInMap(sensor,vehiclePose);
+  const range=object.verticalRange;
+  const centerZ=(range.zMin+range.zMax)/2;
+  const centerTarget=vehicleLocalPointToMap(vehiclePose,object.pose.x,object.pose.y,centerZ);
+  if(!centerTarget)return {
+   status:'not-assessed',possible:false,centerWithin:false
+  };
+  // verticalRange is map-ground referenced: top and bottom share one world XY center.
+  const targets=[range.zMin,range.zMax].map(z=>({x:centerTarget.x,y:centerTarget.y,z}));
+  const vectors=targets.map(target=>[
+   target.x-sensorWorld.x,target.y-sensorWorld.y,target.z-sensorWorld.z
+  ]);
+  const angles=vectors.map(vector=>{
+   const local=transposeMultiplyMatrixVector(combinedRotation,vector);
+   return Math.atan2(local[2],Math.hypot(local[0],local[1]))*180/Math.PI;
+  });
+  const centerVector=transposeMultiplyMatrixVector(combinedRotation,[
+   centerTarget.x-sensorWorld.x,centerTarget.y-sensorWorld.y,centerTarget.z-sensorWorld.z
+  ]);
+  const centerAngle=Math.atan2(centerVector[2],Math.hypot(centerVector[0],centerVector[1]))*180/Math.PI;
+  const distance=Math.hypot(centerTarget.x-sensorWorld.x,centerTarget.y-sensorWorld.y);
+  if(!Number.isFinite(distance)||distance<1e-6)return {
+   status:'not-assessed',possible:false,centerWithin:false
+  };
+  const objectRadius=Math.hypot(object.dimensions.length/2,object.dimensions.width/2);
+  const objectAngularRadius=distance<=objectRadius?90:Math.asin(Math.min(1,objectRadius/distance))*180/Math.PI;
+  const angularRange=[Math.min(...angles)-objectAngularRadius,Math.max(...angles)+objectAngularRadius];
+  const attitudeUncertaintyRad=vehiclePose.attitudeUncertaintyDeg*Math.PI/180;
+  const sensorLeverArm=Math.hypot(position.x,position.y,position.z);
+  const attitudePositionUncertainty=2*sensorLeverArm*Math.sin(attitudeUncertaintyRad/2);
+  const combinedPositionUncertainty=sensor.extrinsics.positionUncertaintyM+
+   vehiclePose.referenceHeightUncertaintyM+range.uncertainty+attitudePositionUncertainty;
+  const positionMargin=distance<=combinedPositionUncertainty?90:
+   Math.asin(Math.min(1,combinedPositionUncertainty/distance))*180/Math.PI;
+  const angularMargin=sensor.extrinsics.orientationUncertaintyDeg+
+   vehiclePose.attitudeUncertaintyDeg+positionMargin;
+  const halfFov=sensor.fieldOfView.verticalDeg/2;
+  const possible=angularRange[1]>=-halfFov-angularMargin&&angularRange[0]<=halfFov+angularMargin;
+  const centerWithin=Math.abs(centerAngle)+angularMargin<=halfFov;
+  return {
+   status:possible?'possible-vertical-fov-overlap':'outside-declared-vertical-fov',
+   possible,centerWithin,verticalAngleRangeDeg:angularRange,centerAngleDeg:centerAngle,
+   angularMarginDeg:angularMargin,halfVerticalFovDeg:halfFov,
+   scanPlaneOnly:sensor.fieldOfView.verticalDeg===0
+  };
  }
  function assessObjectVisibility(frame){
   const models=frame&&frame.coverage&&Array.isArray(frame.coverage.sensorModels)?frame.coverage.sensorModels:[];
   const objects=frame&&Array.isArray(frame.objects)?frame.objects:[];
+  const vehiclePose=frame&&frame.vehiclePose;
   if(!models.length||!objects.length)return {
    status:'not-assessed',assessedObjectCount:0,objects:[],
    verticalFovAssessed:false,physicalVisibilityVerified:false,
-   note:'Нет объектов или объявленных физических датчиков для геометрической проверки горизонтального FOV.'
+   occlusionAssessment:'2d-plan-view-only; 3d-height-datum-unavailable',
+   note:'Нет объектов или объявленных физических датчиков для геометрической проверки FOV.'
   };
   const polygons=new Map(objects.filter(o=>o&&o.id&&o.pose&&o.dimensions).map(o=>[o.id,objectPolygon2D(o)]));
   const results=objects.map(object=>{
    if(!object||!object.pose||!object.dimensions)return {
-    id:object&&object.id||null,status:'not-assessed',candidateSensorIds:[],
-    sensorsWithPossibleHorizontalFov:[],potentialPlanarOccluders:[]
+    id:object&&object.id||null,status:'not-assessed',verticalStatus:'not-assessed',
+    candidateSensorIds:[],sensorsWithPossibleHorizontalFov:[],potentialPlanarOccluders:[],
+    potential3dCenterRayOccluders:[],unknownHeightPlanarOccluders:[]
    };
    const candidates=Array.isArray(object.sensorIds)?
     models.filter(model=>object.sensorIds.includes(model.id)):
     models.filter(model=>object.source==='fused'||model.source===object.source);
    const sensorsWithPossibleHorizontalFov=[],centerWithinHorizontalFov=[],potentialPlanarOccluders=[];
+   const potential3dCenterRayOccluders=[],unknownHeightPlanarOccluders=[];
+   const verticalResults=[];
    const sensorResults=[];
    for(const sensor of candidates){
     const position=sensor.extrinsics.position,orientation=sensor.extrinsics.orientation;
@@ -309,48 +429,106 @@
     const sensorPoint={x:position.x,y:position.y};
     const targetPoint={x:object.pose.x,y:object.pose.y};
     const blockers=[];
+    const centerRayOccluders=[];
+    const unknownHeightBlockers=[];
+    const has3dDatum=verticalPoseAvailable(vehiclePose)&&!!object.verticalRange;
+    const sensorWorld=has3dDatum?sensorPositionInMap(sensor,vehiclePose):null;
+    const targetCenterZ=has3dDatum?(object.verticalRange.zMin+object.verticalRange.zMax)/2:null;
+    const targetWorld=has3dDatum?vehicleLocalPointToMap(vehiclePose,object.pose.x,object.pose.y,targetCenterZ):null;
     if(possible){
      for(const other of objects){
       if(!other||other.id===object.id)continue;
       const polygon=polygons.get(other.id);
-      if(polygon&&segmentCrossesPolygonBeforeTarget(sensorPoint,targetPoint,polygon))blockers.push(other.id);
+      if(!polygon)continue;
+      const planarParameters=segmentPolygonIntersectionParameters(sensorPoint,targetPoint,polygon);
+      if(planarParameters.length)blockers.push(other.id);
+      if(has3dDatum&&sensorWorld&&targetWorld&&other.verticalRange){
+       const blockerCenterZ=(other.verticalRange.zMin+other.verticalRange.zMax)/2;
+       const mapPolygon=polygon.map(point=>vehicleLocalPointToMap(vehiclePose,point.x,point.y,blockerCenterZ));
+       if(mapPolygon.every(Boolean)){
+        const parameters=segmentPolygonIntersectionParameters(sensorWorld,targetWorld,mapPolygon);
+        if(parameters.length){
+         const t=parameters[0];
+         const rayZ=sensorWorld.z+(targetWorld.z-sensorWorld.z)*t;
+         const targetRange=object.verticalRange;
+         const angularUncertainty=(sensor.extrinsics.orientationUncertaintyDeg+
+          vehiclePose.attitudeUncertaintyDeg)*Math.PI/180;
+         const rayDistance=Math.hypot(targetWorld.x-sensorWorld.x,targetWorld.y-sensorWorld.y);
+         const attitudePositionUncertainty=2*Math.hypot(
+          sensor.extrinsics.position.x,sensor.extrinsics.position.y,sensor.extrinsics.position.z
+         )*Math.sin(vehiclePose.attitudeUncertaintyDeg*Math.PI/360);
+         const rayUncertainty=sensor.extrinsics.positionUncertaintyM+
+          vehiclePose.referenceHeightUncertaintyM+attitudePositionUncertainty+
+          targetRange.uncertainty*t+angularUncertainty*rayDistance*t;
+         const uncertainty=other.verticalRange.uncertainty+rayUncertainty;
+         if(rayZ>=other.verticalRange.zMin-uncertainty&&rayZ<=other.verticalRange.zMax+uncertainty){
+          centerRayOccluders.push(other.id);
+         }
+        }
+       }else if(planarParameters.length){
+        unknownHeightBlockers.push(other.id);
+       }
+      }else if(planarParameters.length){
+       unknownHeightBlockers.push(other.id);
+      }
      }
      sensorsWithPossibleHorizontalFov.push(sensor.id);
      if(centerInside)centerWithinHorizontalFov.push(sensor.id);
      if(blockers.length)potentialPlanarOccluders.push(...blockers);
+     if(centerRayOccluders.length)potential3dCenterRayOccluders.push(...centerRayOccluders);
+     if(unknownHeightBlockers.length)unknownHeightPlanarOccluders.push(...unknownHeightBlockers);
     }
+    const vertical=assessVerticalFov(sensor,object,vehiclePose);
+    if(vertical.status!=='not-assessed')verticalResults.push({sensorId:sensor.id,...vertical});
     sensorResults.push({
      sensorId:sensor.id,bearingDeg:bearing,angularMarginDeg:margin,
      objectAngularRadiusDeg:objectAngularRadius,
      possibleHorizontalFovOverlap:possible,centerWithinHorizontalFov:centerInside,
-     potentialPlanarOccluders:blockers
+     verticalFov:vertical,potentialPlanarOccluders:blockers,
+     potential3dCenterRayOccluders:centerRayOccluders,
+     unknownHeightPlanarOccluders:unknownHeightBlockers
     });
    }
    const uniqueOccluders=[...new Set(potentialPlanarOccluders)];
+   const unique3dOccluders=[...new Set(potential3dCenterRayOccluders)];
+   const uniqueUnknownHeight=[...new Set(unknownHeightPlanarOccluders)];
    const status=!candidates.length?'not-assessed':
     !sensorsWithPossibleHorizontalFov.length?'outside-declared-horizontal-fov':
     sensorsWithPossibleHorizontalFov.every(id=>sensorResults.find(r=>r.sensorId===id)?.potentialPlanarOccluders.length>0)?
      'potentially-occluded-in-plan-view':'possible-horizontal-fov-overlap';
+   const verticalPossible=verticalResults.some(result=>result.possible);
+   const verticalStatus=!verticalResults.length?'not-assessed':
+    verticalPossible?'possible-vertical-fov-overlap':'outside-declared-vertical-fov';
    return {
-    id:object.id,status,candidateSensorIds:candidates.map(sensor=>sensor.id),
+    id:object.id,status,verticalStatus,candidateSensorIds:candidates.map(sensor=>sensor.id),
     sensorsWithPossibleHorizontalFov,centerWithinHorizontalFov,
-    potentialPlanarOccluders:uniqueOccluders,sensorResults
+    potentialPlanarOccluders:uniqueOccluders,
+    potential3dCenterRayOccluders:unique3dOccluders,
+    unknownHeightPlanarOccluders:uniqueUnknownHeight,
+    sensorResults
    };
   });
   const assessed=results.filter(result=>result.status!=='not-assessed');
   const outside=results.filter(result=>result.status==='outside-declared-horizontal-fov').length;
   const possibleOcclusion=results.filter(result=>result.status==='potentially-occluded-in-plan-view').length;
+  const verticalAssessed=results.filter(result=>result.verticalStatus!=='not-assessed');
+  const outsideVertical=results.filter(result=>result.verticalStatus==='outside-declared-vertical-fov').length;
+  const possible3dOcclusion=results.filter(result=>result.potential3dCenterRayOccluders.length>0).length;
   return {
    status:assessed.length===0?'not-assessed':outside||possibleOcclusion?'mixed-or-inconsistent':'horizontal-fov-consistent',
    assessedObjectCount:assessed.length,
    possibleHorizontalFovCount:results.filter(result=>result.sensorsWithPossibleHorizontalFov?.length>0).length,
    outsideDeclaredHorizontalFovCount:outside,
    possiblePlanarOcclusionCount:possibleOcclusion,
-   verticalFovAssessed:false,
+   verticalFovAssessed:verticalAssessed.length>0,
+   verticalFovAssessedObjectCount:verticalAssessed.length,
+   possibleVerticalFovCount:results.filter(result=>result.verticalStatus==='possible-vertical-fov-overlap').length,
+   outsideDeclaredVerticalFovCount:outsideVertical,
+   possible3dCenterRayOcclusionCount:possible3dOcclusion,
    physicalVisibilityVerified:false,
-   occlusionAssessment:'2d-plan-view-only; height-overlap-and-true-3d-occlusion-not-assessed',
+   occlusionAssessment:'3d-center-ray-screening-only-when-height-datum-and-intervals-are-present; otherwise-2d-plan-view-only',
    objects:results,
-   note:'Проверяется только геометрическая согласованность обнаруженных объектов с объявленным горизонтальным FOV и возможное пересечение линии визирования в плане. Это не подтверждает фактическое обнаружение, вертикальный FOV, высотное перекрытие, свободное пространство или аппаратную видимость.'
+   note:'Вертикальный FOV оценивается только при наличии высоты задней оси относительно map-ground, pitch/roll автопоезда и измеренных высотных интервалов объектов. 3D-перекрытие проверяется только для центрального луча к центру цели и известных высотных интервалов препятствий; это не полная проверка видимости или свободного пространства.'
   };
  }
  function toObstacles(frame){
@@ -376,7 +554,7 @@
    const vertical=o.verticalRange;
    return {kind:'perception-obstacle',id:o.id,name:o.type+' · '+o.id,source:o.source,confidence:o.confidence,
     detectedAt:frame.timestamp,polygon,
-    ...(vertical?{zMin:vertical.zMin,zMax:vertical.zMax,zUncertainty:vertical.uncertainty??0}: {})};
+    ...(vertical?{zMin:vertical.zMin,zMax:vertical.zMax,zUncertainty:vertical.uncertainty}: {})};
   });
  }
  return Object.freeze({validateFrame,validateCoverage,validateSensorModels,coverageSummary,assessObjectVisibility,toObstacles,MAX_AGE_MS,MAX_OBJECTS,MAX_RANGE_M,MAX_SENSOR_MODELS});
