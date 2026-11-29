@@ -1108,8 +1108,18 @@ test('multi-start planner searches a free route and four constrained first actio
  assert.ok(result.candidateRoutes.every(candidate=>
   Array.isArray(candidate.states)&&candidate.states.length>=2&&
   Number.isFinite(candidate.metrics?.pathLength)&&Number.isFinite(candidate.metrics?.gearChanges)&&
+  candidate.metrics?.axleScrubExposure&&
+  candidate.metrics.axleScrubExposure.includedInCandidateCost===false&&
   candidate.recommendation
  ));
+ assert.ok(result.candidateRoutes.every(candidate=>{
+  const exposure=candidate.metrics.axleScrubExposure;
+  return exposure.status==='complete'?
+   Array.isArray(exposure.cumulativeAbsoluteLateralTravelByAxle)&&
+    exposure.cumulativeAbsoluteLateralTravelByAxle.length===3&&
+    exposure.cumulativeAbsoluteLateralTravelByAxle.every(Number.isFinite):
+   exposure.status==='incomplete'||exposure.status==='not-assessed';
+ }));
  if(result.ok){
   assert.ok(['single-candidate','preferred'].includes(result.status));
   assert.ok(result.states.length>1);
@@ -1121,6 +1131,30 @@ test('multi-start planner searches a free route and four constrained first actio
   assert.ok(result.candidateRoutes.every(candidate=>candidate.trajectoryClearance?.parts?.length===3),
    'ambiguous alternatives must retain their per-part trajectory diagnostics');
  }
+});
+
+test('start-action evidence compares axle scrub per axle without changing the candidate cost',()=>{
+ const components={pathLength:10,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0};
+ const selected={
+  cost:10,initialGear:1,firstTurn:'left',steeringWheelDirection:'left',
+  firstTurnGear:1,tractorYawDirection:'left',firstTurnDistance:0.5,
+  scoreComponents:{...components},
+  axleScrubExposure:{status:'complete',includedInCandidateCost:false,
+   cumulativeAbsoluteLateralTravelByAxle:[1.2,0.8,1.4]}
+ };
+ const alternative={
+  cost:11,initialGear:-1,firstTurn:'right',steeringWheelDirection:'right',
+  firstTurnGear:-1,tractorYawDirection:'left',firstTurnDistance:0.7,
+  scoreComponents:{pathLength:11,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0},
+  axleScrubExposure:{status:'complete',includedInCandidateCost:false,
+   cumulativeAbsoluteLateralTravelByAxle:[1.0,0.9,1.1]}
+ };
+ const result=planner.explainStartActionComparison([selected,alternative],0);
+ assert.equal(result.ok,true);
+ assert.equal(result.axleScrubExposureComparison.status,'diagnostic-only');
+ assert.deepEqual(result.axleScrubExposureComparison.alternativeMinusSelectedByAxle,[-0.2,0.1,-0.2999999999999998]);
+ assert.equal(result.axleScrubExposureComparison.includedInCandidateCost,false);
+ assert.equal(result.scoreDelta,1);
 });
 
 test('multi-start planner rejects an invalid per-candidate expansion budget',()=>{
