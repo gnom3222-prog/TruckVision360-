@@ -1813,7 +1813,7 @@ test('simulator withholds automatic first-action advice when the joint geometry-
  assert.equal(elements.alternativeRouteSelect.children.length,3,
   'both joint-passing candidates should be available only for explicit manual selection');
  assert.equal(elements.alternativeRouteSelect.style.display,'block');
- assert.match(elements.routeAdvice.textContent,/совместном изменении геометрии автопоезда и исходной позы/);
+ assert.match(elements.routeAdvice.textContent,/совместная проверка геометрии, исходной позы/);
  assert.match(elements.difficultyAdvice.textContent,/первое действие меняется/);
  elements.routeStart.onclick();
  assert.doesNotMatch(elements.routeAdvice.textContent,/Виртуальный автопроезд начат/);
