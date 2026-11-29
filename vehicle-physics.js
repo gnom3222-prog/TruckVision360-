@@ -1828,6 +1828,7 @@
     'incomplete-no-total-exposure',
    distanceMethod,
    segmentsUsingStepDistance,segmentsUsingChordFallback,
+   segmentsMissingStepDistance:segmentsUsingChordFallback,
    segmentsWithKinematicEstimate,segmentsWithoutKinematicEstimate,
    segmentDiagnostics,
    endpointTolerance,
