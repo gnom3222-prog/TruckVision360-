@@ -528,7 +528,7 @@
    centerlineOnlyEvidence:true,freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
    note:'Измеренные лучи LiDAR не переданы; свободная площадь и свободный маршрут не подтверждены.'
   };
-  const errors=validateRayEvidence(coverage,frame.timestamp);
+  const errors=validateCoverage(coverage,frame.timestamp);
   if(errors.length)return {
    status:'invalid',rayCount:rays.length,hitRayCount:0,noReturnRayCount:0,sensorIds:[],rays:[],
    errors,centerlineOnlyEvidence:true,freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
