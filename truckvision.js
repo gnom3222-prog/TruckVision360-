@@ -157,6 +157,7 @@ let perceptionFrameId=null;
 let perceptionFrameTimestamp=0;
 let perceptionModeActive=false;
 let perceptionFrameStale=false;
+let perceptionCoverageSummary=null;
 const obstacles=[
  {x:8.0,y:3.3,w:1.2,h:1.2,name:'Паллет A'},
  {x:16.0,y:-3.3,w:1.0,h:1.0,name:'Паллет B'},
@@ -204,6 +205,7 @@ function gateGeometryForPlanner(){
 function sceneObstacles(){
  if(perceptionFrameTimestamp&&Date.now()-perceptionFrameTimestamp>perception.MAX_AGE_MS){
   perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;perceptionFrameStale=true;
+ perceptionCoverageSummary=null;
   updatePerceptionStatus('Данные датчиков устарели. Объекты удалены из активной карты; демонстрационная карта не подставляется. Требуется новый кадр.');
   if(typeof invalidateRouteForSettingsChange==='function')invalidateRouteForSettingsChange();
  }
@@ -252,14 +254,19 @@ window.TruckVisionSetPerceptionFrame=frame=>{
  perceptionFrameTimestamp=frame.timestamp;
  perceptionModeActive=true;
  perceptionFrameStale=false;
+ perceptionCoverageSummary=perception.coverageSummary(frame.coverage);
  invalidateRouteForSettingsChange();
- updatePerceptionStatus('Датчики передали '+converted.length+' объектов · кадр '+frame.frameId+' · '+frame.objects.map(o=>o.source).filter((v,i,a)=>a.indexOf(v)===i).join(', '));
+ const coverageText=perceptionCoverageSummary?
+  ' · заявлено 360° / ≥'+perceptionCoverageSummary.declaredMaximumRangeM.toFixed(1)+' м · ближняя зона от '+perceptionCoverageSummary.minimumDetectionRangeM.toFixed(2)+' м · аппаратная полнота не подтверждена':'';
+ updatePerceptionStatus('Датчики передали '+converted.length+' объектов · кадр '+frame.frameId+' · '+frame.objects.map(o=>o.source).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+coverageText);
  draw();
  return {ok:true,accepted:converted.length,frameId:perceptionFrameId};
 };
+window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary?{...perceptionCoverageSummary,sources:[...perceptionCoverageSummary.sources],sensorIds:[...perceptionCoverageSummary.sensorIds]}:null;
 window.TruckVisionClearPerceptionFrame=()=>{
  perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;
  perceptionFrameStale=perceptionModeActive;
+ perceptionCoverageSummary=null;
  invalidateRouteForSettingsChange();
  updatePerceptionStatus(perceptionModeActive?
   'Кадр датчиков очищен. Live-режим остаётся активным; ожидается новый кадр, демонстрационная карта не подставляется.':
