@@ -8,7 +8,7 @@ function frame(verticalRange){
  return {
   frameId:'vertical-test',timestamp,coordinateFrame:'vehicle-local',
   coverage:{
-   coordinateFrame:'vehicle-local',complete:true,blindZones:[],
+   coordinateFrame:'vehicle-local',rangeReferencePoint:'tractor-rear-axle',complete:true,blindZones:[],
    sectors:[{startDeg:0,endDeg:360,minRangeM:0.2,maxRangeM:60,
     source:'fused',sensorIds:['fusion-360'],timestamp,health:'healthy',occluded:false}]
   },
