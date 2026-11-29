@@ -1017,7 +1017,7 @@ jointRecommendationSensitivity сообщает:
 - `expanded`, `maxJointReplanExpansions` и фактический `perCandidateMaxExpansions`;
 - `scenarioResults` с числом допустимых кандидатов, статусом сравнения и первым действием;
 - `changedScenarios`, `ambiguousScenarios`, `noFeasibleScenarios` и `incompleteScenarios`;
-- `baselineAction`, `nominalAction` и итоговую `recommendation`;
+- `baselineAction`, `nominalAction` и итоговую `recommendation`; подпись первого действия сравнивает передачу, первый поворот, направление руля, направление курса тягача, передачу первого поворота, переключение и расстояние до поворота;
 - `replanningAttempted`, `replanningIncluded`, `replanningComplete`;
 - `continuousBoundVerified:false` и `globalOptimalityVerified:false`.
 
