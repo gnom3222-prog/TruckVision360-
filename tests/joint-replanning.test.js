@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000}={}){
+function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,candidateArticulationDegrees=8}={}){
  const messages=[];
  let onMessage=null;
  let planCalls=0;
@@ -87,6 +87,7 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000}={})
   compareCandidateRecommendationAcrossPoseScenarios:fixedComparison,
   analyzeTrajectoryClearance:()=>({minimumClearanceLowerBound:Infinity}),
   goalReached:()=>true,
+  articulationExposure:()=>({maxAngleDegrees:candidateArticulationDegrees}),
   recommendStart:()=>left,
   compareStartCandidates:candidates=>({
    ok:true,status:'preferred',
@@ -188,4 +189,15 @@ test('planner worker fails closed when joint re-planning budget cannot cover eve
  assert.equal(sensitivity.replanningComplete,false);
  assert.equal(sensitivity.completedScenarioCount,0);
  assert.equal(planCalls,0,'budget rejection must happen before starting partial re-planning');
+});
+
+
+test('planner worker excludes re-optimized candidates at the articulation stop threshold',()=>{
+ const {result,planCalls}=runWorker({candidateArticulationDegrees:55});
+ const sensitivity=result.jointReplanSensitivity;
+ assert.equal(sensitivity.status,'no-feasible-candidate-in-joint-replan-scenario');
+ assert.equal(sensitivity.recommendation,null);
+ assert.equal(sensitivity.noFeasibleScenarios.length,34);
+ assert.equal(sensitivity.completedScenarioCount,34);
+ assert.equal(planCalls,34);
 });
