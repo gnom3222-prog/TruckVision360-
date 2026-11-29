@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,candidateArticulationDegrees=8,baseReason=null,candidateSearches=5,fixedReplannedRouteFails=false}={}){
+function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,maxJointUncertaintyReplayStates=1000,candidateArticulationDegrees=8,baseReason=null,candidateSearches=5,fixedReplannedRouteFails=false}={}){
  const messages=[];
  let onMessage=null;
  let planCalls=0;
@@ -149,7 +149,7 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,cand
     tractorHeadingDeg:1,trailerHeadingDeg:1
    },
    maxCandidatePoseReplayStates:1000,
-   maxJointUncertaintyReplayStates:1000,
+   maxJointUncertaintyReplayStates,
    maxJointReplanExpansions,
    alternativeMaxExpansions:500,
    maxExpansions:500,
@@ -249,6 +249,15 @@ test('planner worker jointly screens conservative candidates when nominal and re
  }
 });
 
+
+test('planner worker includes the extra nominal route replay in the shared state budget',()=>{
+ const {result}=runWorker({maxJointUncertaintyReplayStates:150});
+ assert.equal(result.jointReplanSensitivity.status,'stable-across-sampled-joint-reoptimized-scenarios');
+ assert.equal(result.jointReplannedRoute.integrated,false);
+ assert.equal(result.jointReplanSensitivity.nominalRouteReplay.evaluated,false);
+ assert.equal(result.jointUncertaintyCoverage.reason,'joint-replay-budget-exceeded');
+ assert.equal(result.states[1].y,0,'the route must not be replaced when its additional replay exceeds the shared budget');
+});
 
 test('planner worker does not expose the re-optimized route when its fixed-control replay fails',()=>{
  const {result}=runWorker({fixedReplannedRouteFails:true});
