@@ -1,0 +1,191 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+
+function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000}={}){
+ const messages=[];
+ let onMessage=null;
+ let planCalls=0;
+ let currentAction=null;
+ const left={
+  initialGear:1,firstTurn:'left',steeringWheelDirection:'left',
+  firstTurnGear:1,tractorYawDirection:'left',
+  firstTurnAfterGearChange:false,firstTurnDistance:0.5
+ };
+ const right={
+  initialGear:1,firstTurn:'right',steeringWheelDirection:'right',
+  firstTurnGear:1,tractorYawDirection:'right',
+  firstTurnAfterGearChange:false,firstTurnDistance:0.5
+ };
+ const statesLeft=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,psi:0,psiT:0,gear:1,steer:0.1,stepDistance:1}
+ ];
+ const statesRight=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:0,y:1,psi:0.1,psiT:0.05,gear:1,steer:-0.1,stepDistance:1}
+ ];
+ const poseScenarios=()=>Array.from({length:17},(_,index)=>({
+  name:index===0?'nominal':'corner-'+String(index).padStart(2,'0'),
+  clearancePassed:true,goalReached:true,
+  wheelClearanceStatus:'skipped-no-obstacles',
+  minimumClearanceLowerBound:0.8,
+  maximumArticulationDegrees:8
+ }));
+ const fixedComparison=()=>({
+  ok:true,status:'stable',stable:true,recommendation:left,nominalAction:left,
+  scenarioCount:17,candidatesCompared:2,
+  changedScenarios:[],ambiguousScenarios:[],
+  scenarioWinners:poseScenarios().map((scenario,index)=>({
+   scenario:scenario.name,candidateIndex:0,label:'левый вариант',
+   cost:2,action:left,minimumClearanceLowerBound:0.8,
+   maximumArticulationDegrees:8
+  }))
+ });
+ const sandbox={};
+ sandbox.self=sandbox;
+ sandbox.postMessage=message=>messages.push(message);
+ sandbox.addEventListener=(type,handler)=>{if(type==='message')onMessage=handler;};
+ sandbox.importScripts=()=>{};
+ sandbox.TruckVisionPhysics={rk4:q=>({...q})};
+ sandbox.TruckVisionPlanner={
+  planAlternativesWithVehicleParameterBounds:()=>({
+   ok:true,states:statesLeft,selectedCandidate:0,recommendation:left,
+   candidateRoutes:[
+    {index:0,label:'левый вариант',states:statesLeft,cost:2,
+     metrics:{pathLength:2,gearChanges:0},recommendation:left,
+     trajectoryClearance:{minimumClearanceLowerBound:Infinity}},
+    {index:1,label:'правый вариант',states:statesRight,cost:2.1,
+     metrics:{pathLength:2.1,gearChanges:0},recommendation:right,
+     trajectoryClearance:{minimumClearanceLowerBound:Infinity}}
+   ],
+   parameterSensitivity:{
+    status:'stable-across-joint-endpoint-combinations',
+    coverage:'full-endpoint-combinations',
+    interiorCoverage:'one-factor-midpoints',
+    activeParameterCount:1,testedScenarioCount:1,
+    completedScenarios:[{
+     name:'wheelbase-max',kind:'endpoint-combination',
+     parameterValues:{wheelbase:3.9}
+    }]
+   }
+  }),
+  analyzeInitialPoseUncertainty:()=>({
+   ok:true,status:'stable-across-16-corners-plus-nominal',
+   scenarioCount:17,scenariosEvaluated:17,
+   scenarioResults:poseScenarios(),
+   minimumClearanceLowerBound:0.8,
+   minimumBodyClearanceLowerBound:0.8,
+   minimumWheelClearanceLowerBound:0.8,
+   clearanceFailures:0,goalFailures:0,
+   wheelClearanceIncompleteScenarios:0,
+   maximumArticulationDegrees:8,limitingScenario:'corner-16'
+  }),
+  compareCandidateRecommendationAcrossPoseScenarios:fixedComparison,
+  analyzeTrajectoryClearance:()=>({minimumClearanceLowerBound:Infinity}),
+  goalReached:()=>true,
+  recommendStart:()=>left,
+  compareStartCandidates:candidates=>({
+   ok:true,status:'preferred',
+   recommendation:currentAction,
+   bestCandidate:{index:0,recommendation:currentAction},
+   candidatesCompared:candidates.length,
+   ambiguousFields:[]
+  }),
+  planAlternatives:options=>{
+   planCalls++;
+   currentAction=switchAtPositiveX&&options.start.x>0.05?right:left;
+   return {
+    ok:true,status:'preferred',expanded:10,candidatesAttempted:5,
+    candidateRoutes:[
+     {index:0,label:'левый вариант',states:statesLeft,cost:2,
+      trajectoryClearance:{minimumClearanceLowerBound:Infinity}},
+     {index:1,label:'правый вариант',states:statesRight,cost:2.1,
+      trajectoryClearance:{minimumClearanceLowerBound:Infinity}}
+    ]
+   };
+  },
+  createGateObstacles:()=>[],
+  inflateConvexPolygon:polygon=>polygon
+ };
+ const context=vm.createContext(sandbox);
+ const source=fs.readFileSync(path.join(__dirname,'..','planner-worker.js'),'utf8');
+ vm.runInContext(source,context,{filename:'planner-worker.js'});
+ assert.equal(typeof onMessage,'function');
+ onMessage({data:{
+  id:501,
+  options:{
+   start:{x:0,y:0,psi:0,psiT:0},
+   goal:{x:1,y:0},
+   params:{
+    wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
+    trailerLength:13.6,trailerWidth:2.55,
+    trailerAxleSpacing:1.3,footprintUncertainty:0
+   },
+   obstacles:[],
+   vehicleParameterBounds:{wheelbase:{min:3.8,max:3.9}},
+   initialPoseUncertainty:{
+    positionX:0.1,positionY:0.1,
+    tractorHeadingDeg:1,trailerHeadingDeg:1
+   },
+   maxCandidatePoseReplayStates:1000,
+   maxJointUncertaintyReplayStates:1000,
+   maxJointReplanExpansions,
+   alternativeMaxExpansions:500,
+   maxExpansions:500,
+   minClearance:0.3
+  }
+ }});
+ const message=messages.find(item=>item.id===501&&item.type==='result');
+ assert.ok(message,'worker should return a result');
+ return {result:message.result,planCalls};
+}
+
+test('planner worker re-optimizes every sampled joint geometry-pose scenario and reports stable first action',()=>{
+ const {result,planCalls}=runWorker();
+ const sensitivity=result.jointReplanSensitivity;
+ assert.ok(sensitivity,'joint re-planning evidence should be returned');
+ assert.equal(sensitivity.status,'stable-across-sampled-joint-reoptimized-scenarios');
+ assert.equal(sensitivity.stable,true);
+ assert.equal(sensitivity.replanningAttempted,true);
+ assert.equal(sensitivity.replanningIncluded,true);
+ assert.equal(sensitivity.replanningComplete,true);
+ assert.equal(sensitivity.geometryScenarioCount,2);
+ assert.equal(sensitivity.poseScenarioCountPerGeometry,17);
+ assert.equal(sensitivity.plannedScenarioCount,34);
+ assert.equal(sensitivity.completedScenarioCount,34);
+ assert.equal(sensitivity.plannedCandidateSearches,170);
+ assert.equal(sensitivity.completedCandidateSearches,170);
+ assert.equal(sensitivity.scenarioResults.length,34);
+ assert.equal(sensitivity.expanded,340);
+ assert.equal(planCalls,34,'a fresh candidate search must run for every geometry × pose scenario');
+ assert.equal(sensitivity.recommendation.firstTurn,'left');
+ assert.equal(sensitivity.continuousBoundVerified,false);
+ assert.equal(sensitivity.globalOptimalityVerified,false);
+});
+
+test('planner worker withholds recommendation when re-optimized first action changes across pose scenarios',()=>{
+ const {result,planCalls}=runWorker({switchAtPositiveX:true});
+ const sensitivity=result.jointReplanSensitivity;
+ assert.equal(sensitivity.status,'changed');
+ assert.equal(sensitivity.stable,false);
+ assert.equal(sensitivity.recommendation,null);
+ assert.equal(sensitivity.replanningComplete,true);
+ assert.equal(sensitivity.completedScenarioCount,34);
+ assert.ok(sensitivity.changedScenarios.some(item=>item.poseScenario==='corner-02'));
+ assert.equal(planCalls,34);
+});
+
+test('planner worker fails closed when joint re-planning budget cannot cover every scenario',()=>{
+ const {result,planCalls}=runWorker({maxJointReplanExpansions:10000});
+ const sensitivity=result.jointReplanSensitivity;
+ assert.equal(sensitivity.status,'not-assessed');
+ assert.equal(sensitivity.reason,'joint-replan-budget-exceeded');
+ assert.equal(sensitivity.replanningAttempted,false);
+ assert.equal(sensitivity.replanningComplete,false);
+ assert.equal(sensitivity.completedScenarioCount,0);
+ assert.equal(planCalls,0,'budget rejection must happen before starting partial re-planning');
+});
