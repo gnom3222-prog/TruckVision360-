@@ -1243,3 +1243,13 @@ If more than one scan-enabled LiDAR sensor is declared, or current scan evidence
 When a declared synchronization policy or other LiDAR scan-health check sets `scanSampling.routeBlocking`, the live UI marks the data quality as blocked, invalidates the prior route, refuses a new planner run, and withholds numeric live clearance. The current obstacle polygons may remain visible for diagnosis, but the displayed geometry is not promoted to a trustworthy clearance result. A known geometric overlap may still be reported as a possible collision; absence of overlap is not treated as clearance.
 
 The same fail-closed requirement also applies when the current ray array is empty but the supplied scan history shows more than one distinct `(sensorId, scanPlaneId)` pair. Historical presence is not treated as a current scan; it only prevents an unconfigured multi-plane setup from being treated as route-ready.
+
+## RK4-consistent trailer axle scrub exposure — PWA v254
+
+`trailerAxleScrubExposure()` no longer integrates a route segment merely because its endpoint chord or a caller-supplied `stepDistance` is available. For every segment it requires a positive planner `stepDistance`, reconstructs the segment with the shared RK4 model using the segment's gear and steering command, and compares the reconstructed endpoint with the supplied route state (position tolerance 1e-5 m; tractor/trailer heading tolerance 1e-6 rad).
+
+A segment without `stepDistance` or with an RK4 endpoint mismatch is marked `missing-step-distance` or `kinematic-endpoint-mismatch`. If any segment is not reconstructed, the full-route fields `totalAbsoluteLateralTravel` and `cumulativeAbsoluteLateralTravelByAxle` are `null`; partial accumulated values are exposed only under explicitly named `partial*` fields. The diagnostic does not silently integrate an endpoint chord as if it were a verified planner path.
+
+For accepted segments, the lateral-velocity proxy is sampled on five points of the reconstructed RK4 path and integrated with composite Simpson quadrature. The endpoint tolerance is a consistency screen, not a certified integration-error bound. The uncertainty still covers only the declared adjacent trailer-axle spacing bounds; it excludes yaw-rate, initial pose, hitch/kingpin, steering-linkage, tire, suspension and integration uncertainty. The result remains a rigid-axle-group geometric incompatibility proxy, not a tire-slip, tire-force, wear or thermal model.
+
+PWA v254 loads `vehicle-physics.js?v=20261129-17` and Service Worker cache `truckvision360-v254`. `voice.js` and `camera-measure.js` are unchanged.
