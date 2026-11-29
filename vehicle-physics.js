@@ -1802,14 +1802,20 @@
   const distanceMethod=segmentsWithoutKinematicEstimate>0?
    (segmentsWithKinematicEstimate>0?'partial-rk4-reconstructed':'not-assessed'):
    (segmentsWithKinematicEstimate>0?'rk4-reconstructed-planner-stepDistance':'no-segments');
+  const partialMaxAbsLateralVelocity=Math.max(0,...maxAbsLateralVelocityByAxle);
+  const partialMaxAbsLateralVelocityUncertaintyBoundByAxle=
+   maxAbsLateralVelocityUncertaintyBoundByAxle.map((value,index)=>
+    uncertaintyBoundAvailableByAxle[index]?value:null
+   );
   return {
    nominalSpeed,
-   maxAbsLateralVelocity:Math.max(0,...maxAbsLateralVelocityByAxle),
-   maxAbsLateralVelocityByAxle,
+   maxAbsLateralVelocity:integratedExposureComplete?partialMaxAbsLateralVelocity:null,
+   maxAbsLateralVelocityByAxle:integratedExposureComplete?maxAbsLateralVelocityByAxle:null,
    maxAbsLateralVelocityUncertaintyBoundByAxle:
-    maxAbsLateralVelocityUncertaintyBoundByAxle.map((value,index)=>
-     uncertaintyBoundAvailableByAxle[index]?value:null
-    ),
+    integratedExposureComplete?partialMaxAbsLateralVelocityUncertaintyBoundByAxle:null,
+   partialMaxAbsLateralVelocity,
+   partialMaxAbsLateralVelocityByAxle:maxAbsLateralVelocityByAxle,
+   partialMaxAbsLateralVelocityUncertaintyBoundByAxle:partialMaxAbsLateralVelocityUncertaintyBoundByAxle,
    integratedExposureComplete,
    cumulativeAbsoluteLateralTravelByAxle:integratedExposureComplete?partialAxleTravel:null,
    cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:
