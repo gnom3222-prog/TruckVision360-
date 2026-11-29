@@ -376,12 +376,12 @@ self.addEventListener('message',event=>{
    routeEntries.forEach(entry=>{
     if(entry.candidate)entry.candidate.jointUncertaintyCoverage=result.jointUncertaintyCoverage;
    });
-  }else if(!result.ok||!parameterScenariosComplete){
+  }else if(!parameterScenariosComplete||(!result.ok&&routeEntries.length===0)){
    const unavailable=makeJointNotEvaluated(
-    !result.ok?'parameter-sensitivity-not-complete':'parameter-scenarios-incomplete',
-    !result.ok?
-     'Совместная проверка не выполнена: основной поиск/сценарная проверка геометрии не завершились успешно.':
-     'Совместная проверка не выполнена: набор завершённых геометрических сценариев неполон.'
+    !parameterScenariosComplete?'parameter-scenarios-incomplete':'candidate-routes-unavailable',
+    !parameterScenariosComplete?
+     'Совместная проверка не выполнена: набор завершённых геометрических сценариев неполон.':
+     'Совместная проверка не выполнена: нет найденных фиксированных кандидатных траекторий для повторного интегрирования.'
    );
    result.jointUncertaintyCoverage=unavailable;
    routeEntries.forEach(entry=>{if(entry.candidate)entry.candidate.jointUncertaintyCoverage=unavailable;});
@@ -400,8 +400,10 @@ self.addEventListener('message',event=>{
    }
    const selectedCoverage=routeCoverage.find(item=>item.entry.selected)?.coverage;
    result.jointUncertaintyCoverage=selectedCoverage||makeJointNotEvaluated(
-    'selected-route-unavailable',
-    'Совместная проверка не выполнена: выбранная траектория отсутствует среди проверенных кандидатов.'
+    result.reason==='ambiguous-start'?'ambiguous-start-has-no-selected-route':'selected-route-unavailable',
+    result.reason==='ambiguous-start'?
+     'Номинальный поиск нашёл несколько начальных действий и не выбрал одну траекторию. Совместные результаты доступны отдельно в каждом кандидатном маршруте.':
+     'Совместная проверка не выполнена: выбранная траектория отсутствует среди проверенных кандидатов.'
    );
   }
 
@@ -469,7 +471,8 @@ self.addEventListener('message',event=>{
       };
       break;
      }
-     if(!comparison||!Array.isArray(comparison.scenarioWinners)){
+     if(!comparison||!Array.isArray(comparison.scenarioWinners)||
+        (comparison.ok===true&&comparison.scenarioWinners.length!==jointPoseScenarioCount)){
       comparisonFailure={reason:'joint-recommendation-comparison-invalid'};
       break;
      }
@@ -542,7 +545,8 @@ self.addEventListener('message',event=>{
      const base={
       geometryScenarioCount:geometryScenarios.length,
       poseScenarioCountPerGeometry:jointPoseScenarioCount,
-      combinedScenarioCount:geometryScenarios.length*jointPoseScenarioCount,
+      combinedScenarioCount:scenarioWinners.length,
+      plannedCombinedScenarioCount:geometryScenarios.length*jointPoseScenarioCount,
       candidatesCompared:candidateRouteCoverage.length,
       geometryComparisons,scenarioWinners,changedScenarios,ambiguousScenarios,
       nominalAction,
@@ -594,6 +598,11 @@ self.addEventListener('message',event=>{
   }
   if(result.jointUncertaintyCoverage&&typeof result.jointUncertaintyCoverage==='object'){
    result.jointUncertaintyCoverage.recommendationStability=result.jointRecommendationSensitivity;
+  }
+  if(Array.isArray(result.candidateRoutes)){
+   result.candidateRoutes=result.candidateRoutes.map(candidate=>candidate?{
+    ...candidate,jointRecommendationSensitivity:result.jointRecommendationSensitivity
+   }:candidate);
   }
   const poseRecommendationResolved=result.recommendationPoseSensitivity?.ok===true&&
    ['stable','single-candidate-unverified'].includes(result.recommendationPoseSensitivity.status);
