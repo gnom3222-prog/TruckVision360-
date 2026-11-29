@@ -376,6 +376,7 @@ window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary
    errors:[...(perceptionObjectVisibilitySummary.lidarRayEvidence.errors||[])],
    rays:perceptionObjectVisibilitySummary.lidarRayEvidence.rays.map(ray=>({...ray,
     rangeIntervalM:[...ray.rangeIntervalM],
+    rearAxleRangeIntervalM:[...ray.rearAxleRangeIntervalM],
     directionVehicle:{...ray.directionVehicle},
     originVehicleLocal:{...ray.originVehicleLocal},
     reportedNoReturnCenterlineEnd:ray.reportedNoReturnCenterlineEnd?{...ray.reportedNoReturnCenterlineEnd}:null,
