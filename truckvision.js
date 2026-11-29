@@ -2155,7 +2155,7 @@ function runPlannerWorker(options,onProgress){
   };
   const cancel=reason=>finish(new Error(reason));
   try{
-   worker=new Worker('./planner-worker.js?v=20261129-7');
+   worker=new Worker('./planner-worker.js?v=20261129-8');
    plannerWorker=worker;
    plannerReject=cancel;
    timeout=setTimeout(()=>finish(new Error('Фоновый расчёт превысил 90 секунд и был остановлен. Попробуйте более близкую конечную точку.')),90000);
@@ -2893,6 +2893,16 @@ if(result.reason==='uncertainty-sensitive-start'){
     ' Среди найденных вариантов нет альтернативы с другим первым действием; преимущество стороны отдельно не сравнивалось.':
    selectionEvidence?.status==='score-breakdown-unavailable'?
     ' Найдена альтернатива с другим первым действием, но разложение её эвристического балла недоступно.':'';
+  const axleScrubEvidence=selectionEvidence?.axleScrubExposureComparison||{};
+  const axleScrubEvidenceText=axleScrubEvidence.status==='diagnostic-only'?
+   ' Отдельная геометрическая диагностика бокового перемещения трёх осей (не включена в эвристический балл): выбранный вариант '+
+    (Number.isFinite(axleScrubEvidence.selectedTotal)?axleScrubEvidence.selectedTotal.toFixed(2)+' м':'не оценён')+
+    ', альтернатива '+(Number.isFinite(axleScrubEvidence.alternativeTotal)?axleScrubEvidence.alternativeTotal.toFixed(2)+' м':'не оценена')+
+    '; разница альтернатива минус выбранный по осям 1/2/3: '+
+    axleScrubEvidence.alternativeMinusSelectedByAxle.map(value=>value.toFixed(2)).join('/')+
+    ' м. Это proxy жёсткой геометрии тележки, не фактическое скольжение шин и не критерий безопасности.':
+   axleScrubEvidence.status==='not-assessed'?
+    ' Сравнение бокового перемещения осей между вариантами не оценено полностью и не влияет на выбор первого действия.':'';
   const poseRecommendationNote=recommendationPoseSensitivity.status==='stable'?
    ' Первое действие совпало среди найденных фиксированных кандидатов во всех 17 сценариях исходной позы; это ограниченное сравнение, не повторная оптимизация и не глобальный оптимум.':
    recommendationPoseSensitivity.status==='single-candidate-unverified'?
@@ -2947,7 +2957,7 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
    zeroDistanceAngleText+'; непрерывный максимум между точками не подтверждён';
   $('routeAdvice').textContent=
    'Начало манёвра: '+gearText+'; первое рулевое действие: '+firstTurnText+
-   '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+recommendationNote+selectionEvidenceText+sensitivityNote+parameterNote+' Маршрут до точки ('+
+   '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+recommendationNote+selectionEvidenceText+axleScrubEvidenceText+sensitivityNote+parameterNote+' Маршрут до точки ('+
    gx.toFixed(1)+', '+gy.toFixed(1)+') м; длина '+m.length.toFixed(1)+
    ' м; переключений передачи: '+m.gearChanges+'; изменений руля: '+m.steeringChanges+
    '; задний ход: '+m.reverseDistance.toFixed(1)+' м. Заданный конечный курс '+headingDegrees.toFixed(0)+
@@ -3000,7 +3010,7 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
    level:m.level,
    start:startActionText,
    turn:firstTurnText,
-   reasons:m.reasons.slice(0,4).join('; ')+'. Пиковый угол сочленения '+m.maxBeta.toFixed(1)+'°. '+clearanceText+selectionEvidenceText,
+   reasons:m.reasons.slice(0,4).join('; ')+'. Пиковый угол сочленения '+m.maxBeta.toFixed(1)+'°. '+clearanceText+selectionEvidenceText+axleScrubEvidenceText,
    check:confidenceText+geometryNote+parameterNote+poseRecommendationNote+jointCoverageNote+' Это учебный расчёт виртуальной модели, не гарантия безопасности.'
   });
   const axleScrubSummaryText=m.axleScrubIntegratedExposureComplete===true&&
