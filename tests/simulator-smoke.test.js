@@ -2398,6 +2398,7 @@ test('live route readiness is blocked when required LiDAR sensors are not synchr
  assert.equal(sampling.routeBlocking,true);
  assert.equal(accepted.routePreserved,false);
  assert.match(elements.perceptionStatus.textContent,/синхронизация LiDAR\/слоёв: inter-sensor-skew-exceeded/);
+ assert.match(elements.perceptionStatus.textContent,/верхняя оценка рассогласования датчиков/);
  assert.match(elements.perceptionStatus.textContent,/оценка маршрута заблокирована/);
  await elements.planRoute.onclick();
  assert.match(elements.routeAdvice.textContent,/Расчёт заблокирован/);
