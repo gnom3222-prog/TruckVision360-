@@ -271,7 +271,10 @@ function perceptionSceneSignatureFor(obstacles,summary,coverage){
    sectorCount:summary.sectorCount,
    minimumDetectionRangeM:summary.minimumDetectionRangeM,
    declaredMaximumRangeM:summary.declaredMaximumRangeM,
-   sources:[...summary.sources].sort(),sensorIds:[...summary.sensorIds].sort()
+   sources:[...summary.sources].sort(),sensorIds:[...summary.sensorIds].sort(),
+   sensorExtrinsicsDeclared:summary.sensorExtrinsicsDeclared,
+   sensorExtrinsicsVerified:summary.sensorExtrinsicsVerified,
+   sensorModels:summary.sensorModels
   },
   objects
  });
@@ -327,7 +330,7 @@ window.TruckVisionSetPerceptionFrame=frame=>{
    'freshness-refreshed-route-preserved':'freshness-refreshed-no-route';
  }
  const coverageText=perceptionCoverageSummary?
-  ' · заявлено 360° / ≥'+perceptionCoverageSummary.declaredMaximumRangeM.toFixed(1)+' м от задней оси тягача · ближняя зона от '+perceptionCoverageSummary.minimumDetectionRangeM.toFixed(2)+' м · аппаратная полнота не подтверждена':'';
+  ' · заявлено 360° / ≥'+perceptionCoverageSummary.declaredMaximumRangeM.toFixed(1)+' м от задней оси тягача · ближняя зона от '+perceptionCoverageSummary.minimumDetectionRangeM.toFixed(2)+' м · датчиков: '+perceptionCoverageSummary.sensorModels.length+' · монтаж и FOV объявлены, калибровка и физическая видимость не подтверждены':'';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
   perceptionLastUpdateAction==='freshness-refreshed-no-route'?
@@ -341,6 +344,10 @@ window.TruckVisionSetPerceptionFrame=frame=>{
 };
 window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary?{
  ...perceptionCoverageSummary,sources:[...perceptionCoverageSummary.sources],sensorIds:[...perceptionCoverageSummary.sensorIds],
+ sensorModels:perceptionCoverageSummary.sensorModels.map(model=>({
+  ...model,extrinsics:{...model.extrinsics,position:{...model.extrinsics.position},orientation:{...model.extrinsics.orientation}},
+  fieldOfView:{...model.fieldOfView},calibration:{...model.calibration}
+ })),
  route:routeAssessment?.perceptionRouteCoverage||null,
  stream:{lastUpdateAction:perceptionLastUpdateAction,frameFresh:!perceptionFrameStale&&!!perceptionFrameTimestamp}
 }:null;
