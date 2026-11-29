@@ -749,7 +749,7 @@ self.addEventListener('message',event=>{
      };
      for(const key of [
       'vehicleParameterBounds','initialPoseUncertainty','maxCandidatePoseReplayStates',
-      'maxJointUncertaintyReplayStates','maxJointReplanExpansions','measurementUncertainty',
+      'maxJointUncertaintyReplayStates','maxJointReplanExpansions','maxArticulationDegrees','measurementUncertainty',
       'obstaclePositionUncertainty','obstacleSizeUncertainty','vehicleFootprintUncertainty',
       'gateGeometry'
      ])delete replanOptions[key];
