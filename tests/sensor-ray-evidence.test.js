@@ -571,3 +571,20 @@ test('scan history cannot reuse the current ordinal for a different scan ID',()=
  const errors=perception.validateFrame(f);
  assert.ok(errors.some(message=>message.includes('scanOrdinal не может одновременно обозначать другой scanId текущего кадра')));
 });
+
+
+test('historical continuity for a sensor plane without a current scan is not reported as healthy',()=>{
+ const f=declareScanModel(frame());
+ const rearModel={...f.coverage.sensorModels[0],id:'rear-lidar',scanModel:{...f.coverage.sensorModels[0].scanModel,id:'rear-lidar-scan-model'}};
+ f.coverage.sensorModels.push(rearModel);
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50],'front-current','plane-0',12);
+ f.coverage.scanHistory={complete:true,previousScans:[
+  previousScanSummary(f,{sensorId:'rear-lidar',scanId:'rear-scan-10',scanOrdinal:10,firstTimestamp:f.timestamp-100,lastTimestamp:f.timestamp-90}),
+  previousScanSummary(f,{sensorId:'rear-lidar',scanId:'rear-scan-11',scanOrdinal:11,firstTimestamp:f.timestamp-80,lastTimestamp:f.timestamp-70})
+ ]};
+ const result=perception.assessLidarScanSampling(f.coverage,f.coverage.rayEvidence,f.timestamp);
+ assert.equal(result.crossScanContinuity.status,'inter-scan-discontinuity');
+ assert.equal(result.crossScanContinuity.missingCurrentScanGroupCount,1);
+ assert.equal(result.crossScanContinuity.issueCount,1);
+ assert.equal(result.crossScanContinuity.scanContinuityVerified,false);
+});
