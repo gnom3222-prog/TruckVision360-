@@ -277,6 +277,9 @@ test('three-axle scrub exposure withholds the full-route total when only a prefi
  assert.equal(result.segmentsMissingStepDistance,1);
  assert.equal(result.totalAbsoluteLateralTravel,null);
  assert.equal(result.cumulativeAbsoluteLateralTravelByAxle,null);
+ assert.equal(result.maxAbsLateralVelocity,null);
+ assert.equal(result.maxAbsLateralVelocityByAxle,null);
+ assert.ok(result.partialMaxAbsLateralVelocity>0);
  assert.ok(result.partialTotalAbsoluteLateralTravel>0);
 });
 
