@@ -5,7 +5,7 @@ const perception=require('../sensor-perception.js');
 
 function completeCoverage(timestamp=Date.now()){
  return {
-  coordinateFrame:'vehicle-local',complete:true,blindZones:[],
+  coordinateFrame:'vehicle-local',rangeReferencePoint:'tractor-rear-axle',complete:true,blindZones:[],
   sectors:[{
    startDeg:0,endDeg:360,minRangeM:0.2,maxRangeM:60,
    source:'fused',sensorIds:['front-lidar','rear-lidar','camera-fusion'],
@@ -66,6 +66,21 @@ test('accepts adjacent sensor sectors when their union covers the full azimuth',
  const summary=perception.coverageSummary(coverage);
  assert.equal(summary.sectorCount,4);
  assert.equal(summary.declaredMaximumRangeM,60);
+});
+
+test('requires sector ranges to share the tractor rear axle fusion reference',()=>{
+ const timestamp=Date.now();
+ const f=frame();
+ delete f.coverage.rangeReferencePoint;
+ assert.ok(perception.validateFrame(f).some(e=>e.includes('rangeReferencePoint')));
+ const coverage=completeCoverage(timestamp);
+ coverage.sectors=[
+  {...coverage.sectors[0],startDeg:0,endDeg:180,maxRangeM:60},
+  {...coverage.sectors[0],startDeg:180,endDeg:360,maxRangeM:52}
+ ];
+ const summary=perception.coverageSummary(coverage);
+ assert.equal(summary.rangeReferencePoint,'tractor-rear-axle');
+ assert.deepEqual(summary.sectors.map(s=>s.maxRangeM),[60,52]);
 });
 
 test('rejects an angular gap and declared blind zones in sensor coverage',()=>{
