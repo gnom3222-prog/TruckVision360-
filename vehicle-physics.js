@@ -1707,8 +1707,8 @@
   const maxAbsLateralVelocityUncertaintyBoundByAxle=offsets.map(()=>0);
   // Array.from visits sparse slots so a hole cannot masquerade as an empty, zero-exposure route.
   const states=Array.from(path,readState);
-  const evaluate=(q,steer)=>{
-   const diagnostic=computeTrailerAxleDiagnostics(q,nominalSpeed,steer,params);
+  const evaluate=(q,steer,gear)=>{
+   const diagnostic=computeTrailerAxleDiagnostics(q,nominalSpeed*gear,steer,params);
    return diagnostic.axles.map((axle,index)=>{
     const speed=Math.abs(axle.lateralVelocity);
     maxAbsLateralVelocityByAxle[index]=Math.max(maxAbsLateralVelocityByAxle[index],speed);
@@ -1723,7 +1723,6 @@
     return {speed,uncertaintyBound:axle.lateralVelocityUncertaintyBound};
    });
   };
-  states.forEach(state=>evaluate(state.q,state.steer));
   const sampleFractions=[0,0.125,0.25,0.375,0.5,0.625,0.75,0.875,1];
   const endpointTolerance={position:1e-5,heading:1e-6};
   let segmentsUsingStepDistance=0,segmentsMissingStepDistance=0,segmentsMissingControlMetadata=0;
@@ -1779,7 +1778,7 @@
     });
     continue;
    }
-   const samples=reconstructed.map(q=>evaluate(q,current.steer));
+   const samples=reconstructed.map(q=>evaluate(q,current.steer,current.gear));
    // Composite Simpson quadrature over the reconstructed RK4 path. This is a
    // numerical estimate, not a certified integration-error bound.
    const elapsed=distance/nominalSpeed;
