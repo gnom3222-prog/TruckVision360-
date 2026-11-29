@@ -518,7 +518,7 @@
    const vertical=o.verticalRange;
    return {kind:'perception-obstacle',id:o.id,name:o.type+' · '+o.id,source:o.source,confidence:o.confidence,
     detectedAt:frame.timestamp,polygon,
-    ...(vertical?{zMin:vertical.zMin,zMax:vertical.zMax,zUncertainty:vertical.uncertainty??0}: {})};
+    ...(vertical?{zMin:vertical.zMin,zMax:vertical.zMax,zUncertainty:vertical.uncertainty}: {})};
   });
  }
  return Object.freeze({validateFrame,validateCoverage,validateSensorModels,coverageSummary,assessObjectVisibility,toObstacles,MAX_AGE_MS,MAX_OBJECTS,MAX_RANGE_M,MAX_SENSOR_MODELS});
