@@ -2043,6 +2043,45 @@ test('live sensor frames synchronize the articulated start pose and identical re
  assert.ok(Math.abs(updated.simulatedPose.x-4.5)<1e-12);
 });
 
+test('live route range uses the direction-specific sectors around the tractor rear axle reference',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {elements,windowObject}=simulator;
+ calibrateSyntheticClearanceGeometry(elements);
+ const coverage=completeCoverage(now);
+ coverage.sectors=[
+  {...coverage.sectors[0],startDeg:0,endDeg:90,maxRangeM:60,sensorIds:['front-left']},
+  {...coverage.sectors[0],startDeg:90,endDeg:270,maxRangeM:50,sensorIds:['side-and-rear']},
+  {...coverage.sectors[0],startDeg:270,endDeg:360,maxRangeM:60,sensorIds:['front-right']}
+ ];
+ const frame={
+  frameId:'directional-range-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  coverage,objects:[]
+ };
+ assert.equal(windowObject.TruckVisionSetPerceptionFrame(frame).ok,true);
+ const forward=Array.from({length:95},(_,i)=>({
+  x:i*0.5,y:0,psi:0,psiT:0,steer:0
+ }));
+ const forwardResult=windowObject.TruckVisionAssessRouteCoverage(forward);
+ assert.equal(forwardResult.passed,true,'the forward route should use the two 60 m sectors around 0°');
+ assert.equal(forwardResult.sectorAware,true);
+ assert.equal(forwardResult.rangeReferencePoint,'tractor-rear-axle');
+ assert.equal(forwardResult.status,'within-declared-sector-ranges');
+ assert.ok(forwardResult.sectorResults.some(s=>s.endDeg===90&&s.requiredRangeUpperBoundM>0));
+ assert.equal(forwardResult.verifiedHardwareVisibility,false);
+ assert.equal(forwardResult.nearFieldBlindZoneChecked,false);
+
+ const reverse=Array.from({length:95},(_,i)=>({
+  x:-i*0.5,y:0,psi:0,psiT:0,steer:0
+ }));
+ const reverseResult=windowObject.TruckVisionAssessRouteCoverage(reverse);
+ assert.equal(reverseResult.passed,false,'the rearward route must use the shorter 50 m sector');
+ assert.equal(reverseResult.status,'exceeds-declared-sector-range');
+ assert.ok(reverseResult.limitingSector.marginM<0);
+});
+
 test('live route swept envelope is screened against the weakest declared radial range',()=>{
  const now=Date.now();
  const simulator=bootSimulator({now});
@@ -2060,7 +2099,7 @@ test('live route swept envelope is screened against the weakest declared radial 
  }));
  const within=windowObject.TruckVisionAssessRouteCoverage(routeToTen);
  assert.equal(within.passed,true);
- assert.equal(within.status,'within-declared-range-envelope');
+ assert.equal(within.status,'within-declared-sector-ranges');
  assert.equal(within.verifiedHardwareVisibility,false);
  assert.ok(within.rangeUpperBoundM<=within.declaredMaximumRangeM);
 
@@ -2069,7 +2108,7 @@ test('live route swept envelope is screened against the weakest declared radial 
  }));
  const outside=windowObject.TruckVisionAssessRouteCoverage(routeToSixty);
  assert.equal(outside.passed,false);
- assert.equal(outside.status,'exceeds-declared-range-envelope');
+ assert.equal(outside.status,'exceeds-declared-sector-range');
  assert.ok(outside.rangeUpperBoundM>outside.declaredMaximumRangeM);
 
  const mismatchedStart=windowObject.TruckVisionAssessRouteCoverage(
