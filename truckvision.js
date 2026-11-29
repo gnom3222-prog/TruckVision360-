@@ -1806,8 +1806,10 @@ async function buildRoute(){
     actualDistance===expectedDistance:
     Math.abs(actualDistance-expectedDistance)<=0.25+1e-9;
   };
-  const jointRecommendationNote=jointRecommendationSensitivity.note?
-   ' Сравнение фиксированных вариантов: '+jointRecommendationSensitivity.note:'';
+  const fixedCandidateJointRecommendationSensitivity=result.fixedCandidateJointRecommendationSensitivity||
+   jointRecommendationSensitivity;
+  const jointRecommendationNote=fixedCandidateJointRecommendationSensitivity.note?
+   ' Сравнение исходных фиксированных кандидатов: '+fixedCandidateJointRecommendationSensitivity.note:'';
   const jointReplanNote=jointReplanSensitivity.note?
    ' Повторная оптимизация каждого совместного сценария: '+jointReplanSensitivity.note:'';
   const jointCoverageNote=(result.reason==='uncertainty-sensitive-start'?
@@ -2171,7 +2173,9 @@ if(result.reason==='uncertainty-sensitive-start'){
   };
   routeAssessment.recommendationPoseSensitivity=recommendationPoseSensitivity;
   routeAssessment.jointRecommendationSensitivity=jointRecommendationSensitivity;
+  routeAssessment.fixedCandidateJointRecommendationSensitivity=fixedCandidateJointRecommendationSensitivity;
   routeAssessment.jointReplanSensitivity=jointReplanSensitivity;
+  routeAssessment.jointReplannedRoute=result.jointReplannedRoute||null;
   const jointRecommendationUnstable=jointRecommendationRequired&&!jointReplanResolved;
   const jointRouteCoverageUnverified=jointRecommendationRequired&&
    !(jointCoverage.evaluated===true&&jointCoverage.passed===true);
