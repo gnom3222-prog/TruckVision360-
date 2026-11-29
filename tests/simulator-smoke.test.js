@@ -78,6 +78,7 @@ function bootSimulator(options={}){
  return {
   elements,frames,windowObject,
   advanceTime(ms){clock+=ms;},
+  setNow(ms){clock=ms;},
   get workerCreations(){return workerCreations;},
   get drawCalls(){return drawCalls;}
  };
@@ -263,8 +264,10 @@ test('expired live perception stays fail-closed and never falls back to demonstr
  await simulator.elements.planRoute.onclick();
  assert.equal(simulator.workerCreations,0,'clearing a live frame must not silently restore the demo scene');
 
+ const freshNow=Date.now();
+ simulator.setNow(freshNow);
  const recovered=simulator.windowObject.TruckVisionSetPerceptionFrame({
-  ...frame,frameId:'live-stale-guard-002',timestamp:now+perception.MAX_AGE_MS+1
+  ...frame,frameId:'live-stale-guard-002',timestamp:freshNow
  });
  assert.equal(recovered.ok,true,'a fresh valid frame should restore live-scene planning eligibility');
  assert.doesNotMatch(simulator.elements.perceptionStatus.textContent,/устарели/);
