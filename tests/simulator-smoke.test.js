@@ -1955,7 +1955,7 @@ test('simulator trusts stable joint re-optimization when fixed-candidate first a
 });
 
 
-test('PWA v248 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
+test('PWA v249 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -1963,7 +1963,7 @@ test('PWA v248 keeps the articulated app, perception adapter, planner worker and
  assert.match(index,/truckvision\.js\?v=20261129-21/);
  assert.match(index,/sensor-perception\.js\?v=20261129-11/);
  assert.match(app,/planner-worker\.js\?v=20261129-6/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v248'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v249'/);
  assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-21/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-11/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-6/);
