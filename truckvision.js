@@ -2176,9 +2176,33 @@ if(result.reason==='uncertainty-sensitive-start'){
   routeAssessment.fixedCandidateJointRecommendationSensitivity=fixedCandidateJointRecommendationSensitivity;
   routeAssessment.jointReplanSensitivity=jointReplanSensitivity;
   routeAssessment.jointReplannedRoute=result.jointReplannedRoute||null;
-  routeAssessment.fixedCandidateRoutes=Array.isArray(result.fixedCandidateRoutes)?result.fixedCandidateRoutes:[];
+  const summarizeFixedCandidate=candidate=>({
+   index:candidate?.index??null,label:candidate?.label||null,
+   cost:Number.isFinite(candidate?.cost)?candidate.cost:null,
+   recommendation:candidate?.recommendation||null,
+   initialPoseSensitivity:candidate?.initialPoseSensitivity?{
+    ok:candidate.initialPoseSensitivity.ok===true,
+    status:candidate.initialPoseSensitivity.status||'not-assessed',
+    scenarioCount:candidate.initialPoseSensitivity.scenarioCount??null,
+    scenariosEvaluated:candidate.initialPoseSensitivity.scenariosEvaluated??null
+   }:null,
+   jointUncertaintyCoverage:candidate?.jointUncertaintyCoverage?{
+    evaluated:candidate.jointUncertaintyCoverage.evaluated===true,
+    passed:candidate.jointUncertaintyCoverage.passed===true,
+    status:candidate.jointUncertaintyCoverage.status||'not-assessed',
+    minimumClearanceLowerBound:candidate.jointUncertaintyCoverage.minimumClearanceLowerBound??null,
+    completedCrossProductScenarioCount:candidate.jointUncertaintyCoverage.completedCrossProductScenarioCount??0
+   }:null,
+   jointReplanSensitivity:candidate?.jointReplanSensitivity?{
+    stable:candidate.jointReplanSensitivity.stable===true,
+    status:candidate.jointReplanSensitivity.status||'not-assessed',
+    reason:candidate.jointReplanSensitivity.reason||null
+   }:null
+  });
+  routeAssessment.fixedCandidateRoutes=Array.isArray(result.fixedCandidateRoutes)?
+   result.fixedCandidateRoutes.map(summarizeFixedCandidate):[];
   routeAssessment.fixedConservativeCandidateRoutes=Array.isArray(result.fixedConservativeCandidateRoutes)?
-   result.fixedConservativeCandidateRoutes:[];
+   result.fixedConservativeCandidateRoutes.map(summarizeFixedCandidate):[];
   const jointRecommendationUnstable=jointRecommendationRequired&&!jointReplanResolved;
   const jointRouteCoverageUnverified=jointRecommendationRequired&&
    !(jointCoverage.evaluated===true&&jointCoverage.passed===true);
