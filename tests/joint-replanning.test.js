@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,candidateArticulationDegrees=8,baseReason=null}={}){
+function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,candidateArticulationDegrees=8,baseReason=null,candidateSearches=5}={}){
  const messages=[];
  let onMessage=null;
  let planCalls=0;
@@ -109,7 +109,7 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,cand
    planCalls++;
    currentAction=switchAtPositiveX&&options.start.x>0.05?right:left;
    return {
-    ok:true,status:'preferred',expanded:10,candidatesAttempted:5,
+    ok:true,status:'preferred',expanded:10,candidatesAttempted:candidateSearches,
     candidateRoutes:[
      {index:0,label:'левый вариант',states:statesLeft,cost:2,
       trajectoryClearance:{minimumClearanceLowerBound:Infinity}},
@@ -227,4 +227,17 @@ test('planner worker jointly screens conservative candidates when nominal and re
   assert.equal(candidate.jointUncertaintyCoverage.passed,true);
   assert.equal(candidate.jointReplanSensitivity.status,'stable-across-sampled-joint-reoptimized-scenarios');
  }
+});
+
+
+test('planner worker does not count a partial candidate set as a completed scenario',()=>{
+ const {result,planCalls}=runWorker({candidateSearches:4});
+ const sensitivity=result.jointReplanSensitivity;
+ assert.equal(sensitivity.status,'not-assessed');
+ assert.equal(sensitivity.replanningComplete,false);
+ assert.equal(sensitivity.completedScenarioCount,0);
+ assert.equal(sensitivity.attemptedCandidateSearches,4);
+ assert.equal(sensitivity.completedCandidateSearches,0);
+ assert.equal(sensitivity.incompleteScenarios[0].reason,'candidate-search-count-mismatch');
+ assert.equal(planCalls,1);
 });
