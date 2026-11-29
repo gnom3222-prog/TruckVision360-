@@ -1205,3 +1205,10 @@ Fusion-источник может передать `coverage.scanHistory`: `com
 `crossScanContinuity` и `crossScanIssueCount` доступны в диагностике. `scanContinuityVerified`, `freeSpaceAreaVerified` и `routeFreeSpaceVerified` остаются false. Поле `scanHistory.complete` — декларация источника, а не аппаратно подтверждённая полнота истории. Проверка сравнивает переданные сводки, не доказывает синхронизацию часов, непрерывное вращение ротора, отсутствие пропусков до fusion-блока, полноту вертикальных слоёв, физическую вероятность обнаружения или безопасность маршрута. Номера ordinal должны быть монотонными отдельно для каждого sensorId + scanPlaneId; межслойная синхронизация 3D LiDAR этим этапом не подтверждается.
 
 Для PWA v250 используются `sensor-perception.js?v=20261129-13`, `truckvision.js?v=20261129-23` и Service Worker `truckvision360-v250`. `voice.js` и `camera-measure.js` не изменялись.
+
+
+## Cross-scan ordinal collision validation — PWA v251
+
+`coverage.scanHistory.previousScans` дополнительно сверяется с текущими `rayEvidence` по составному ключу `(sensorId, scanPlaneId, scanOrdinal)`. Один `scanOrdinal` в одной плоскости физического LiDAR не может обозначать разные `scanId` ни среди исторических сводок, ни между историей и текущим кадром. Если история повторно использует текущий ordinal с другим ID, весь кадр отклоняется; он не допускается к обновлению карты или сохранению маршрута.
+
+Эта проверка дополняет, но не заменяет монотонность ordinal и временные проверки. Она валидирует только переданные метаданные и не доказывает полноту истории на уровне драйвера или аппаратную синхронизацию. `scanContinuityVerified`, `freeSpaceAreaVerified` и `routeFreeSpaceVerified` остаются `false`. Для PWA v251 используется `sensor-perception.js?v=20261129-14`, `truckvision.js?v=20261129-23` и Service Worker `truckvision360-v251`; `voice.js` и `camera-measure.js` не изменялись.
