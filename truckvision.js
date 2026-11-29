@@ -233,12 +233,20 @@ function updatePerceptionStatus(message){
  const el=$('perceptionStatus');
  if(el)el.textContent=message;
 }
+function rejectPerceptionFrame(errors){
+ perceptionModeActive=true;
+ perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;perceptionFrameStale=true;
+ invalidateRouteForSettingsChange();
+ updatePerceptionStatus('Кадр отклонён: '+errors.join(' ')+' Live-режим остаётся активным; демонстрационная карта не подставляется. Ожидается новый корректный кадр.');
+ draw();
+ return {ok:false,errors};
+}
 window.TruckVisionSetPerceptionFrame=frame=>{
  const errors=perception.validateFrame(frame);
- if(errors.length){updatePerceptionStatus('Кадр отклонён: '+errors.join(' '));return {ok:false,errors};}
+ if(errors.length)return rejectPerceptionFrame(errors);
  let converted;
  try{converted=perception.toObstacles(frame);}
- catch(error){const list=[error.message||'Не удалось преобразовать координаты.'];updatePerceptionStatus('Кадр отклонён: '+list.join(' '));return {ok:false,errors:list};}
+ catch(error){return rejectPerceptionFrame([error.message||'Не удалось преобразовать координаты.']);}
  perceptionObstacles=converted;
  perceptionFrameId=frame.frameId;
  perceptionFrameTimestamp=frame.timestamp;
