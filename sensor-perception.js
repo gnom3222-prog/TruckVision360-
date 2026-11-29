@@ -338,10 +338,19 @@
    status:'not-assessed',possible:false,centerWithin:false
   };
   const range=object.verticalRange;
-  const angles=[range.zMin,range.zMax].map(z=>{
-   const local=transposeMultiplyMatrixVector(combinedRotation,[dx,dy,z-sensorZ]);
-   return Math.atan2(local[2],Math.hypot(local[0],local[1]))*180/Math.PI;
-  }).sort((a,b)=>a-b);
+  const objectRadius=Math.hypot(object.dimensions.length/2,object.dimensions.width/2);
+  const nearDistance=Math.max(0.001,distance-objectRadius);
+  const farDistance=distance+objectRadius;
+  const angles=[];
+  for(const z of [range.zMin,range.zMax]){
+   for(const horizontalDistance of [nearDistance,farDistance]){
+    const local=transposeMultiplyMatrixVector(combinedRotation,[
+     dx*horizontalDistance/distance,dy*horizontalDistance/distance,z-sensorZ
+    ]);
+    angles.push(Math.atan2(local[2],Math.hypot(local[0],local[1]))*180/Math.PI);
+   }
+  }
+  angles.sort((a,b)=>a-b);
   const centerZ=(range.zMin+range.zMax)/2;
   const centerVector=transposeMultiplyMatrixVector(combinedRotation,[dx,dy,centerZ-sensorZ]);
   const centerAngle=Math.atan2(centerVector[2],Math.hypot(centerVector[0],centerVector[1]))*180/Math.PI;
@@ -425,7 +434,13 @@
        const t=parameters[0];
        const rayZ=sensorZ+(targetCenterZ-sensorZ)*t;
        if(other.verticalRange){
-        const uncertainty=other.verticalRange.uncertainty;
+        const targetRange=object.verticalRange;
+        const angularUncertainty=(sensor.extrinsics.orientationUncertaintyDeg+
+         vehiclePose.attitudeUncertaintyDeg)*Math.PI/180;
+        const rayUncertainty=sensor.extrinsics.positionUncertaintyM+
+         vehiclePose.referenceHeightUncertaintyM+targetRange.uncertainty*t+
+         angularUncertainty*distance*t;
+        const uncertainty=other.verticalRange.uncertainty+rayUncertainty;
         if(rayZ>=other.verticalRange.zMin-uncertainty&&rayZ<=other.verticalRange.zMax+uncertainty){
          centerRayOccluders.push(other.id);
         }
