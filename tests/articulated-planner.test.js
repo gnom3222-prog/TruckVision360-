@@ -1239,6 +1239,21 @@ test('scrub spacing interval comparison remains partial when an axle bound is mi
  assert.equal(comparison.perAxle[2].status,'not-assessed');
 });
 
+test('scrub spacing comparison is not-assessed when no axle has a declared bound',()=>{
+ const make=(cost,gear,turn,values)=>({
+  cost,initialGear:gear,firstTurn:turn,firstTurnGear:gear,tractorYawDirection:'left',
+  scoreComponents:{pathLength:cost,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0},
+  axleScrubExposure:{status:'complete',cumulativeAbsoluteLateralTravelByAxle:values,
+   cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[null,null,null]}
+ });
+ const result=planner.explainStartActionComparison([
+  make(10,1,'left',[1,1,1]),
+  make(11,-1,'right',[1.1,1.1,1.1])
+ ],0);
+ assert.equal(result.axleScrubExposureComparison.spacingUncertaintyComparison.status,'not-assessed');
+ assert.equal(result.axleScrubExposureComparison.spacingUncertaintyComparison.reason,'spacing-uncertainty-bound-missing');
+});
+
 test('invalid negative scrub spacing uncertainty never produces a comparison',()=>{
  const components={pathLength:10,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0};
  const make=(cost,gear,turn,values,bounds)=>({
