@@ -1730,7 +1730,6 @@ test('manual alternative is not offered when its joint geometry and pose screen 
   note:'Совместная проверка не выполнена: превышен вычислительный бюджет.'
  };
  workerResult.jointUncertaintyCoverage=jointUncertaintyCoverage;
- workerResult.jointReplanSensitivity=jointReplanSensitivity;
  workerResult.jointRecommendationSensitivity={
   ok:false,status:'not-assessed',stable:false,recommendation:null,
   reason:'joint-replay-budget-exceeded',
@@ -1792,6 +1791,7 @@ test('simulator withholds automatic first-action advice when the joint geometry-
   note:'Синтетическая pose-only проверка стабильна.'
  };
  workerResult.jointUncertaintyCoverage=jointUncertaintyCoverage;
+ workerResult.jointReplanSensitivity=jointReplanSensitivity;
  workerResult.jointRecommendationSensitivity={
   ok:true,status:'changed',stable:false,recommendation:null,
   nominalAction:recommendation,
