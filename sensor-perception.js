@@ -377,9 +377,12 @@
   }
   const models=new Map((Array.isArray(coverage.sensorModels)?coverage.sensorModels:[]).map(model=>[model&&model.id,model]));
   const ids=new Set(),ordinals=new Set();
-  const currentIds=new Set((Array.isArray(coverage.rayEvidence)?coverage.rayEvidence:[])
-   .filter(ray=>ray&&typeof ray.sensorId==='string'&&typeof ray.scanId==='string'&&typeof ray.scanPlaneId==='string')
-   .map(ray=>JSON.stringify([ray.sensorId,ray.scanPlaneId,ray.scanId])));
+  const currentRays=(Array.isArray(coverage.rayEvidence)?coverage.rayEvidence:[])
+   .filter(ray=>ray&&typeof ray.sensorId==='string'&&typeof ray.scanId==='string'&&typeof ray.scanPlaneId==='string');
+  const currentIds=new Set(currentRays.map(ray=>JSON.stringify([ray.sensorId,ray.scanPlaneId,ray.scanId])));
+  const currentOrdinals=new Map(currentRays
+   .filter(ray=>Number.isSafeInteger(ray.scanOrdinal))
+   .map(ray=>[JSON.stringify([ray.sensorId,ray.scanPlaneId,ray.scanOrdinal]),ray.scanId]));
   history.previousScans.forEach((scan,index)=>{
    const p='coverage.scanHistory.previousScans['+index+']';
    if(!scan||typeof scan!=='object'||Array.isArray(scan)){
@@ -420,6 +423,9 @@
     if(Number.isSafeInteger(scanOrdinal)){
      if(ordinals.has(ordinalKey))errors.push(p+': scanOrdinal повторяется в одной плоскости датчика.');
      ordinals.add(ordinalKey);
+     if(currentOrdinals.has(ordinalKey)&&currentOrdinals.get(ordinalKey)!==scanId){
+      errors.push(p+': scanOrdinal не может одновременно обозначать другой scanId текущего кадра.');
+     }
     }
    }
   });
