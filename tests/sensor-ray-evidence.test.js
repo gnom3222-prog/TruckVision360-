@@ -236,3 +236,12 @@ test('incomplete, duplicate-index and mixed no-return pulse groups are rejected'
  ];
  assert.ok(perception.validateFrame(mixed).some(message=>message.includes('no-return не может смешиваться')));
 });
+
+test('ray evidence requires an explicit declared LiDAR beam model',()=>{
+ const f=frame(ray());
+ delete f.coverage.sensorModels[0].beamModel;
+ assert.ok(perception.validateFrame(f).some(message=>message.includes('beamModel')));
+ const invalid=frame(ray());
+ invalid.coverage.sensorModels[0].beamModel.horizontalFullAngleDeg=0;
+ assert.ok(perception.validateFrame(invalid).some(message=>message.includes('beamModel')));
+});
