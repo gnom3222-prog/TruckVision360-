@@ -2080,6 +2080,17 @@ test('changing a declared sensor extrinsic invalidates the previous perception s
  assert.equal(second.ok,true);
  assert.equal(second.sceneUnchanged,false,'a changed sensor mounting position must alter the perception scene signature');
  assert.equal(second.updateAction,'coverage-or-obstacle-map-changed-route-invalidated');
+
+ simulator.advanceTime(100);
+ const changedFov=completeCoverage(now+200);
+ changedFov.sensorModels[2].fieldOfView.horizontalDeg=85;
+ changedFov.sensorModels[2].calibration.id='left-camera-recalibration';
+ const third=windowObject.TruckVisionSetPerceptionFrame({
+  ...firstFrame,frameId:'extrinsics-stream-003',timestamp:now+200,coverage:changedFov
+ });
+ assert.equal(third.ok,true);
+ assert.equal(third.sceneUnchanged,false,'a changed FOV or calibration identity must invalidate the previous scene signature');
+ assert.equal(third.updateAction,'coverage-or-obstacle-map-changed-route-invalidated');
 });
 
 test('live route range uses the direction-specific sectors around the tractor rear axle reference',()=>{
