@@ -219,7 +219,7 @@ test('three-axle scrub exposure reports peak lateral speed separately for each a
  near(result.maxAbsLateralVelocityByAxle[0],result.maxAbsLateralVelocityByAxle[2],1e-9);
  near(result.maxAbsLateralVelocityByAxle[1],0,1e-9);
  near(result.maxAbsLateralVelocity,Math.max(...result.maxAbsLateralVelocityByAxle),1e-12);
- assert.equal(result.integration,'composite-simpson-4-subintervals');
+ assert.equal(result.integration,'rk4-reconstructed-composite-simpson-8-subintervals');
 });
 
 test('three-axle axle scrub diagnostic preserves asymmetric axle offsets and opposite lateral directions',()=>{
