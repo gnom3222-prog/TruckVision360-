@@ -339,6 +339,7 @@ test('planner worker withholds a first-action recommendation when joint geometry
  const messages=[];
  let onMessage=null;
  let comparisonCalls=0;
+ let switchAtMaximum=true;
  const sandbox={};
  sandbox.self=sandbox;
  sandbox.postMessage=message=>messages.push(message);
@@ -412,8 +413,8 @@ test('planner worker withholds a first-action recommendation when joint geometry
    comparisonCalls++;
    if(comparisonCalls===1)return comparisonFor(actionLeft);
    // Nominal and minimum wheelbase retain the left first action; the maximum
-   // wheelbase sample changes the winner to the right first action.
-   return comparisonFor(comparisonCalls===4?actionRight:actionLeft);
+   // wheelbase sample changes only when switchAtMaximum is enabled.
+   return comparisonFor(comparisonCalls===4&&switchAtMaximum?actionRight:actionLeft);
   },
   createGateObstacles:()=>[],
   inflateConvexPolygon:polygon=>polygon
@@ -453,6 +454,30 @@ test('planner worker withholds a first-action recommendation when joint geometry
  ));
  assert.equal(comparisonCalls,4,
   'one pose-only comparison plus one comparison for each of the three geometry samples');
+
+ // With the same candidate set, a constant winner across all joint samples
+ // may be reported as stable; this remains a finite heuristic comparison.
+ comparisonCalls=0;
+ switchAtMaximum=false;
+ onMessage({data:{id:67,options:{
+  start:{x:0,y:0,psi:0,psiT:0},
+  goal:{x:1,y:0},
+  params:{wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,footprintUncertainty:0},
+  obstacles:[],
+  vehicleParameterBounds:{wheelbase:{min:3.7,max:3.9}},
+  initialPoseUncertainty:{positionX:0.1,positionY:0.1,tractorHeadingDeg:1,trailerHeadingDeg:1},
+  maxCandidatePoseReplayStates:1000,
+  maxJointUncertaintyReplayStates:1000
+ }}});
+ const stableMessage=messages.find(item=>item.id===67&&item.type==='result');
+ assert.ok(stableMessage);
+ assert.equal(stableMessage.result.jointRecommendationSensitivity.status,
+  'stable-across-sampled-joint-geometry-pose-recommendations');
+ assert.equal(stableMessage.result.jointRecommendationSensitivity.stable,true);
+ assert.equal(stableMessage.result.jointRecommendationSensitivity.scenarioWinners.length,51);
+ assert.equal(stableMessage.result.candidateRoutes,undefined,
+  'candidate payload may be compacted only after joint recommendation stability is confirmed');
+ assert.equal(comparisonCalls,4);
 });
 
 
