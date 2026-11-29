@@ -445,6 +445,9 @@
   if(config.timestampBasis!=='unix-epoch-ms'){
    errors.push('coverage.scanSynchronization.timestampBasis должен быть unix-epoch-ms; сравнение независимых часов без преобразования запрещено.');
   }
+  if(!finite(config.frameTimestampUncertaintyMs)||config.frameTimestampUncertaintyMs<0.001||config.frameTimestampUncertaintyMs>250){
+   errors.push('coverage.scanSynchronization.frameTimestampUncertaintyMs должен задавать положительную неопределённость 0,001–250 мс.');
+  }
   if(!finite(config.maxInterSensorSkewMs)||config.maxInterSensorSkewMs<1||config.maxInterSensorSkewMs>250){
    errors.push('coverage.scanSynchronization.maxInterSensorSkewMs должен находиться в диапазоне 1–250 мс.');
   }
@@ -471,6 +474,8 @@
    const sensor=models.get(plane.sensorId);
    if(!sensor||sensor.source!=='lidar'||!sensor.scanModel){
     errors.push(p+'.sensorId должен ссылаться на LiDAR с объявленной scanModel.');
+   }else if(!finite(sensor.timestampUncertaintyMs)||sensor.timestampUncertaintyMs<0.001||sensor.timestampUncertaintyMs>250){
+    errors.push(p+'.sensorId должен объявлять timestampUncertaintyMs в диапазоне 0,001–250 мс.');
    }
   });
   return errors;
@@ -566,6 +571,7 @@
     fieldOfView:{horizontalDeg:model.fieldOfView.horizontalDeg,verticalDeg:model.fieldOfView.verticalDeg},
     beamModel:model.beamModel?{...model.beamModel}:null,
     scanModel:model.scanModel?{...model.scanModel}:null,
+    timestampUncertaintyMs:finite(model.timestampUncertaintyMs)?model.timestampUncertaintyMs:null,
     calibration:{id:model.calibration.id,method:model.calibration.method,status:model.calibration.status}
    })).sort((a,b)=>a.id.localeCompare(b.id)),
    sensorExtrinsicsDeclared:true,sensorExtrinsicsVerified:false,
@@ -869,6 +875,7 @@
    presentRequiredPlaneCount:0,missingRequiredPlaneCount:0,staleRequiredScanCount:0,
    interSensorSkewIssueCount:0,interPlaneSkewIssueCount:0,
    maxInterSensorSkewMsObserved:null,maxInterPlaneSkewMsObserved:null,
+   maxInterSensorSkewUpperBoundMsObserved:null,maxInterPlaneSkewUpperBoundMsObserved:null,
    maxRequiredScanAgeMsObserved:null,planes:[],pairs:[],
    scanSynchronizationVerified:false,
    note:'Сравнение метаданных текущих сканов использует объявленный общий домен времени; оно не подтверждает аппаратную синхронизацию часов или физическую одновременность измерений.'
@@ -888,19 +895,25 @@
    const sensor=models.get(required.sensorId);
    const midpoint=(scan.firstTimestamp+scan.lastTimestamp)/2;
    const age=finite(frameTimestamp)?frameTimestamp-scan.lastTimestamp:null;
-   const stale=age!==null&&finite(sensor&&sensor.scanModel&&sensor.scanModel.maxScanAgeMs)&&
-    age>sensor.scanModel.maxScanAgeMs;
-   const future=age!==null&&age< -1;
+   const sensorTimeUncertainty=sensor.timestampUncertaintyMs;
+   const totalAgeUncertainty=sensorTimeUncertainty+config.frameTimestampUncertaintyMs;
+   const ageLowerBound=age===null?null:age-totalAgeUncertainty;
+   const ageUpperBound=age===null?null:age+totalAgeUncertainty;
+   const stale=ageUpperBound!==null&&finite(sensor&&sensor.scanModel&&sensor.scanModel.maxScanAgeMs)&&
+    ageUpperBound>sensor.scanModel.maxScanAgeMs;
+   const future=ageLowerBound!==null&&ageLowerBound< -1;
    if(stale)base.staleRequiredScanCount++;
-   if(age!==null)base.maxRequiredScanAgeMsObserved=base.maxRequiredScanAgeMsObserved===null?
-    age:Math.max(base.maxRequiredScanAgeMsObserved,age);
+   if(ageUpperBound!==null)base.maxRequiredScanAgeMsObserved=base.maxRequiredScanAgeMsObserved===null?
+    ageUpperBound:Math.max(base.maxRequiredScanAgeMsObserved,ageUpperBound);
    const planeStatus=stale?'stale':future?'future-timestamp':'present';
    const entry={
     sensorId:required.sensorId,scanPlaneId:required.scanPlaneId,
     scanId:scan.scanId,scanOrdinal:scan.scanOrdinal,
     firstTimestamp:scan.firstTimestamp,lastTimestamp:scan.lastTimestamp,
-    midpointTimestamp:midpoint,scanAgeMs:age,status:planeStatus,
-    currentScanCount:matches.length,temporalStatus:scan.temporalStatus
+    midpointTimestamp:midpoint,scanAgeMs:age,
+    timestampUncertaintyMs:sensorTimeUncertainty,
+    ageLowerBoundMs:ageLowerBound,ageUpperBoundMs:ageUpperBound,
+    status:planeStatus,currentScanCount:matches.length,temporalStatus:scan.temporalStatus
    };
    base.planes.push(entry);
    base.presentRequiredPlaneCount++;
@@ -911,22 +924,29 @@
     const a=entries[left],b=entries[right];
     const sameSensor=a.sensorId===b.sensorId;
     const skew=Math.abs(a.midpointTimestamp-b.midpointTimestamp);
+    const timestampUncertaintyBound=a.timestampUncertaintyMs+b.timestampUncertaintyMs;
+    const skewUpperBound=skew+timestampUncertaintyBound;
     const allowed=sameSensor?config.maxInterPlaneSkewMs:config.maxInterSensorSkewMs;
-    const warning=skew>allowed?'skew-exceeded':null;
+    const warning=skewUpperBound>allowed?'skew-exceeded':null;
     if(sameSensor){
      base.maxInterPlaneSkewMsObserved=base.maxInterPlaneSkewMsObserved===null?
       skew:Math.max(base.maxInterPlaneSkewMsObserved,skew);
+     base.maxInterPlaneSkewUpperBoundMsObserved=base.maxInterPlaneSkewUpperBoundMsObserved===null?
+      skewUpperBound:Math.max(base.maxInterPlaneSkewUpperBoundMsObserved,skewUpperBound);
      if(warning)base.interPlaneSkewIssueCount++;
     }else{
      base.maxInterSensorSkewMsObserved=base.maxInterSensorSkewMsObserved===null?
       skew:Math.max(base.maxInterSensorSkewMsObserved,skew);
+     base.maxInterSensorSkewUpperBoundMsObserved=base.maxInterSensorSkewUpperBoundMsObserved===null?
+      skewUpperBound:Math.max(base.maxInterSensorSkewUpperBoundMsObserved,skewUpperBound);
      if(warning)base.interSensorSkewIssueCount++;
     }
     base.pairs.push({
      first:{sensorId:a.sensorId,scanPlaneId:a.scanPlaneId,scanId:a.scanId},
      second:{sensorId:b.sensorId,scanPlaneId:b.scanPlaneId,scanId:b.scanId},
      comparison:sameSensor?'same-sensor-planes':'different-sensors',
-     midpointSkewMs:skew,maxAllowedSkewMs:allowed,warnings:warning?[warning]:[]
+     midpointSkewMs:skew,timestampUncertaintyBoundMs:timestampUncertaintyBound,
+     skewUpperBoundMs:skewUpperBound,maxAllowedSkewMs:allowed,warnings:warning?[warning]:[]
     });
    }
   }
