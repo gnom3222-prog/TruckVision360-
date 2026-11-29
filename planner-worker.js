@@ -188,13 +188,18 @@ self.addEventListener('message',event=>{
    routeEntries.push(entry);
    return entry;
   };
-  if(Array.isArray(result.candidateRoutes)){
-   result.candidateRoutes.forEach((candidate,index)=>{
-    if(!candidate||candidate.initialPoseSensitivity?.ok!==true)return;
-    addRouteEntry(candidate,candidate.states,
-     candidate.index===result.selectedCandidate||candidate.states===result.states,
-     'candidate-'+(candidate.index??index));
-   });
+  const jointRouteSourceKeys=result.reason==='uncertainty-sensitive-start'?
+   ['conservativeCandidateRoutes']:['candidateRoutes'];
+  for(const key of jointRouteSourceKeys){
+   if(Array.isArray(result[key])){
+    result[key].forEach((candidate,index)=>{
+     if(!candidate||candidate.initialPoseSensitivity?.ok!==true)return;
+     addRouteEntry(candidate,candidate.states,
+      result.ok&&key==='candidateRoutes'&&
+       (candidate.index===result.selectedCandidate||candidate.states===result.states),
+      key+'-'+(candidate.index??index));
+    });
+   }
   }
   let selectedRouteEntry=routeEntries.find(entry=>entry.selected)||null;
   if(result.ok&&Array.isArray(result.states)&&result.states.length>=2&&!selectedRouteEntry){
@@ -377,7 +382,8 @@ self.addEventListener('message',event=>{
     if(entry.candidate)entry.candidate.jointUncertaintyCoverage=result.jointUncertaintyCoverage;
    });
   }else if(!parameterScenariosComplete||
-    (!result.ok&&(result.reason!=='ambiguous-start'||routeEntries.length===0))){
+    (!result.ok&&
+     (!['ambiguous-start','uncertainty-sensitive-start'].includes(result.reason)||routeEntries.length===0))){
    const unavailable=makeJointNotEvaluated(
     !parameterScenariosComplete?'parameter-scenarios-incomplete':
      result.reason==='ambiguous-start'?'candidate-routes-unavailable':'base-plan-not-successful',
@@ -628,9 +634,9 @@ self.addEventListener('message',event=>{
     return jointReplanNotAssessed('parameter-scenarios-incomplete',
      'Повторная оптимизация не выполнена: конечный набор геометрических сценариев неполон.');
    }
-   if(!result.ok&&result.reason!=='ambiguous-start'){
+   if(!result.ok&&!['ambiguous-start','uncertainty-sensitive-start'].includes(result.reason)){
     return jointReplanNotAssessed('base-plan-unavailable',
-     'Повторная оптимизация не выполнена: исходный поиск не завершился допустимым маршрутом или полным набором неоднозначных кандидатов.');
+     'Повторная оптимизация не выполнена: исходный поиск не завершился допустимым маршрутом или полным набором кандидатных вариантов.');
    }
    if(routeEntries.length===0){
     return jointReplanNotAssessed('candidate-routes-unavailable',
@@ -1024,10 +1030,12 @@ self.addEventListener('message',event=>{
    recommendation:result.jointReplanSensitivity?.recommendation||null,
    note:result.jointReplanSensitivity?.note||'Повторная оптимизация совместных сценариев не подтверждена.'
   };
-  if(Array.isArray(result.candidateRoutes)){
-   result.candidateRoutes=result.candidateRoutes.map(candidate=>candidate?{
-    ...candidate,jointReplanSensitivity:jointReplanSummary
-   }:candidate);
+  for(const key of ['candidateRoutes','conservativeCandidateRoutes']){
+   if(Array.isArray(result[key])){
+    result[key]=result[key].map(candidate=>candidate?{
+     ...candidate,jointReplanSensitivity:jointReplanSummary
+    }:candidate);
+   }
   }
 
   if(result.jointUncertaintyCoverage&&typeof result.jointUncertaintyCoverage==='object'){
