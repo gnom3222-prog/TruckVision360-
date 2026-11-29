@@ -360,8 +360,9 @@ window.TruckVisionSetPerceptionFrame=frame=>{
    ' · лучи LiDAR: '+rayEvidence.rayCount+' (возвраты: '+rayEvidence.hitRayCount+', no-return: '+rayEvidence.noReturnRayCount+'); импульсов: '+rayEvidence.pulseCount+'; multi-return: '+rayEvidence.multiReturnPulseCount+'; оболочка пучка рассчитана по объявленной расходимости, но не подтверждена; свободная площадь не подтверждена';
  const scanSampling=rayEvidence&&rayEvidence.scanSampling;
  const scanSamplingText=!scanSampling||scanSampling.status==='not-assessed'?
-  ' · угловая выборка скана LiDAR не оценена: отсутствует scanId/scanModel':
-  ' · угловые сканы LiDAR: '+scanSampling.scanCount+'; сканов с превышенным промежутком: '+scanSampling.excessiveGapScanCount+'; недостаточно уникальных направлений: '+scanSampling.insufficientSampleScanCount+'; плотность выборки не подтверждает свободную площадь';
+  ' · угловая выборка скана LiDAR не оценена: отсутствует scanId/scanModel/scanSequenceIndex':
+  ' · угловые сканы LiDAR: '+scanSampling.scanCount+'; сканов с превышенным промежутком: '+scanSampling.excessiveGapScanCount+'; недостаточно уникальных направлений: '+scanSampling.insufficientSampleScanCount+
+  '; временные несоответствия: '+(scanSampling.temporalIssueScanCount||0)+' ('+(scanSampling.temporalStatus||'not-assessed')+'); временная целостность и свободная площадь не подтверждены';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
   perceptionLastUpdateAction==='freshness-refreshed-no-route'?
@@ -383,7 +384,8 @@ window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary
    scanSampling:perceptionObjectVisibilitySummary.lidarRayEvidence.scanSampling?{
     ...perceptionObjectVisibilitySummary.lidarRayEvidence.scanSampling,
     scans:(perceptionObjectVisibilitySummary.lidarRayEvidence.scanSampling.scans||[]).map(scan=>({...scan,
-     largestGap:scan.largestGap?{...scan.largestGap}:null
+     largestGap:scan.largestGap?{...scan.largestGap}:null,
+     temporalWarnings:[...(scan.temporalWarnings||[])]
     }))
    }:null,
    rays:perceptionObjectVisibilitySummary.lidarRayEvidence.rays.map(ray=>({...ray,
