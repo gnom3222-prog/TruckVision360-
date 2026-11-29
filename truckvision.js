@@ -299,6 +299,7 @@ window.TruckVisionSetPerceptionFrame=frame=>{
  const nextSceneSignature=perceptionSceneSignatureFor(converted,nextCoverageSummary,frame.coverage);
  const hadFreshFrame=perceptionModeActive&&!perceptionFrameStale&&perceptionFrameTimestamp>0&&
   !!perceptionVehiclePose&&!!perceptionCoverageSummary;
+ const hadRouteBeforeRefresh=Array.isArray(plannedRoute)&&plannedRoute.length>=2&&!!routeAssessment;
  const poseLocationChanged=!hadFreshFrame||
   !Object.is(perceptionVehiclePose.x,nextPose.x)||!Object.is(perceptionVehiclePose.y,nextPose.y)||
   !Object.is(perceptionVehiclePose.heading,nextPose.heading)||
@@ -324,18 +325,21 @@ window.TruckVisionSetPerceptionFrame=frame=>{
    'coverage-or-obstacle-map-changed-route-invalidated';
   invalidateRouteForSettingsChange();
  }else{
-  perceptionLastUpdateAction='freshness-refreshed-route-preserved';
+  perceptionLastUpdateAction=hadRouteBeforeRefresh?
+   'freshness-refreshed-route-preserved':'freshness-refreshed-no-route';
  }
  const coverageText=perceptionCoverageSummary?
   ' · заявлено 360° / ≥'+perceptionCoverageSummary.declaredMaximumRangeM.toFixed(1)+' м · ближняя зона от '+perceptionCoverageSummary.minimumDetectionRangeM.toFixed(2)+' м · аппаратная полнота не подтверждена':'';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
-  ' · поза или карта изменились; прежний маршрут аннулирован';
+  perceptionLastUpdateAction==='freshness-refreshed-no-route'?
+   ' · поток обновлён без изменения карты; маршрут ещё не построен':
+   ' · поза или карта изменились; прежний маршрут аннулирован';
  updatePerceptionStatus('Датчики передали '+converted.length+' объектов · кадр '+frame.frameId+' · '+frame.objects.map(o=>o.source).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+coverageText+streamText);
  draw();
  return {ok:true,accepted:converted.length,frameId:perceptionFrameId,
-  routePreserved:perceptionLastUpdateAction==='freshness-refreshed-route-preserved',
-  updateAction:perceptionLastUpdateAction};
+  routePreserved:hadRouteBeforeRefresh&&perceptionLastUpdateAction==='freshness-refreshed-route-preserved',
+  sceneUnchanged:!sceneChanged,updateAction:perceptionLastUpdateAction};
 };
 window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary?{
  ...perceptionCoverageSummary,sources:[...perceptionCoverageSummary.sources],sensorIds:[...perceptionCoverageSummary.sensorIds],
