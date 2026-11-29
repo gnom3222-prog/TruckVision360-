@@ -518,7 +518,7 @@ self.addEventListener('message',event=>{
      const firstTurnDistanceTolerance=options.firstTurnDistanceTolerance??0.25;
      const sameAction=(a,b)=>{
       if(!a||!b)return a===b;
-      const fields=['initialGear','firstTurn','firstTurnGear','tractorYawDirection','firstTurnAfterGearChange'];
+      const fields=['initialGear','firstTurn','steeringWheelDirection','firstTurnGear','tractorYawDirection','firstTurnAfterGearChange'];
       if(fields.some(field=>(a[field]??null)!==(b[field]??null)))return false;
       const da=Number.isFinite(a.firstTurnDistance)?a.firstTurnDistance:null;
       const db=Number.isFinite(b.firstTurnDistance)?b.firstTurnDistance:null;
@@ -690,7 +690,7 @@ self.addEventListener('message',event=>{
    const normalizeAngle=value=>Math.atan2(Math.sin(value),Math.cos(value));
    const sameAction=(a,b)=>{
     if(!a||!b)return a===b;
-    const fields=['initialGear','firstTurn','firstTurnGear','tractorYawDirection','firstTurnAfterGearChange'];
+    const fields=['initialGear','firstTurn','steeringWheelDirection','firstTurnGear','tractorYawDirection','firstTurnAfterGearChange'];
     if(fields.some(field=>(a[field]??null)!==(b[field]??null)))return false;
     const da=Number.isFinite(a.firstTurnDistance)?a.firstTurnDistance:null;
     const db=Number.isFinite(b.firstTurnDistance)?b.firstTurnDistance:null;
