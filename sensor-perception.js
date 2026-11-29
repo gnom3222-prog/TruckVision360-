@@ -768,9 +768,17 @@
    pulseCount:scan.pulseCount,firstSequenceIndex:scan.firstSequenceIndex,lastSequenceIndex:scan.lastSequenceIndex
   },true));
   const pairs=[];
-  let issueCount=0,missingScanCount=0,maxGap=null,unpairedGroupCount=0;
+  let issueCount=0,missingScanCount=0,maxGap=null,unpairedGroupCount=0,missingCurrentScanGroupCount=0;
   for(const records of groups.values()){
    records.sort((a,b)=>a.scanOrdinal-b.scanOrdinal);
+   if(!records.some(record=>record.current)){
+    // Historical transitions cannot establish freshness for a sensor plane
+    // that did not contribute a scan to the current frame.
+    missingCurrentScanGroupCount++;
+    issueCount++;
+    unpairedGroupCount++;
+    continue;
+   }
    if(records.length<2){unpairedGroupCount++;continue;}
    const sensor=Array.isArray(coverage.sensorModels)?
     coverage.sensorModels.find(model=>model&&model.id===records[0].sensorId):null;
@@ -800,7 +808,7 @@
   }
   const pairCount=pairs.length;
   const status=issueCount?'inter-scan-discontinuity':pairCount?'within-declared-inter-scan-limits':'not-assessed-no-predecessor';
-  return {...base,status,assessed:pairCount>0,pairCount,issueCount,missingScanCount,maxInterScanGapMsObserved:maxGap,pairs,unpairedGroupCount};
+  return {...base,status,assessed:pairCount>0,pairCount,issueCount,missingScanCount,maxInterScanGapMsObserved:maxGap,pairs,unpairedGroupCount,missingCurrentScanGroupCount};
  }
  function assessLidarScanSampling(coverage,rays,frameTimestamp){
   const notAssessed={
