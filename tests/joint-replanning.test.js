@@ -159,6 +159,7 @@ test('planner worker re-optimizes every sampled joint geometry-pose scenario and
  assert.equal(sensitivity.plannedScenarioCount,34);
  assert.equal(sensitivity.completedScenarioCount,34);
  assert.equal(sensitivity.plannedCandidateSearches,170);
+ assert.equal(sensitivity.attemptedCandidateSearches,170);
  assert.equal(sensitivity.completedCandidateSearches,170);
  assert.equal(sensitivity.scenarioResults.length,34);
  assert.equal(sensitivity.expanded,340);
