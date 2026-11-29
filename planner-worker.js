@@ -608,7 +608,8 @@ self.addEventListener('message',event=>{
    poseScenarioCountPerGeometry:jointPoseScenarioCount,
    plannedScenarioCount:jointCoverageRequired&&parameterScenariosComplete?
     geometryScenarios.length*jointPoseScenarioCount:0,
-   completedScenarioCount:0,plannedCandidateSearches:0,completedCandidateSearches:0,
+   completedScenarioCount:0,plannedCandidateSearches:0,
+   attemptedCandidateSearches:0,completedCandidateSearches:0,
    expanded:0,maxJointReplanExpansions:null,perCandidateMaxExpansions:null,
    replanningAttempted:false,replanningIncluded:false,replanningComplete:false,
    continuousBoundVerified:false,globalOptimalityVerified:false,
@@ -691,7 +692,7 @@ self.addEventListener('message',event=>{
      Math.abs(da-db)<=(options.firstTurnDistanceTolerance??0.25)+1e-9;
    };
    const scenarioResults=[],changedScenarios=[],ambiguousScenarios=[],noFeasibleScenarios=[],incompleteScenarios=[];
-   let completedScenarioCount=0,completedCandidateSearches=0,totalExpanded=0;
+   let completedScenarioCount=0,attemptedCandidateSearches=0,completedCandidateSearches=0,totalExpanded=0;
    let feasibleCandidateCount=0,anySingleCandidate=false,nominalAction=null;
    let nominalComparisonStatus=null,stopped=false;
    const requiredGoalOptions={
@@ -759,16 +760,19 @@ self.addEventListener('message',event=>{
      }
      const scenarioExpanded=Number.isFinite(planned?.expanded)?planned.expanded:0;
      totalExpanded+=scenarioExpanded;
-     completedCandidateSearches+=Number(planned?.candidatesAttempted)||0;
+     const scenarioCandidateSearches=Number(planned?.candidatesAttempted)||0;
+     attemptedCandidateSearches+=scenarioCandidateSearches;
      if(planned?.reason==='search-incomplete'){
       incompleteScenarios.push({
        geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
        reason:'search-incomplete',expanded:scenarioExpanded,
+       attemptedCandidateSearches:scenarioCandidateSearches,
        incompleteActions:planned.incompleteActions||[]
       });
       stopped=true;
       break;
      }
+     completedCandidateSearches+=scenarioCandidateSearches;
      const rawCandidates=Array.isArray(planned?.candidateRoutes)?planned.candidateRoutes:[];
      if(!rawCandidates.length){
       if(planned?.reason==='ambiguous-start'||planned?.reason==='candidate-comparison-failed'||
@@ -998,7 +1002,7 @@ self.addEventListener('message',event=>{
     poseScenarioCountPerGeometry:poseDefinitions.length,
     plannedScenarioCount,completedScenarioCount,
     plannedCandidateSearches:plannedScenarioCount*5,
-    completedCandidateSearches,
+    attemptedCandidateSearches,completedCandidateSearches,
     feasibleCandidateCount,expanded:totalExpanded,
     maxArticulationDegrees,
     maxJointReplanExpansions:configuredBudget,
