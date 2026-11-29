@@ -3005,7 +3005,20 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
   const axleScrubSummaryText=m.axleScrubIntegratedExposureComplete===true&&
    Number.isFinite(m.maxAxleScrubSpeed)&&Array.isArray(m.axleScrubSpeedByAxle)&&
    Array.isArray(m.axleScrubTravelByAxle)&&Number.isFinite(m.axleScrubTravelProxy)?
-   ''+axleScrubSummaryText+'; выборочные траектории колёс трёх осей (центр/левое/правое, м): '+m.wheelTrackSummary.map(item=>'ось '+item.axleIndex+' '+item.centerDistance.toFixed(2)+'/'+item.leftWheelDistance.toFixed(2)+'/'+item.rightWheelDistance.toFixed(2)+'; внутренняя сторона '+item.innerSideSummary+'; max разница внешнего и внутреннего колеса на сегменте '+item.maxOuterMinusInnerPerSample.toFixed(3)).join('; ')+'; отдельные траектории покрышек: '+tireTrajectorySummaryText(m)+'; длины групп — хорды между узлами маршрута, не непрерывная оценка; минимальный зазор до тестовых препятствий '+
+   'геометрический индикатор боковой скорости крайних осей при расчётной скорости 0,7 м/с '+
+    m.maxAxleScrubSpeed.toFixed(3)+' м/с; по осям (передняя/средняя/задняя): '+
+    m.axleScrubSpeedByAxle.map(value=>value.toFixed(3)).join('/')+' м/с; накопленный proxy по осям: '+
+    m.axleScrubTravelByAxle.map(value=>value.toFixed(2)).join('/')+' м; суммарный proxy '+
+    m.axleScrubTravelProxy.toFixed(2)+' м (не модель шин; база длины сегмента: '+
+    (m.axleScrubDistanceMethod==='rk4-reconstructed-planner-stepDistance'?'RK4-реконструкция по stepDistance':
+     m.axleScrubDistanceMethod==='no-segments'?'маршрут без перемещения':'не подтверждена')+')':
+   'геометрический индикатор бокового перемещения трёхосной тележки не оценён полностью; '+
+    (Number.isFinite(m.axleScrubSegmentsWithoutKinematicEstimate)?m.axleScrubSegmentsWithoutKinematicEstimate:'неизвестное число')+
+    ' сегментов без подтверждённой RK4-реконструкции, полный итог и максимум не выводятся';
+  $('difficultyAdvice').textContent=
+   'Сложность: '+m.level+'. Причины: '+m.reasons.join('; ')+
+   '. Максимальный угол сочленения '+m.maxBeta.toFixed(1)+'°; '+articulationPeakText+'; конечная ошибка курса '+m.finalHeadingErrorDeg.toFixed(1)+
+   '°; конечный угол тягач–полуприцеп '+m.finalArticulationDeg.toFixed(1)+'°; '+axleScrubSummaryText+'; выборочные траектории колёс трёх осей (центр/левое/правое, м): '+m.wheelTrackSummary.map(item=>'ось '+item.axleIndex+' '+item.centerDistance.toFixed(2)+'/'+item.leftWheelDistance.toFixed(2)+'/'+item.rightWheelDistance.toFixed(2)+'; внутренняя сторона '+item.innerSideSummary+'; max разница внешнего и внутреннего колеса на сегменте '+item.maxOuterMinusInnerPerSample.toFixed(3)).join('; ')+'; отдельные траектории покрышек: '+tireTrajectorySummaryText(m)+'; длины групп — хорды между узлами маршрута, не непрерывная оценка; минимальный зазор до тестовых препятствий '+
    (Number.isFinite(m.clearance)?m.clearance.toFixed(2)+' м':'не определён')+
    '; ближайшая проверенная часть автопоезда: '+closestLocationText+
    '; нижняя оценка между узлами '+(Number.isFinite(m.clearanceLowerBound)?m.clearanceLowerBound.toFixed(2)+' м':'не ограничена')+
