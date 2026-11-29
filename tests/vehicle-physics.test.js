@@ -294,6 +294,8 @@ test('three-axle scrub exposure rejects inconsistent step distances and withhold
  assert.equal(mismatched.segmentsWithoutKinematicEstimate,1);
  assert.equal(mismatched.segmentDiagnostics[0].status,'kinematic-endpoint-mismatch');
  assert.equal(mismatched.totalAbsoluteLateralTravel,null);
+ assert.equal(mismatched.maxAbsLateralVelocity,null);
+ assert.equal(mismatched.maxAbsLateralVelocityByAxle,null);
 });
 
 test('Simpson axle exposure converges on a coarse curved path against a fine reference',()=>{
