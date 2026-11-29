@@ -252,14 +252,22 @@ function perceptionPoseFromFrame(frame){
   trailerHeadingUncertaintyDeg:frame.trailerPose.headingUncertaintyDeg
  };
 }
-function perceptionSceneSignatureFor(obstacles,summary){
+function perceptionSceneSignatureFor(obstacles,summary,coverage){
  const objects=obstacles.map(obstacle=>({
   id:obstacle.id,source:obstacle.source,confidence:obstacle.confidence,
   polygon:obstacle.polygon,zMin:obstacle.zMin??null,zMax:obstacle.zMax??null,
   zUncertainty:obstacle.zUncertainty??null
  })).sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+ const sectors=(coverage.sectors||[]).map(sector=>({
+  startDeg:sector.startDeg,endDeg:sector.endDeg,
+  minRangeM:sector.minRangeM,maxRangeM:sector.maxRangeM,
+  source:sector.source,sensorIds:[...sector.sensorIds].sort(),
+  health:sector.health,occluded:sector.occluded
+ })).sort((a,b)=>a.startDeg-b.startDeg||a.endDeg-b.endDeg);
  return JSON.stringify({
-  coverage:{
+  coordinateFrame:coverage.coordinateFrame,complete:coverage.complete,
+  blindZones:coverage.blindZones,sectors,
+  summary:{
    sectorCount:summary.sectorCount,
    minimumDetectionRangeM:summary.minimumDetectionRangeM,
    declaredMaximumRangeM:summary.declaredMaximumRangeM,
@@ -286,7 +294,7 @@ window.TruckVisionSetPerceptionFrame=frame=>{
  catch(error){return rejectPerceptionFrame([error.message||'Не удалось преобразовать координаты.']);}
  const nextPose=perceptionPoseFromFrame(frame);
  const nextCoverageSummary=perception.coverageSummary(frame.coverage);
- const nextSceneSignature=perceptionSceneSignatureFor(converted,nextCoverageSummary);
+ const nextSceneSignature=perceptionSceneSignatureFor(converted,nextCoverageSummary,frame.coverage);
  const hadFreshFrame=perceptionModeActive&&!perceptionFrameStale&&perceptionFrameTimestamp>0&&
   !!perceptionVehiclePose&&!!perceptionCoverageSummary;
  const poseLocationChanged=!hadFreshFrame||
@@ -306,7 +314,7 @@ window.TruckVisionSetPerceptionFrame=frame=>{
  perceptionCoverageSummary=nextCoverageSummary;
  perceptionVehiclePose=nextPose;
  perceptionSceneSignature=nextSceneSignature;
- if(!hadFreshFrame||poseLocationChanged)syncSimulatorPoseFromPerception(frame);
+ if(!hadFreshFrame||poseLocationChanged||poseBoundsChanged||sceneChanged)syncSimulatorPoseFromPerception(frame);
  if(!hadFreshFrame||poseLocationChanged||poseBoundsChanged||sceneChanged){
   perceptionLastUpdateAction=!hadFreshFrame?'initial-live-frame-route-invalidated':
    poseLocationChanged?'vehicle-or-trailer-pose-changed-route-invalidated':
