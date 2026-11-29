@@ -220,3 +220,52 @@ test('live frame requires a bounded tractor rear-axle pose and measured trailer 
  unboundedTrailer.trailerPose.headingUncertaintyDeg=0;
  assert.ok(perception.validateFrame(unboundedTrailer).some(e=>e.includes('trailerPose.headingUncertaintyDeg')));
 });
+
+
+test('screens detected objects against declared horizontal sensor FOV without claiming hardware visibility',()=>{
+ const f=frame({objects:[{
+  id:'front-object',type:'pallet',pose:{x:10,y:0,heading:0},
+  dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar']
+ }]});
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const result=perception.assessObjectVisibility(f);
+ assert.equal(result.status,'horizontal-fov-consistent');
+ assert.equal(result.assessedObjectCount,1);
+ assert.equal(result.possibleHorizontalFovCount,1);
+ assert.equal(result.objects[0].status,'possible-horizontal-fov-overlap');
+ assert.ok(result.objects[0].centerWithinHorizontalFov.includes('front-lidar'));
+ assert.equal(result.verticalFovAssessed,false);
+ assert.equal(result.physicalVisibilityVerified,false);
+});
+
+test('flags a detected object outside the selected sensor declared horizontal FOV',()=>{
+ const f=frame({objects:[{
+  id:'side-object',type:'pallet',pose:{x:0,y:10,heading:0},
+  dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar']
+ }]});
+ const result=perception.assessObjectVisibility(f);
+ assert.equal(result.objects[0].status,'outside-declared-horizontal-fov');
+ assert.equal(result.outsideDeclaredHorizontalFovCount,1);
+ assert.equal(result.physicalVisibilityVerified,false);
+});
+
+test('reports possible plan-view occlusion but does not claim 3D occlusion proof',()=>{
+ const f=frame({objects:[
+  {id:'target',type:'pallet',pose:{x:10,y:0,heading:0},
+   dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar']},
+  {id:'blocker',type:'wall',pose:{x:6,y:0,heading:0},
+   dimensions:{length:1,width:2},confidence:0.99,source:'fused'}
+ ]});
+ const result=perception.assessObjectVisibility(f);
+ const target=result.objects.find(item=>item.id==='target');
+ assert.equal(target.status,'potentially-occluded-in-plan-view');
+ assert.deepEqual(target.potentialPlanarOccluders,['blocker']);
+ assert.equal(result.occlusionAssessment,'2d-plan-view-only; height-overlap-and-true-3d-occlusion-not-assessed');
+ assert.equal(result.verticalFovAssessed,false);
+});
+
+test('validates optional per-object sensor provenance identifiers',()=>{
+ const f=frame();
+ f.objects[0].sensorIds=['missing-sensor'];
+ assert.ok(perception.validateFrame(f).some(error=>error.includes('неизвестный датчик')));
+});
