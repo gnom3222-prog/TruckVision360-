@@ -962,12 +962,12 @@
  }
  function assessLidarScanSampling(coverage,rays,frameTimestamp){
   const emptySynchronization=assessScanSynchronization(coverage,[],frameTimestamp);
-  const declaredScanSensorCount=new Set((Array.isArray(coverage&&coverage.sensorModels)?coverage.sensorModels:[])
+  const emptyDeclaredScanSensorCount=new Set((Array.isArray(coverage&&coverage.sensorModels)?coverage.sensorModels:[])
    .filter(model=>model&&model.source==='lidar'&&model.scanModel).map(model=>model.id)).size;
   const emptyRouteBlockReasons=emptySynchronization.configured&&
    emptySynchronization.status!=='within-declared-synchronization-limits'?
    ['scan-synchronization-'+emptySynchronization.status]:
-   !emptySynchronization.configured&&declaredScanSensorCount>1?
+   !emptySynchronization.configured&&emptyDeclaredScanSensorCount>1?
     ['lidar-multi-sensor-synchronization-not-declared']:[];
 
   const notAssessed={
