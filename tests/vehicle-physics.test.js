@@ -263,6 +263,22 @@ test('three-axle scrub exposure requires a planner step distance and an RK4-cons
  assert.ok(plannerPath.totalAbsoluteLateralTravel>0);
 });
 
+test('three-axle scrub exposure uses signed reverse speed for axle lateral velocity',()=>{
+ const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
+ const start={x:0,y:0,psi:0,psiT:0,gear:-1,steer:0.18,stepDistance:0};
+ const stepDistance=0.5;
+ const end=physics.rk4(start,-1,0.18,stepDistance,p);
+ const result=physics.trailerAxleScrubExposure([start,{...end,gear:-1,steer:0.18,stepDistance}],p,0.7);
+ const expectedFractions=[0,0.125,0.25,0.375,0.5,0.625,0.75,0.875,1];
+ const expectedMax=Math.max(...expectedFractions.map(fraction=>{
+  const state=physics.rk4(start,-1,0.18,stepDistance*fraction,p);
+  const diagnostic=physics.trailerAxleDiagnostics(state,-0.7,0.18,p);
+  return Math.max(...diagnostic.axles.map(axle=>Math.abs(axle.lateralVelocity)));
+ }));
+ assert.equal(result.integratedExposureComplete,true);
+ assert.ok(Math.abs(result.maxAbsLateralVelocity-expectedMax)<1e-12);
+});
+
 test('three-axle scrub exposure does not infer omitted gear or steering controls',()=>{
  const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
  const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
