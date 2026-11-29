@@ -442,8 +442,8 @@
   if(typeof config.clockDomainId!=='string'||!config.clockDomainId.trim()||config.clockDomainId.length>128){
    errors.push('coverage.scanSynchronization.clockDomainId должен явно задавать общий домен часов до 128 символов.');
   }
-  if(config.timestampBasis!=='fusion-monotonic-ms'){
-   errors.push('coverage.scanSynchronization.timestampBasis должен быть fusion-monotonic-ms; сравнение независимых часов без преобразования запрещено.');
+  if(config.timestampBasis!=='unix-epoch-ms'){
+   errors.push('coverage.scanSynchronization.timestampBasis должен быть unix-epoch-ms; сравнение независимых часов без преобразования запрещено.');
   }
   if(!finite(config.maxInterSensorSkewMs)||config.maxInterSensorSkewMs<1||config.maxInterSensorSkewMs>250){
    errors.push('coverage.scanSynchronization.maxInterSensorSkewMs должен находиться в диапазоне 1–250 мс.');
@@ -937,7 +937,7 @@
    base.interSensorSkewIssueCount?'inter-sensor-skew-exceeded':
    base.interPlaneSkewIssueCount?'inter-plane-skew-exceeded':
    'within-declared-synchronization-limits';
-  base.note='Проверяются только обязательные текущие scan-plane сводки в заявленном общем домене fusion-monotonic-ms. Декларация clockDomainId не доказывает аппаратную синхронизацию.';
+  base.note='Проверяются только обязательные текущие scan-plane сводки в заявленном общем домене unix-epoch-ms. Декларация clockDomainId не доказывает аппаратную синхронизацию.';
   return base;
  }
  function assessLidarScanSampling(coverage,rays,frameTimestamp){
