@@ -1958,12 +1958,12 @@ test('PWA v245 keeps the articulated app, perception adapter, planner worker and
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(index,/truckvision\.js\?v=20261129-16/);
- assert.match(index,/sensor-perception\.js\?v=20261129-6/);
+ assert.match(index,/truckvision\.js\?v=20261129-17/);
+ assert.match(index,/sensor-perception\.js\?v=20261129-7/);
  assert.match(app,/planner-worker\.js\?v=20261129-6/);
  assert.match(serviceWorker,/const CACHE = 'truckvision360-v245'/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-16/);
- assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-6/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-17/);
+ assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-7/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-6/);
 });
 
