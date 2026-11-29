@@ -2361,6 +2361,8 @@ test('live route readiness is blocked when required LiDAR sensors are not synchr
  });
  coverage.sensorModels.find(model=>model.id==='front-lidar').scanModel=scanModel('front-scan-model');
  coverage.sensorModels.find(model=>model.id==='rear-lidar').scanModel=scanModel('rear-scan-model');
+ coverage.sensorModels.find(model=>model.id==='front-lidar').timestampUncertaintyMs=1;
+ coverage.sensorModels.find(model=>model.id==='rear-lidar').timestampUncertaintyMs=1;
  const makeScan=(sensorId,scanId,offset)=>[-50,-25,0,25,50].map((azimuthDeg,index)=>({
   id:sensorId+'-ray-'+index,pulseId:sensorId+'-pulse-'+index,
   returnIndex:0,returnCount:1,sensorId,
@@ -2370,13 +2372,13 @@ test('live route readiness is blocked when required LiDAR sensors are not synchr
   scanId,scanPlaneId:'plane-0',scanOrdinal:12,scanSequenceIndex:index
  }));
  coverage.rayEvidence=[
-  ...makeScan('front-lidar','front-current',0),
-  ...makeScan('rear-lidar','rear-current',90)
+  ...makeScan('front-lidar','front-current',10),
+  ...makeScan('rear-lidar','rear-current',100)
  ];
  coverage.scanSynchronization={
   status:'declared',clockDomainId:'smoke-fusion-clock',
   timestampBasis:'unix-epoch-ms',
-  maxInterSensorSkewMs:25,maxInterPlaneSkewMs:15,
+  frameTimestampUncertaintyMs:1,maxInterSensorSkewMs:25,maxInterPlaneSkewMs:15,
   requiredPlanes:[
    {sensorId:'front-lidar',scanPlaneId:'plane-0'},
    {sensorId:'rear-lidar',scanPlaneId:'plane-0'}
@@ -2417,9 +2419,11 @@ test('a change from synchronized to unsynchronized LiDAR data invalidates the pr
  });
  coverage.sensorModels.find(model=>model.id==='front-lidar').scanModel=scanModel('front-scan-model');
  coverage.sensorModels.find(model=>model.id==='rear-lidar').scanModel=scanModel('rear-scan-model');
+ coverage.sensorModels.find(model=>model.id==='front-lidar').timestampUncertaintyMs=1;
+ coverage.sensorModels.find(model=>model.id==='rear-lidar').timestampUncertaintyMs=1;
  coverage.scanSynchronization={
   status:'declared',clockDomainId:'smoke-fusion-clock',
-  timestampBasis:'unix-epoch-ms',maxInterSensorSkewMs:25,maxInterPlaneSkewMs:15,
+  timestampBasis:'unix-epoch-ms',frameTimestampUncertaintyMs:1,maxInterSensorSkewMs:25,maxInterPlaneSkewMs:15,
   requiredPlanes:[
    {sensorId:'front-lidar',scanPlaneId:'plane-0'},
    {sensorId:'rear-lidar',scanPlaneId:'plane-0'}
@@ -2436,13 +2440,13 @@ test('a change from synchronized to unsynchronized LiDAR data invalidates the pr
    rayEvidence:[
     ...[-50,-25,0,25,50].map((azimuthDeg,index)=>({
      id:'front-'+frameId+'-'+index,pulseId:'front-'+frameId+'-pulse-'+index,
-     returnIndex:0,returnCount:1,sensorId:'front-lidar',timestamp:timestamp-40+index*10,
+     returnIndex:0,returnCount:1,sensorId:'front-lidar',timestamp:timestamp-50+index*10,
      azimuthDeg,elevationDeg:0,rangeM:20,rangeUncertaintyM:0.05,angularUncertaintyDeg:0.2,
      returnType:'hit',measurementStatus:'valid',scanId:'front-'+frameId,scanPlaneId:'plane-0',scanOrdinal:12,scanSequenceIndex:index
     })),
     ...[-50,-25,0,25,50].map((azimuthDeg,index)=>({
      id:'rear-'+frameId+'-'+index,pulseId:'rear-'+frameId+'-pulse-'+index,
-     returnIndex:0,returnCount:1,sensorId:'rear-lidar',timestamp:timestamp-40+index*10-rearOffset,
+     returnIndex:0,returnCount:1,sensorId:'rear-lidar',timestamp:timestamp-50+index*10-rearOffset,
      azimuthDeg,elevationDeg:0,rangeM:20,rangeUncertaintyM:0.05,angularUncertaintyDeg:0.2,
      returnType:'hit',measurementStatus:'valid',scanId:'rear-'+frameId,scanPlaneId:'plane-0',scanOrdinal:12,scanSequenceIndex:index
     }))
