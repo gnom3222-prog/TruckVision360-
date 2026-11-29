@@ -1180,6 +1180,7 @@ Acceptance boundary: these checks validate the fusion metadata contract and rout
 - [ ] Pass a planner-generated route whose every segment includes `stepDistance`; confirm each segment reconstructs with the shared RK4 model and `integratedExposureComplete: true`.
 - [ ] Remove `stepDistance` from one segment; confirm `missing-step-distance`, `integratedExposureComplete: false`, and null full-route exposure fields.
 - [ ] Keep a plausible chord shorter than `stepDistance` but alter the endpoint pose so RK4 reconstruction no longer matches; confirm `kinematic-endpoint-mismatch` and no full-route total.
+- [ ] Omit `gear` and `steer` from one segment while retaining a straight-looking endpoint; confirm `missing-control-metadata` and no full-route total.
 - [ ] Confirm any partial sums appear only under `partial*` fields and are not labelled as complete route exposure.
 - [ ] Stub an incomplete scrub diagnostic with `spacingUncertaintyStatus: complete`; confirm route advice reports the metric as not assessed and does not format null maxima or travel totals.
 - [ ] Confirm the diagnostic still labels its result as a rigid-axle-group geometric proxy, not tire slip or tire-force estimation.
