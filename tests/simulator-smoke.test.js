@@ -1658,10 +1658,11 @@ test('virtual playback blocks when initial pose uncertainty is not assessed even
  elements.goalY.value=String(reverse.y);
  elements.goalHeading.value='0';
  await elements.planRoute.onclick();
- elements.alternativeRouteSelect.value='0';
- elements.alternativeRouteSelect.onchange();
+ assert.equal(elements.alternativeRouteSelect.children.length,0,
+  'a candidate that failed initial-pose screening must not be offered for manual selection');
+ assert.match(elements.routeAdvice.textContent,/исходной позы/);
  elements.routeStart.onclick();
- assert.match(elements.routeAdvice.textContent,/исходная поза/);
+ assert.match(elements.routeAdvice.textContent,/исходной позы/);
  assert.doesNotMatch(elements.routeAdvice.textContent,/Виртуальный автопроезд начат/);
 });
 
@@ -1729,6 +1730,7 @@ test('manual alternative is not offered when its joint geometry and pose screen 
   note:'Совместная проверка не выполнена: превышен вычислительный бюджет.'
  };
  workerResult.jointUncertaintyCoverage=jointUncertaintyCoverage;
+ workerResult.jointReplanSensitivity=jointReplanSensitivity;
  workerResult.jointRecommendationSensitivity={
   ok:false,status:'not-assessed',stable:false,recommendation:null,
   reason:'joint-replay-budget-exceeded',
@@ -1764,12 +1766,17 @@ test('simulator withholds automatic first-action advice when the joint geometry-
   note:'Синтетическая совместная проверка пройдена; это только тест интерфейса.'
  };
  const pose=verifiedPoseSensitivityForTests();
+ const jointReplanSensitivity={
+  ok:true,status:'stable-across-sampled-joint-reoptimized-scenarios',stable:true,
+  recommendation,
+  note:'Синтетическая повторная оптимизация подтвердила одинаковое первое действие.'
+ };
  const candidate=(index,label,candidateStates,action)=>({
   index,label,cost:1+index*0.1,states:candidateStates,
   metrics:{minimumClearanceLowerBound:0.5,sweptClearanceDetail:null},
   trajectoryClearance:workerResult.candidateRoutes[0].trajectoryClearance,
   recommendation:action,initialPoseSensitivity:pose,
-  jointUncertaintyCoverage
+  jointUncertaintyCoverage,jointReplanSensitivity
  });
  workerResult.ok=true;
  delete workerResult.reason;
@@ -1798,10 +1805,7 @@ test('simulator withholds automatic first-action advice when the joint geometry-
  };
  workerResult.candidateRoutes=[
   candidate(0,'левый вариант',states,recommendation),
-  candidate(1,'правый вариант',alternativeStates,{
-   ...recommendation,firstTurn:'right',steeringWheelDirection:'right',
-   tractorYawDirection:'right'
-  })
+  candidate(1,'альтернативная траектория с тем же проверенным первым действием',alternativeStates,{...recommendation})
  ];
  const simulator=bootSimulator({workerResult});
  const {elements}=simulator;
@@ -1813,21 +1817,21 @@ test('simulator withholds automatic first-action advice when the joint geometry-
  assert.equal(elements.alternativeRouteSelect.children.length,2,
   'both joint-passing candidates should be available only for explicit manual selection');
  assert.equal(elements.alternativeRouteSelect.style.display,'block');
- assert.match(elements.routeAdvice.textContent,/совместная проверка геометрии, исходной позы/);
+ assert.match(elements.routeAdvice.textContent,/Совместная проверка зазора доступна отдельно для каждого кандидатного маршрута/);
  assert.match(elements.difficultyAdvice.textContent,/первое действие меняется/);
  elements.routeStart.onclick();
  assert.doesNotMatch(elements.routeAdvice.textContent,/Виртуальный автопроезд начат/);
 });
 
 
-test('PWA v228 keeps the app, planner worker and Service Worker cache keys aligned',()=>{
+test('PWA v229 keeps the app, planner worker and Service Worker cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(index,/truckvision\.js\?v=20261129-2/);
- assert.match(app,/planner-worker\.js\?v=20261129-2/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v228'/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-2/);
- assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-2/);
+ assert.match(index,/truckvision\.js\?v=20261129-3/);
+ assert.match(app,/planner-worker\.js\?v=20261129-3/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v229'/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-3/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-3/);
 });
