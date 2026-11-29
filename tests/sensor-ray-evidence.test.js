@@ -827,3 +827,18 @@ test('multiple vertical planes of one scan-enabled LiDAR require an explicit syn
  assert.equal(sampling.routeBlocking,true);
  assert.ok(sampling.routeBlockReasons.includes('lidar-multi-sensor-synchronization-not-declared'));
 });
+
+
+test('historical vertical planes without a current synchronization policy block route readiness when ray data is absent',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=[];
+ f.coverage.scanHistory={complete:true,previousScans:[
+  {sensorId:'front-lidar',scanPlaneId:'lower',scanId:'previous-lower',scanOrdinal:10,firstTimestamp:f.timestamp-150,lastTimestamp:f.timestamp-120,pulseCount:5,firstSequenceIndex:0,lastSequenceIndex:4},
+  {sensorId:'front-lidar',scanPlaneId:'upper',scanId:'previous-upper',scanOrdinal:10,firstTimestamp:f.timestamp-150,lastTimestamp:f.timestamp-120,pulseCount:5,firstSequenceIndex:0,lastSequenceIndex:4}
+ ]};
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const sampling=perception.assessLidarRayEvidence(f).scanSampling;
+ assert.equal(sampling.scanSynchronization.configured,false);
+ assert.equal(sampling.routeBlocking,true);
+ assert.ok(sampling.routeBlockReasons.includes('lidar-multi-sensor-synchronization-not-declared'));
+});
