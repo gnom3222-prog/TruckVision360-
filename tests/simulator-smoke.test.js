@@ -1914,3 +1914,53 @@ test('PWA v235 keeps the app, planner worker and Service Worker cache keys align
  assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-7/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-6/);
 });
+
+
+test('stale live perception withholds numeric clearance even for known manual camera obstacles',async()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now,trackWorker:true});
+ const {elements,windowObject}=simulator;
+ calibrateSyntheticClearanceGeometry(elements);
+ const measurement={
+  width:2,height:1,sigmaWidth:0.01,sigmaHeight:0.01,
+  conditioningWarning:false,shapeWarning:false,
+  nonlinearSensitivityAvailable:true,nonlinearWarning:false
+ };
+ const readings=[
+  {width:2,height:1,sigmaWidth:0.01,sigmaHeight:0.01},
+  {width:2.005,height:1.004,sigmaWidth:0.012,sigmaHeight:0.012},
+  {width:1.998,height:0.998,sigmaWidth:0.011,sigmaHeight:0.011}
+ ];
+ const repeatability=cameraGeometry.summarizeRepeatability(readings,{widthTolerance:0.02,heightTolerance:0.02});
+ const verticalMeasurement={
+  height:2.5,heightUncertainty:0.03,baseDatumUncertainty:0.02,totalUncertainty:0.05,
+  datum:'local-road-surface',source:'manual-independent-measurement',confirmed:true
+ };
+ assert.equal(windowObject.TruckVisionAddCameraObstacle(
+  measurement,{x:0,y:0},0,'Известная камерная стойка',
+  {positionX:0.1,positionY:0.15,headingDeg:2},repeatability,verticalMeasurement
+ ),true,'a separately registered camera obstacle remains available for a known-object warning');
+
+ const frame={
+  frameId:'live-clearance-stale-001',timestamp:now,
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0},objects:[]
+ };
+ assert.equal(windowObject.TruckVisionSetPerceptionFrame(frame).ok,true);
+ simulator.advanceTime(perception.MAX_AGE_MS+1);
+ await elements.planRoute.onclick();
+
+ const diagnostics=windowObject.TruckVisionGetClearanceDiagnostics();
+ assert.equal(diagnostics.scene.perceptionDataUnavailable,true);
+ assert.equal(diagnostics.scene.collision,true,
+  'a nominal intersection with a known manual obstacle may still be reported');
+ assert.ok(Number.isNaN(diagnostics.scene.nearest.distance),
+  'a partial set of known obstacles must not produce a numeric scene clearance');
+ assert.ok(diagnostics.parts.every(part=>Number.isNaN(part.effective)),
+  'per-part numeric clearances must be withheld while the live map is stale');
+ assert.equal(diagnostics.cameraObstacles.length,1,
+  'the manually registered obstacle remains available for a qualitative warning');
+ assert.equal(elements.cockpitClearance.textContent,'—');
+ assert.match(elements.cockpitNearest.textContent,/Свежая карта LiDAR\/камер недоступна/);
+ assert.match(elements.assistantAdvice.textContent,/Свежая карта LiDAR\/камер недоступна/);
+ assert.match(elements.cockpitStatus.textContent,/Данные датчиков устарели/);
+});
