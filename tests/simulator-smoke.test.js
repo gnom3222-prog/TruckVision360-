@@ -2274,6 +2274,10 @@ test('live perception exposes measured LiDAR ray evidence only as uncertain cent
  assert.equal(evidence.freeSpaceAreaVerified,false);
  assert.equal(evidence.routeFreeSpaceVerified,false);
  assert.equal(evidence.rays[0].centerlineOnly,true);
+ assert.ok(evidence.rays[0].rearAxleRangeIntervalM[0]>evidence.rays[0].rangeIntervalM[0]);
+ evidence.rays[0].rearAxleRangeIntervalM[0]=-100;
+ const reread=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
+ assert.ok(reread.objectVisibility.lidarRayEvidence.rays[0].rearAxleRangeIntervalM[0]>=0);
  assert.match(elements.perceptionStatus.textContent,/осевые свидетельства/);
  assert.match(elements.perceptionStatus.textContent,/свободная площадь не подтверждена/);
 });
