@@ -1188,3 +1188,18 @@ Acceptance boundary: these checks validate the fusion metadata contract and rout
 - [ ] On iPhone Safari, confirm this physics diagnostic does not request camera permission; camera access still requires the explicit “Включить камеру” action.
 
 Acceptance boundary: these checks validate route-state/model consistency and software gating only. They do not validate the real Volvo FH steering linkage, trailer suspension, tire deformation, actual lateral slip, or physical collision safety.
+
+
+## v258 — интервальное сравнение бокового proxy по допускам межосевых расстояний
+
+- [ ] Ввести подтверждённые положительные `trailerAxleSpacing12Uncertainty` и `trailerAxleSpacing23Uncertainty`; убедиться, что нулевые значения означают «граница не задана», а не точное измерение.
+- [ ] Для двух полностью рассчитанных альтернатив проверить интервалы накопленного геометрического proxy отдельно по первой, средней и третьей осям.
+- [ ] При непересекающихся интервалах убедиться, что направление сравнения помечено только как устойчивое в пределах заявленных допусков межосевых расстояний.
+- [ ] При перекрывающихся интервалах убедиться, что интерфейс сообщает «порядок не установлен» и не объявляет победителя по этому показателю.
+- [ ] Удалить один допуск: соответствующая ось должна получить `not-assessed`, общий статус — `partial`; отсутствующая граница не должна заменяться нулём.
+- [ ] Подставить отрицательную или нечисловую границу: интервальное сравнение должно быть `not-assessed`.
+- [ ] Убедиться, что `axleScrubExposureComparison` не меняет эвристическую стоимость, выбранную передачу или сторону первого действия.
+- [ ] Проверить, что в объяснении явно указано ограничение: интервалы охватывают только заданные допуски соседних межосевых расстояний, но не позу, yaw-rate, седло/шкворень, рулевую трапецию, шины, подвеску или интегрирование.
+- [ ] Проверить ресурсы PWA v258: `articulated-planner.js?v=20261129-8`, `truckvision.js?v=20261129-28`, `planner-worker.js?v=20261129-9`, Service Worker `truckvision360-v258`.
+- [ ] На iPhone Safari выполнить обновление установленной PWA, проверить, что новая версия кэша активировалась и старый экран не продолжает использовать прежние скрипты.
+- [ ] Подтвердить, что `voice.js` и `camera-measure.js` не изменены; доступ к камере по-прежнему запрашивается только после явного нажатия «Включить камеру».
