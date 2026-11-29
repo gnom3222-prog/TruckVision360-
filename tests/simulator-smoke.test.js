@@ -22,6 +22,11 @@ function bootSimulator(options={}){
  const elements={};
  const frames=[];
  let drawCalls=0;
+ let clock=Number.isFinite(options.now)?options.now:Date.now();
+ let workerCreations=0;
+ class SimulatorDate extends Date{
+  static now(){return clock;}
+ }
  const ctx={};
  for(const name of ['beginPath','moveTo','lineTo','setLineDash','stroke','closePath','fill','fillText','arc','clearRect','fillRect']){
   ctx[name]=()=>{if(name==='clearRect')drawCalls++;};
@@ -52,12 +57,14 @@ function bootSimulator(options={}){
   requestAnimationFrame:callback=>frames.push(callback),
   setTimeout:()=>1,
   clearTimeout:()=>{},
+  Date:SimulatorDate,
   console
  };
- if(options.workerResult){
+ if(options.workerResult||options.trackWorker){
   sandbox.Worker=class TestWorker{
-   constructor(url){this.url=url;this.terminated=false;}
+   constructor(url){this.url=url;this.terminated=false;workerCreations++;}
    postMessage(message){
+    if(!options.workerResult)return;
     Promise.resolve().then(()=>{
      if(!this.terminated&&typeof this.onmessage==='function'){
       this.onmessage({data:{id:message.id,type:'result',result:options.workerResult}});
@@ -68,7 +75,12 @@ function bootSimulator(options={}){
   };
  }
  vm.runInNewContext(source,sandbox,{filename:'truckvision.js'});
- return {elements,frames,windowObject,get drawCalls(){return drawCalls;}};
+ return {
+  elements,frames,windowObject,
+  advanceTime(ms){clock+=ms;},
+  get workerCreations(){return workerCreations;},
+  get drawCalls(){return drawCalls;}
+ };
 }
 
 
@@ -222,6 +234,41 @@ test('live perception frame enters the scene and triggers whole-vehicle collisio
  assert.match(elements.perceptionStatus.textContent,/smoke-perception-001/);
  assert.match(elements.assistantAdvice.textContent,/пересекаются с препятствием/);
  assert.match(elements.assistantAdvice.textContent,/pallet · obstacle-at-tractor/);
+});
+
+test('expired live perception stays fail-closed and never falls back to demonstration obstacles',async()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now,trackWorker:true});
+ const frame={
+  frameId:'live-stale-guard-001',timestamp:now,
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0},
+  objects:[{
+   id:'live-obstacle',type:'pallet',pose:{x:0,y:0,heading:0},
+   dimensions:{length:2,width:2},confidence:0.99,source:'fused'
+  }]
+ };
+ assert.equal(simulator.windowObject.TruckVisionSetPerceptionFrame(frame).ok,true);
+ assert.match(simulator.elements.cockpitStatus.textContent,/Датчики передали/);
+ simulator.advanceTime(perception.MAX_AGE_MS+1);
+ await simulator.elements.planRoute.onclick();
+ assert.match(simulator.elements.perceptionStatus.textContent,/устарели/);
+ assert.match(simulator.elements.routeAdvice.textContent,/демонстрационные препятствия не подставляются/);
+ assert.match(simulator.elements.difficultyAdvice.textContent,/заблокирован/);
+ assert.match(simulator.elements.cockpitStatus.textContent,/устарели/);
+ assert.equal(simulator.elements.planRoute.disabled,false);
+ assert.equal(simulator.workerCreations,0,'planner must not run without a fresh live sensor frame');
+
+ simulator.windowObject.TruckVisionClearPerceptionFrame();
+ assert.match(simulator.elements.perceptionStatus.textContent,/Live-режим остаётся активным/);
+ await simulator.elements.planRoute.onclick();
+ assert.equal(simulator.workerCreations,0,'clearing a live frame must not silently restore the demo scene');
+
+ const recovered=simulator.windowObject.TruckVisionSetPerceptionFrame({
+  ...frame,frameId:'live-stale-guard-002',timestamp:now+perception.MAX_AGE_MS+1
+ });
+ assert.equal(recovered.ok,true,'a fresh valid frame should restore live-scene planning eligibility');
+ assert.doesNotMatch(simulator.elements.perceptionStatus.textContent,/устарели/);
+ assert.match(simulator.elements.cockpitStatus.textContent,/Датчики передали/);
 });
 
 test('simulator starts and exposes route controls',()=>{
