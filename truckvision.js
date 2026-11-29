@@ -1966,6 +1966,10 @@ if(result.reason==='uncertainty-sensitive-start'){
    plannedRoute=[];
    routeAssessment=null;
    const conservativeCandidates=Array.isArray(result.conservativeCandidateRoutes)?result.conservativeCandidateRoutes:[];
+   const hasPoseUnverifiedCandidate=conservativeCandidates.some(candidate=>
+    Array.isArray(candidate?.states)&&candidate.states.length>=2&&
+    candidate.initialPoseSensitivity?.ok!==true
+   );
    alternativeRoutes=conservativeCandidates.filter(candidate=>
     Array.isArray(candidate?.states)&&candidate.states.length>=2&&
     candidate.initialPoseSensitivity?.ok===true&&
@@ -1999,13 +2003,18 @@ if(result.reason==='uncertainty-sensitive-start'){
     ', а повторный поиск с резервом '+Number(sensitivity.measurementUncertainty||0).toFixed(2)+
     ' м на каждую сторону ('+Number(sensitivity.reserveRequiredClearance||0).toFixed(2)+
     ' м требуемого зазора) дал '+describeAction(sensitivity.comparison?.reserveAction)+
-    '. Однозначная сторона и передача не выбраны.'+jointCoverageNote;
+    '. Однозначная сторона и передача не выбраны.'+
+    (hasPoseUnverifiedCandidate&&!alternativeRoutes.length?
+     ' Ни один консервативный кандидат не прошёл сценарную проверку исходной позы; ручной выбор и виртуальный автопроезд заблокированы.':'')+
+    jointCoverageNote;
    $('difficultyAdvice').textContent=alternativeRoutes.length?
     (jointRecommendationRequired?
      'Показаны только консервативные варианты, которые совпадают с устойчивым первым действием повторной оптимизации всех проверенных совместных сценариев и прошли собственную проверку зазора/цели. После выбора траектория будет проверена ещё раз.':
      'Найден консервативный вариант с увеличенным запасом зазора. Выберите его в списке: после выбора программа отдельно проверит траекторию.')+
      ' Различие базового и резервного поиска остаётся отмеченным; это конечная проверка, а не полный анализ распределения ошибок камеры и геометрии автомобиля.'+
      jointCoverageNote:
+    hasPoseUnverifiedCandidate?
+     'Консервативные кандидаты скрыты: их сценарная проверка исходной позы не завершена или не пройдена. Уточните положение тягача и полуприцепа и положительные допуски X/Y и обоих курсов; затем постройте маршрут заново.':
     (jointRecommendationRequired&&!jointReplanResolved?
      'Консервативные кандидаты скрыты: совместная повторная оптимизация не подтвердила одно и то же первое действие. '+(jointReplanSensitivity.note||''):
      'Маршрут не подтверждён даже консервативным поиском. Уточните размеры ворот и препятствий и повторите расчёт.')+
@@ -3890,7 +3899,12 @@ $('routeStart').onclick=()=>{
   return;
  }
  if(plannedRoute.length<2||!routeAssessment){
-  $('routeAdvice').textContent='Сначала нажмите «Построить путь» и дождитесь оценки маршрута.';
+  const previousAdvice=$('routeAdvice').textContent||'';
+  if(/исходной позы|сценарную проверку исходной позы|совместная повторная оптимизация|рекомендация чувствительна/i.test(previousAdvice)){
+   $('routeAdvice').textContent='Автопроезд заблокирован: '+previousAdvice;
+  }else{
+   $('routeAdvice').textContent='Сначала нажмите «Построить путь» и дождитесь оценки маршрута.';
+  }
   return;
  }
  const clearance=routeAssessment.effectiveClearance;
