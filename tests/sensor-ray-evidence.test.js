@@ -610,9 +610,13 @@ function scanRaysForSensor(f,sensorId,angles,scanId,scanPlaneId,scanOrdinal,time
  }));
 }
 function declareScanSynchronization(f,requiredPlanes,overrides={}){
+ requiredPlanes.forEach(plane=>{
+  const model=f.coverage.sensorModels.find(item=>item.id===plane.sensorId);
+  if(model&&model.timestampUncertaintyMs===undefined)model.timestampUncertaintyMs=1;
+ });
  f.coverage.scanSynchronization={
   status:'declared',clockDomainId:'fusion-clock-test',
-  timestampBasis:'unix-epoch-ms',
+  timestampBasis:'unix-epoch-ms',frameTimestampUncertaintyMs:1,
   maxInterSensorSkewMs:25,maxInterPlaneSkewMs:15,
   requiredPlanes:requiredPlanes.map(plane=>({...plane})),
   ...overrides
@@ -624,8 +628,8 @@ test('required LiDAR sensors are synchronized within the declared common fusion 
  const f=declareScanModel(frame());
  addSecondLidar(f);
  f.coverage.rayEvidence=[
-  ...scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-current','plane-0',12,0),
-  ...scanRaysForSensor(f,'rear-lidar',[-50,-25,0,25,50],'rear-current','plane-0',22,10)
+  ...scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-current','plane-0',12,10),
+  ...scanRaysForSensor(f,'rear-lidar',[-50,-25,0,25,50],'rear-current','plane-0',22,20)
  ];
  declareScanSynchronization(f,[
   {sensorId:'front-lidar',scanPlaneId:'plane-0'},
@@ -643,8 +647,8 @@ test('cross-sensor midpoint skew beyond the declared bound blocks route readines
  const f=declareScanModel(frame());
  addSecondLidar(f);
  f.coverage.rayEvidence=[
-  ...scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-current','plane-0',12,0),
-  ...scanRaysForSensor(f,'rear-lidar',[-50,-25,0,25,50],'rear-current','plane-0',22,90)
+  ...scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-current','plane-0',12,10),
+  ...scanRaysForSensor(f,'rear-lidar',[-50,-25,0,25,50],'rear-current','plane-0',22,100)
  ];
  declareScanSynchronization(f,[
   {sensorId:'front-lidar',scanPlaneId:'plane-0'},
@@ -661,8 +665,8 @@ test('cross-sensor midpoint skew beyond the declared bound blocks route readines
 test('required vertical planes of one LiDAR are synchronized independently',()=>{
  const f=declareScanModel(frame());
  f.coverage.rayEvidence=[
-  ...scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-lower','lower',12,0),
-  ...scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-upper','upper',13,40)
+  ...scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-lower','lower',12,10),
+  ...scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-upper','upper',13,50)
  ];
  declareScanSynchronization(f,[
   {sensorId:'front-lidar',scanPlaneId:'lower'},
@@ -749,4 +753,52 @@ test('scan synchronization remains not assessed when no explicit multi-sensor po
  assert.equal(sampling.scanSynchronization.status,'not-assessed-configuration-unavailable');
  assert.equal(sampling.scanSynchronization.configured,false);
  assert.equal(sampling.routeBlocking,false);
+});
+
+
+test('clock uncertainty is added to the observed inter-sensor midpoint skew',()=>{
+ const f=declareScanModel(frame());
+ addSecondLidar(f);
+ f.coverage.rayEvidence=[
+  ...scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-current','plane-0',12,10),
+  ...scanRaysForSensor(f,'rear-lidar',[-50,-25,0,25,50],'rear-current','plane-0',22,34)
+ ];
+ declareScanSynchronization(f,[
+  {sensorId:'front-lidar',scanPlaneId:'plane-0'},
+  {sensorId:'rear-lidar',scanPlaneId:'plane-0'}
+ ]);
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const sync=perception.assessLidarRayEvidence(f).scanSampling.scanSynchronization;
+ assert.equal(sync.maxInterSensorSkewMsObserved,24);
+ assert.equal(sync.maxInterSensorSkewUpperBoundMsObserved,26);
+ assert.equal(sync.status,'inter-sensor-skew-exceeded');
+});
+
+test('clock uncertainty is included in the conservative required-scan age bound',()=>{
+ const f=declareScanModel(frame(),{maxScanAgeMs:50});
+ addSecondLidar(f);
+ f.coverage.rayEvidence=[
+  ...scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-current','plane-0',12,49),
+  ...scanRaysForSensor(f,'rear-lidar',[-50,-25,0,25,50],'rear-current','plane-0',22,49)
+ ];
+ declareScanSynchronization(f,[
+  {sensorId:'front-lidar',scanPlaneId:'plane-0'},
+  {sensorId:'rear-lidar',scanPlaneId:'plane-0'}
+ ]);
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const sync=perception.assessLidarRayEvidence(f).scanSampling.scanSynchronization;
+ assert.equal(sync.status,'required-scan-stale-or-future');
+ assert.equal(sync.staleRequiredScanCount,2);
+ assert.equal(sync.maxRequiredScanAgeMsObserved,51);
+});
+
+test('required sensor timestamps need an explicit positive uncertainty bound',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50]);
+ declareScanSynchronization(f,[
+  {sensorId:'front-lidar',scanPlaneId:'plane-0'},
+  {sensorId:'front-lidar',scanPlaneId:'plane-1'}
+ ]);
+ delete f.coverage.sensorModels[0].timestampUncertaintyMs;
+ assert.ok(perception.validateFrame(f).some(message=>message.includes('timestampUncertaintyMs')));
 });
