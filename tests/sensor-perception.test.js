@@ -260,7 +260,7 @@ test('reports possible plan-view occlusion but does not claim 3D occlusion proof
  const target=result.objects.find(item=>item.id==='target');
  assert.equal(target.status,'potentially-occluded-in-plan-view');
  assert.deepEqual(target.potentialPlanarOccluders,['blocker']);
- assert.equal(result.occlusionAssessment,'2d-plan-view-only; height-overlap-and-true-3d-occlusion-not-assessed');
+ assert.equal(result.occlusionAssessment,'3d-center-ray-screening-only-when-height-datum-and-intervals-are-present; otherwise-2d-plan-view-only');
  assert.equal(result.verticalFovAssessed,false);
 });
 
