@@ -1740,6 +1740,7 @@ async function buildRoute(){
    maxCandidatePoseReplayStates:mobile?120000:300000,
    maxJointUncertaintyReplayStates:mobile?120000:300000,
    maxJointReplanExpansions:mobile?750000:1500000,
+   maxArticulationDegrees:ARTICULATION_STOP_DEMO_DEG,
    costTolerance:0.25,
    minClearance:0.65,
    measurementUncertainty:cfg.measurementUncertainty,
