@@ -1054,12 +1054,13 @@ self.addEventListener('message',event=>{
   };
   result.jointReplanSensitivity=runJointScenarioReplanning();
   const nominalReplannedCandidate=result.jointReplanSensitivity?.nominalReplannedCandidate||null;
+  const nominalReplannedCandidateAvailable=!!nominalReplannedCandidate&&
+   Array.isArray(nominalReplannedCandidate.states)&&nominalReplannedCandidate.states.length>=2;
   if(result.jointReplanSensitivity&&Object.prototype.hasOwnProperty.call(result.jointReplanSensitivity,'nominalReplannedCandidate')){
    delete result.jointReplanSensitivity.nominalReplannedCandidate;
   }
   if(result.jointReplanSensitivity?.status==='stable-across-sampled-joint-reoptimized-scenarios'&&
-     nominalReplannedCandidate&&Array.isArray(nominalReplannedCandidate.states)&&
-     nominalReplannedCandidate.states.length>=2){
+     nominalReplannedCandidateAvailable){
    const nominalPoseScreen=assessPose(nominalReplannedCandidate.states);
    const replannedCandidate={
     ...nominalReplannedCandidate,
@@ -1163,6 +1164,15 @@ self.addEventListener('message',event=>{
     };
     result.jointReplanSensitivity.note+=' Номинальная переоптимизированная траектория не была выбрана: её фиксированное повторное воспроизведение по всем сценариям не завершилось успешно.';
    }
+  }
+  if(result.jointReplanSensitivity?.status==='stable-across-sampled-joint-reoptimized-scenarios'&&
+     !nominalReplannedCandidateAvailable){
+   result.jointReplanSensitivity.ok=false;
+   result.jointReplanSensitivity.status='not-assessed';
+   result.jointReplanSensitivity.stable=false;
+   result.jointReplanSensitivity.reason='nominal-replanned-route-unavailable';
+   result.jointReplanSensitivity.recommendation=null;
+   result.jointReplanSensitivity.note+=' Номинальный кандидат повторной оптимизации отсутствует или не содержит полноценной последовательности состояний; маршрут и рекомендация не подтверждены.';
   }
   const jointReplanSummary={
    status:result.jointReplanSensitivity?.status||'not-assessed',
