@@ -1085,15 +1085,21 @@ function conservativeSelectionWorkerResult(){
   {x:11,y:0,psi:0,psiT:0,gear:1,steer:0},
   {x:22,y:0,psi:0,psiT:0,gear:1,steer:0}
  ];
+ const jointUncertaintyCoverage={
+  status:'not-applicable',evaluated:false,passed:null,
+  minimumClearanceLowerBound:null,
+  note:'Совместная проверка не требуется: активные границы геометрии и исходной позы одновременно не заданы.'
+ };
  return {
   ok:false,
   reason:'uncertainty-sensitive-start',
+  jointUncertaintyCoverage,
   conservativeCandidateRoutes:[
-   {index:0,label:'проверенный резервный кандидат',cost:22,states,initialPoseSensitivity:verifiedPoseSensitivityForTests(),metrics:{
+   {index:0,label:'проверенный резервный кандидат',cost:22,states,initialPoseSensitivity:verifiedPoseSensitivityForTests(),jointUncertaintyCoverage,metrics:{
     minimumClearanceLowerBound:1.2,
     sweptClearanceDetail:null
    }},
-   {index:1,label:'второй резервный кандидат',cost:23,states:states.map(state=>({...state})),initialPoseSensitivity:verifiedPoseSensitivityForTests(),metrics:{
+   {index:1,label:'второй резервный кандидат',cost:23,states:states.map(state=>({...state})),initialPoseSensitivity:verifiedPoseSensitivityForTests(),jointUncertaintyCoverage,metrics:{
     minimumClearanceLowerBound:1.1,
     sweptClearanceDetail:null
    }}
@@ -1700,4 +1706,36 @@ test('camera obstacle vertical range is enabled only after a valid road-surface 
   {positionX:0.1,positionY:0.15,headingDeg:2},repeatability,verticalMeasurement
  ),true);
  assert.match(windowObject.TruckVisionCameraObstacleVerticalStatus,/Вертикальный диапазон привязан к откалиброванной плоскости дороги/);
+});
+
+
+test('manual alternative cannot bypass an unevaluated joint geometry and initial-pose screen',async()=>{
+ const workerResult=perPartClearanceWorkerResult();
+ const jointUncertaintyCoverage={
+  status:'not-evaluated',evaluated:false,passed:false,
+  activeParameterCount:2,parameterScenarioCount:4,poseScenarioCount:17,
+  geometryScenarioCount:5,poseScenarioCountPerGeometry:17,
+  plannedCrossProductScenarioCount:85,crossProductScenarioCount:0,
+  reason:'joint-replay-budget-exceeded',
+  note:'Совместная проверка не выполнена: превышен вычислительный бюджет.'
+ };
+ workerResult.jointUncertaintyCoverage=jointUncertaintyCoverage;
+ workerResult.candidateRoutes=workerResult.candidateRoutes.map(candidate=>({
+  ...candidate,jointUncertaintyCoverage
+ }));
+ const simulator=bootSimulator({workerResult});
+ const {elements}=simulator;
+ calibrateSyntheticClearanceGeometry(elements);
+ elements.goalX.value='1';
+ elements.goalY.value='0';
+ elements.goalHeading.value='0';
+ await elements.planRoute.onclick();
+ assert.equal(elements.alternativeRouteSelect.children.length,1);
+ elements.alternativeRouteSelect.value='0';
+ elements.alternativeRouteSelect.onchange();
+ assert.match(elements.difficultyAdvice.textContent,/совместная проверка выбранной альтернативы не завершена/);
+ assert.match(elements.difficultyAdvice.textContent,/Автопроезд остаётся заблокирован/);
+ elements.routeStart.onclick();
+ assert.match(elements.routeAdvice.textContent,/Автопроезд не запущен/);
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Виртуальный автопроезд начат/);
 });

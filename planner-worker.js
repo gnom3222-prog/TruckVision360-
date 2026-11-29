@@ -150,22 +150,252 @@ self.addEventListener('message',event=>{
   );
   const activeParameterCount=Number.isInteger(parameterSensitivity.activeParameterCount)?
    parameterSensitivity.activeParameterCount:0;
+  const parameterScenarioCount=Number.isInteger(parameterSensitivity.testedScenarioCount)?
+   parameterSensitivity.testedScenarioCount:0;
   const initialPoseEvidence=result.initialPoseSensitivity;
   const poseScenarioCount=initialPoseEvidence?.ok===true&&Number.isInteger(initialPoseEvidence.scenarioCount)?
    initialPoseEvidence.scenarioCount:0;
   const jointCoverageRequired=activeParameterCount>0&&poseBoundsActive;
-  result.jointUncertaintyCoverage={
-   status:jointCoverageRequired?'not-evaluated':'not-applicable',
-   evaluated:false,
-   activeParameterCount,
-   parameterScenarioCount:Number.isInteger(parameterSensitivity.testedScenarioCount)?
-    parameterSensitivity.testedScenarioCount:0,
-   poseScenarioCount,
-   crossProductScenarioCount:0,
-   note:jointCoverageRequired?
-    'Диапазоны геометрических параметров и исходной позы проверены раздельно; их совместное декартово произведение не оценивалось. Отдельная устойчивость по каждому набору не доказывает устойчивость при их одновременном изменении.':
-    'Совместная проверка не требуется для текущей конфигурации: активные границы геометрических параметров и исходной позы одновременно не заданы.'
+  const jointPoseScenarioCount=17;
+  const completedParameterScenarios=Array.isArray(parameterSensitivity.completedScenarios)?
+   parameterSensitivity.completedScenarios:[];
+  const parameterScenariosComplete=activeParameterCount>0&&parameterScenarioCount>0&&
+   completedParameterScenarios.length===parameterScenarioCount&&
+   completedParameterScenarios.every(scenario=>scenario&&
+    scenario.parameterValues&&typeof scenario.parameterValues==='object'&&
+    !Array.isArray(scenario.parameterValues)&&
+    Object.values(scenario.parameterValues).every(Number.isFinite));
+  const geometryScenarios=[{name:'номинальная геометрия',kind:'nominal',parameterValues:{}},
+   ...completedParameterScenarios.map(scenario=>({
+    name:scenario.name||'параметрический сценарий',
+    kind:scenario.kind||'parameter-scenario',
+    parameterValues:scenario.parameterValues
+   }))
+  ];
+  const routeEntries=[];
+  const addRouteEntry=(candidate,states,selected,key)=>{
+   if(!Array.isArray(states)||states.length<2)return null;
+   const existing=routeEntries.find(entry=>entry.states===states||
+    (candidate&&entry.candidate&&candidate.index!==undefined&&candidate.index===entry.candidate.index));
+   if(existing){
+    if(selected){existing.selected=true;existing.key=key||existing.key;}
+    if(candidate)existing.candidate=candidate;
+    return existing;
+   }
+   const entry={candidate,states,selected:!!selected,key:key||'candidate-'+routeEntries.length};
+   routeEntries.push(entry);
+   return entry;
   };
+  if(Array.isArray(result.candidateRoutes)){
+   result.candidateRoutes.forEach((candidate,index)=>{
+    if(!candidate||candidate.initialPoseSensitivity?.ok!==true)return;
+    addRouteEntry(candidate,candidate.states,
+     candidate.index===result.selectedCandidate||candidate.states===result.states,
+     'candidate-'+(candidate.index??index));
+   });
+  }
+  let selectedRouteEntry=routeEntries.find(entry=>entry.selected)||null;
+  if(result.ok&&Array.isArray(result.states)&&result.states.length>=2&&!selectedRouteEntry){
+   selectedRouteEntry=addRouteEntry(null,result.states,true,'selected-route');
+  }
+  const maxJointUncertaintyReplayStates=options.maxJointUncertaintyReplayStates??
+   options.maxCandidatePoseReplayStates??150000;
+  const validJointReplayBudget=Number.isInteger(maxJointUncertaintyReplayStates)&&
+   maxJointUncertaintyReplayStates>=1&&maxJointUncertaintyReplayStates<=1000000;
+  const plannedCrossProductScenarioCount=geometryScenarios.length*jointPoseScenarioCount;
+  const estimatedJointReplayStates=routeEntries.reduce((sum,entry)=>
+   sum+entry.states.length*plannedCrossProductScenarioCount,0);
+  const baseJointCoverage={
+   activeParameterCount,parameterScenarioCount,poseScenarioCount,
+   geometryScenarioCount:jointCoverageRequired&&parameterScenariosComplete?geometryScenarios.length:0,
+   poseScenarioCountPerGeometry:jointPoseScenarioCount,
+   plannedCrossProductScenarioCount:jointCoverageRequired&&parameterScenariosComplete?
+    plannedCrossProductScenarioCount:0,
+   crossProductScenarioCount:0,completedCrossProductScenarioCount:0,
+   completedGeometryScenarioCount:0,
+   estimatedReplayStates:estimatedJointReplayStates,
+   maxJointUncertaintyReplayStates,
+   routeCount:routeEntries.length,
+   model:'fixed-control-rk4-replay',
+   fixedControlReplay:true,
+   replanningIncluded:false,
+   continuousBoundVerified:false,
+   kinematicParameterUncertaintyIncluded:false,
+   coverage:parameterSensitivity.coverage||'not-reported',
+   interiorCoverage:parameterSensitivity.interiorCoverage||'not-reported'
+  };
+  const makeJointNotEvaluated=(reason,note)=>({
+   ...baseJointCoverage,status:'not-evaluated',evaluated:false,passed:false,reason,note
+  });
+  const finiteMinimum=(values)=>{
+   const finite=values.filter(Number.isFinite);
+   return finite.length?Math.min(...finite):null;
+  };
+  const runJointReplayForRoute=(entry)=>{
+   if(!jointCoverageRequired){
+    return {
+     ...baseJointCoverage,status:'not-applicable',evaluated:false,passed:null,
+     note:'Совместная проверка не требуется: активные границы геометрии и исходной позы одновременно не заданы.'
+    };
+   }
+   if(!parameterScenariosComplete){
+    return makeJointNotEvaluated('parameter-scenarios-incomplete',
+     'Совместная проверка не выполнена: набор завершённых геометрических сценариев неполон или не согласуется с testedScenarioCount.');
+   }
+   if(!entry||!Array.isArray(entry.states)||entry.states.length<2){
+    return makeJointNotEvaluated('selected-route-unavailable',
+     'Совместная проверка не выполнена: нет фиксированной последовательности управления для повторного интегрирования.');
+   }
+   const poseEvidence=entry.candidate?.initialPoseSensitivity||
+    (entry.selected?initialPoseEvidence:null);
+   const poseEvidenceComplete=!!poseEvidence&&(
+    poseEvidence.scenariosEvaluated===jointPoseScenarioCount||
+    (Array.isArray(poseEvidence.scenarioResults)&&poseEvidence.scenarioResults.length===jointPoseScenarioCount)
+   );
+   if(!poseEvidenceComplete){
+    return makeJointNotEvaluated('initial-pose-screen-incomplete',
+     'Совместная проверка не выполнена: исходная поза не имеет 17 завершённых сценариев для этой траектории.');
+   }
+   if(!validJointReplayBudget||estimatedJointReplayStates>maxJointUncertaintyReplayStates){
+    return makeJointNotEvaluated('joint-replay-budget-exceeded',
+     'Совместная проверка не выполнена: оценка '+estimatedJointReplayStates+
+      ' повторных состояний превышает лимит '+maxJointUncertaintyReplayStates+
+      ' или лимит задан некорректно. Используйте более короткую траекторию/меньше альтернатив; не уменьшайте допуски.');
+   }
+   const geometryResults=[];
+   const clearanceValues=[],bodyClearanceValues=[],wheelClearanceValues=[];
+   let completedCrossProductScenarioCount=0;
+   let completedGeometryScenarioCount=0;
+   let clearanceFailures=0,goalFailures=0,wheelClearanceIncompleteScenarios=0;
+   let maximumArticulationDegrees=0,limitingScenario=null;
+   let fullyEvaluated=true,allPassed=true;
+   for(const geometryScenario of geometryScenarios){
+    const scenarioParams={
+     ...poseParams,
+     ...geometryScenario.parameterValues
+    };
+    const screen=self.TruckVisionPlanner.analyzeInitialPoseUncertainty(
+     entry.states,poseObstacles,scenarioParams,poseBounds,integrate,poseOptions
+    );
+    const evaluatedCount=Number.isInteger(screen?.scenariosEvaluated)?
+     screen.scenariosEvaluated:
+     (Array.isArray(screen?.scenarioResults)?screen.scenarioResults.length:0);
+    completedCrossProductScenarioCount+=evaluatedCount;
+    const complete=evaluatedCount===jointPoseScenarioCount&&
+     screen?.scenarioCount===jointPoseScenarioCount&&
+     Array.isArray(screen.scenarioResults)&&screen.scenarioResults.length===jointPoseScenarioCount;
+    if(!complete){
+     fullyEvaluated=false;
+     allPassed=false;
+     geometryResults.push({
+      name:geometryScenario.name,kind:geometryScenario.kind,
+      parameterValues:geometryScenario.parameterValues,
+      status:screen?.status||'not-assessed',
+      evaluatedScenarioCount:evaluatedCount,
+      passed:false,reason:screen?.reason||'incomplete-pose-replay'
+     });
+     break;
+    }
+    completedGeometryScenarioCount++;
+    if(screen.ok!==true)allPassed=false;
+    clearanceFailures+=Number(screen.clearanceFailures)||0;
+    goalFailures+=Number(screen.goalFailures)||0;
+    wheelClearanceIncompleteScenarios+=Number(screen.wheelClearanceIncompleteScenarios)||0;
+    if(Number.isFinite(screen.maximumArticulationDegrees)){
+     maximumArticulationDegrees=Math.max(maximumArticulationDegrees,screen.maximumArticulationDegrees);
+    }
+    if(Number.isFinite(screen.minimumClearanceLowerBound)){
+     clearanceValues.push(screen.minimumClearanceLowerBound);
+     if(!limitingScenario||screen.minimumClearanceLowerBound<=Math.min(...clearanceValues)){
+      limitingScenario=geometryScenario.name+'/'+(screen.limitingScenario||'pose-scenario');
+     }
+    }
+    if(Number.isFinite(screen.minimumBodyClearanceLowerBound))bodyClearanceValues.push(screen.minimumBodyClearanceLowerBound);
+    if(Number.isFinite(screen.minimumWheelClearanceLowerBound))wheelClearanceValues.push(screen.minimumWheelClearanceLowerBound);
+    geometryResults.push({
+     name:geometryScenario.name,kind:geometryScenario.kind,
+     parameterValues:geometryScenario.parameterValues,
+     status:screen.status,passed:screen.ok===true,
+     evaluatedScenarioCount:evaluatedCount,
+     minimumClearanceLowerBound:Number.isFinite(screen.minimumClearanceLowerBound)?screen.minimumClearanceLowerBound:null,
+     minimumBodyClearanceLowerBound:Number.isFinite(screen.minimumBodyClearanceLowerBound)?screen.minimumBodyClearanceLowerBound:null,
+     minimumWheelClearanceLowerBound:Number.isFinite(screen.minimumWheelClearanceLowerBound)?screen.minimumWheelClearanceLowerBound:null,
+     clearanceFailures:Number(screen.clearanceFailures)||0,
+     goalFailures:Number(screen.goalFailures)||0,
+     wheelClearanceIncompleteScenarios:Number(screen.wheelClearanceIncompleteScenarios)||0,
+     maximumArticulationDegrees:Number.isFinite(screen.maximumArticulationDegrees)?screen.maximumArticulationDegrees:null,
+     limitingScenario:screen.limitingScenario||null
+    });
+   }
+   const evaluated=fullyEvaluated&&completedGeometryScenarioCount===geometryScenarios.length;
+   const passed=evaluated&&allPassed;
+   const status=evaluated?
+    (passed?'stable-across-sampled-joint-geometry-pose-scenarios':
+     'failed-in-sampled-joint-geometry-pose-scenarios'):
+    'not-evaluated';
+   const note=evaluated?
+    (passed?
+     'Фиксированные команды маршрута повторно интегрированы для '+geometryScenarios.length+
+      ' геометрических конфигураций × 17 сценариев исходной позы ('+completedCrossProductScenarioCount+
+      ' сочетаний). Это конечный screening-набор, не непрерывная граница, не повторная оптимизация и не доказательство безопасности.':
+     'Совместный screening завершён для '+completedCrossProductScenarioCount+
+      ' сочетаний и выявил хотя бы один не пройденный сценарий. Маршрут и рекомендация не считаются подтверждёнными; проверьте минимальный зазор, угол сочленения и достижение цели.') :
+    'Совместная проверка не завершена полностью; результат не подтверждён.';
+
+   return {
+    ...baseJointCoverage,status,evaluated,passed,
+    completedCrossProductScenarioCount,
+    crossProductScenarioCount:completedCrossProductScenarioCount,
+    completedGeometryScenarioCount,
+    minimumClearanceLowerBound:finiteMinimum(clearanceValues),
+    minimumBodyClearanceLowerBound:finiteMinimum(bodyClearanceValues),
+    minimumWheelClearanceLowerBound:finiteMinimum(wheelClearanceValues),
+    clearanceFailures,goalFailures,wheelClearanceIncompleteScenarios,
+    maximumArticulationDegrees,
+    limitingScenario,
+    scenarioResults:geometryResults,
+    kinematicParameterUncertaintyIncluded:true,
+    reason:evaluated?null:'joint-pose-replay-incomplete',
+    note:note||'Совместная проверка не завершена; результат не подтверждён.'
+   };
+  };
+  if(!jointCoverageRequired){
+   result.jointUncertaintyCoverage={
+    ...baseJointCoverage,status:'not-applicable',evaluated:false,passed:null,
+    note:'Совместная проверка не требуется: активные границы геометрии и исходной позы одновременно не заданы.'
+   };
+   routeEntries.forEach(entry=>{
+    if(entry.candidate)entry.candidate.jointUncertaintyCoverage=result.jointUncertaintyCoverage;
+   });
+  }else if(!result.ok||!parameterScenariosComplete){
+   const unavailable=makeJointNotEvaluated(
+    !result.ok?'parameter-sensitivity-not-complete':'parameter-scenarios-incomplete',
+    !result.ok?
+     'Совместная проверка не выполнена: основной поиск/сценарная проверка геометрии не завершились успешно.':
+     'Совместная проверка не выполнена: набор завершённых геометрических сценариев неполон.'
+   );
+   result.jointUncertaintyCoverage=unavailable;
+   routeEntries.forEach(entry=>{if(entry.candidate)entry.candidate.jointUncertaintyCoverage=unavailable;});
+  }else if(!validJointReplayBudget||estimatedJointReplayStates>maxJointUncertaintyReplayStates){
+   const unavailable=makeJointNotEvaluated('joint-replay-budget-exceeded',
+    'Совместная проверка не выполнена: оценка '+estimatedJointReplayStates+
+     ' повторных состояний превышает лимит '+maxJointUncertaintyReplayStates+
+     ' или лимит задан некорректно. Используйте более короткую траекторию/меньше альтернатив; не уменьшайте допуски.');
+   result.jointUncertaintyCoverage=unavailable;
+   routeEntries.forEach(entry=>{if(entry.candidate)entry.candidate.jointUncertaintyCoverage=unavailable;});
+  }else{
+   const routeCoverage=[];
+   for(const entry of routeEntries){
+    const coverage=runJointReplayForRoute(entry);
+    routeCoverage.push({entry,coverage});
+    if(entry.candidate)entry.candidate.jointUncertaintyCoverage=coverage;
+   }
+   const selectedCoverage=routeCoverage.find(item=>item.entry.selected)?.coverage;
+   result.jointUncertaintyCoverage=selectedCoverage||makeJointNotEvaluated(
+    'selected-route-unavailable',
+    'Совместная проверка не выполнена: выбранная траектория отсутствует среди проверенных кандидатов.'
+   );
+  }
   self.postMessage({id,type:'result',result});
  }catch(error){
   self.postMessage({id,type:'error',message:error&&error.message?error.message:String(error)});
