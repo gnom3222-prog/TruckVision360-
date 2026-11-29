@@ -560,3 +560,14 @@ test('scan-enabled LiDAR requires a scan ordinal and a declared maximum inter-sc
  missingGapBound.coverage.rayEvidence=scanRays(missingGapBound,[-50,-25,0,25,50]);
  assert.ok(perception.validateFrame(missingGapBound).some(message=>message.includes('межсканового промежутка')));
 });
+
+
+test('scan history cannot reuse the current ordinal for a different scan ID',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50],'scan-current','plane-0',11);
+ f.coverage.scanHistory={complete:true,previousScans:[
+  previousScanSummary(f,{scanId:'scan-ordinal-collision',scanOrdinal:11})
+ ]};
+ const errors=perception.validateFrame(f);
+ assert.ok(errors.some(message=>message.includes('scanOrdinal не может одновременно обозначать другой scanId текущего кадра')));
+});
