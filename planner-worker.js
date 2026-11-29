@@ -1063,11 +1063,21 @@ self.addEventListener('message',event=>{
    const nominalPoseScreen=assessPose(nominalReplannedCandidate.states);
    const replannedCandidate={
     ...nominalReplannedCandidate,
+    sourceCandidateIndex:nominalReplannedCandidate.index,
+    index:0,
     initialPoseSensitivity:nominalPoseScreen,
     jointReplanSensitivity:{
      status:result.jointReplanSensitivity.status,
      stable:true,recommendation:result.jointReplanSensitivity.recommendation,
      note:result.jointReplanSensitivity.note
+    }
+   };
+   const replannedComparison={
+    ...nominalReplannedCandidate.comparison,
+    bestCandidate:{
+     ...nominalReplannedCandidate.comparison.bestCandidate,
+     sourceIndex:nominalReplannedCandidate.comparison.bestCandidate?.index??null,
+     index:0
     }
    };
    estimatedJointReplayStates+=replannedCandidate.states.length*plannedCrossProductScenarioCount;
@@ -1112,7 +1122,7 @@ self.addEventListener('message',event=>{
     result.ok=true;
     delete result.reason;
     result.recommendation=nominalReplannedCandidate.recommendation;
-    result.recommendationComparison=nominalReplannedCandidate.comparison;
+    result.recommendationComparison=replannedComparison;
     result.initialPoseSensitivity=nominalPoseScreen;
     result.jointUncertaintyCoverage=nominalRouteReplay;
     result.trajectoryClearance=nominalReplannedCandidate.trajectoryClearance||null;
@@ -1123,7 +1133,7 @@ self.addEventListener('message',event=>{
      const step=Number(state.stepDistance);
      return sum+(Number.isFinite(step)&&step>=0?step:Math.hypot(state.x-previous.x,state.y-previous.y));
     },0);
-    result.candidatesFound=nominalReplannedCandidate.comparison?.candidatesCompared||0;
+    result.candidatesFound=replannedComparison.candidatesCompared||0;
     result.candidatesAttempted=5;
     result.selectedCandidate=0;
     result.fixedCandidateRoutes=Array.isArray(result.candidateRoutes)?result.candidateRoutes.slice():[];
@@ -1133,6 +1143,7 @@ self.addEventListener('message',event=>{
     result.conservativeCandidateRoutes=[];
     result.jointReplannedRoute={
      integrated:true,source:'nominal-geometry-nominal-pose-replan',
+     sourceCandidateIndex:replannedCandidate.sourceCandidateIndex,
      stateCount:replannedCandidate.states.length,
      cost:replannedCandidate.cost,
      recommendation:replannedCandidate.recommendation,
