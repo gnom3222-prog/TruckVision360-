@@ -600,6 +600,407 @@ self.addEventListener('message',event=>{
     }
    }
   }
+
+  const jointReplanNotAssessed=(reason,note,extra={})=>({
+   ok:false,status:'not-assessed',stable:false,recommendation:null,reason,
+   model:'scenario-wise-A*-candidate-search',
+   geometryScenarioCount:jointCoverageRequired&&parameterScenariosComplete?geometryScenarios.length:0,
+   poseScenarioCountPerGeometry:jointPoseScenarioCount,
+   plannedScenarioCount:jointCoverageRequired&&parameterScenariosComplete?
+    geometryScenarios.length*jointPoseScenarioCount:0,
+   completedScenarioCount:0,plannedCandidateSearches:0,completedCandidateSearches:0,
+   expanded:0,maxJointReplanExpansions:null,perCandidateMaxExpansions:null,
+   replanningAttempted:false,replanningIncluded:false,replanningComplete:false,
+   continuousBoundVerified:false,globalOptimalityVerified:false,
+   changedScenarios:[],ambiguousScenarios:[],noFeasibleScenarios:[],incompleteScenarios:[],
+   scenarioResults:[],note,...extra
+  });
+  const runJointScenarioReplanning=()=>{
+   if(!jointCoverageRequired){
+    return {
+     ...jointReplanNotAssessed('not-applicable',
+      'Повторная оптимизация не требуется: активные границы геометрии и исходной позы не заданы одновременно.'),
+     ok:true,status:'not-applicable',stable:null
+    };
+   }
+   if(!parameterScenariosComplete){
+    return jointReplanNotAssessed('parameter-scenarios-incomplete',
+     'Повторная оптимизация не выполнена: конечный набор геометрических сценариев неполон.');
+   }
+   if(!result.ok&&result.reason!=='ambiguous-start'){
+    return jointReplanNotAssessed('base-plan-unavailable',
+     'Повторная оптимизация не выполнена: исходный поиск не завершился допустимым маршрутом или полным набором неоднозначных кандидатов.');
+   }
+   const requiredFunctions=[
+    'planAlternatives','compareStartCandidates','goalReached','recommendStart',
+    'analyzeTrajectoryClearance'
+   ];
+   const missingFunctions=requiredFunctions.filter(name=>
+    typeof self.TruckVisionPlanner[name]!=='function'
+   );
+   if(poseObstacles.length&&typeof self.TruckVisionPlanner.analyzeWheelTrajectoryClearance!=='function'){
+    missingFunctions.push('analyzeWheelTrajectoryClearance');
+   }
+   if(missingFunctions.length){
+    return jointReplanNotAssessed('replanning-functions-unavailable',
+     'Повторная оптимизация не выполнена: отсутствуют функции '+missingFunctions.join(', ')+'.');
+   }
+   const poseDefinitions=[{name:'nominal',signs:[0,0,0,0]}];
+   for(let mask=0;mask<16;mask++){
+    poseDefinitions.push({
+     name:'corner-'+String(mask+1).padStart(2,'0'),
+     signs:[0,1,2,3].map(index=>(mask&(1<<index))?1:-1)
+    });
+   }
+   const plannedScenarioCount=geometryScenarios.length*poseDefinitions.length;
+   const configuredBudget=options.maxJointReplanExpansions??(
+    Number.isFinite(options.maxCandidatePoseReplayStates)&&options.maxCandidatePoseReplayStates<=120000?
+     750000:1500000
+   );
+   const validBudget=Number.isSafeInteger(configuredBudget)&&configuredBudget>=10000&&configuredBudget<=20000000;
+   const requestedPerCandidate=options.alternativeMaxExpansions??options.maxExpansions??24000;
+   const budgetPerCandidate=validBudget?
+    Math.floor(configuredBudget/(plannedScenarioCount*5)):0;
+   const perCandidateMaxExpansions=Math.min(requestedPerCandidate,budgetPerCandidate);
+   if(!validBudget||!Number.isInteger(requestedPerCandidate)||requestedPerCandidate<1||
+      perCandidateMaxExpansions<500){
+    return jointReplanNotAssessed('joint-replan-budget-exceeded',
+     'Повторная оптимизация не запущена: вычислительный бюджет не позволяет выполнить все '+
+      plannedScenarioCount+' сценариев и пять вариантов первых действий в каждом. Не уменьшайте допуски; упростите сцену или задайте больший maxJointReplanExpansions.',{
+       geometryScenarioCount:geometryScenarios.length,
+       poseScenarioCountPerGeometry:poseDefinitions.length,
+       plannedScenarioCount,
+       plannedCandidateSearches:plannedScenarioCount*5,
+       maxJointReplanExpansions:validBudget?configuredBudget:null,
+       perCandidateMaxExpansions:Number.isFinite(perCandidateMaxExpansions)?perCandidateMaxExpansions:null
+      });
+   }
+   const plannedExpansionBudget=plannedScenarioCount*5*perCandidateMaxExpansions;
+   const normalizeAngle=value=>Math.atan2(Math.sin(value),Math.cos(value));
+   const sameAction=(a,b)=>{
+    if(!a||!b)return a===b;
+    const fields=['initialGear','firstTurn','firstTurnGear','tractorYawDirection','firstTurnAfterGearChange'];
+    if(fields.some(field=>(a[field]??null)!==(b[field]??null)))return false;
+    const da=Number.isFinite(a.firstTurnDistance)?a.firstTurnDistance:null;
+    const db=Number.isFinite(b.firstTurnDistance)?b.firstTurnDistance:null;
+    return da===null||db===null?da===db:
+     Math.abs(da-db)<=(options.firstTurnDistanceTolerance??0.25)+1e-9;
+   };
+   const scenarioResults=[],changedScenarios=[],ambiguousScenarios=[],noFeasibleScenarios=[],incompleteScenarios=[];
+   let completedScenarioCount=0,completedCandidateSearches=0,totalExpanded=0;
+   let feasibleCandidateCount=0,anySingleCandidate=false,nominalAction=null;
+   let nominalComparisonStatus=null,stopped=false;
+   const requiredGoalOptions={
+    positionTolerance:options.positionTolerance,
+    headingTolerance:options.headingTolerance,
+    maxTerminalArticulation:options.maxTerminalArticulation
+   };
+   for(let geometryIndex=0;geometryIndex<geometryScenarios.length&&!stopped;geometryIndex++){
+    const geometryScenario=geometryScenarios[geometryIndex];
+    const scenarioParams={...poseParams,...geometryScenario.parameterValues};
+    for(let poseIndex=0;poseIndex<poseDefinitions.length;poseIndex++){
+     const poseScenario=poseDefinitions[poseIndex];
+     const [sx,sy,spsi,spsiT]=poseScenario.signs;
+     const poseStart={
+      ...options.start,
+      x:options.start.x+sx*poseBounds.positionX,
+      y:options.start.y+sy*poseBounds.positionY,
+      psi:normalizeAngle(options.start.psi+spsi*poseBounds.tractorHeadingDeg*Math.PI/180),
+      psiT:normalizeAngle(options.start.psiT+spsiT*poseBounds.trailerHeadingDeg*Math.PI/180)
+     };
+     const replanOptions={
+      ...options,
+      start:poseStart,
+      params:scenarioParams,
+      obstacles:poseObstacles,
+      minClearance:requiredClearance,
+      maxExpansions:perCandidateMaxExpansions,
+      alternativeMaxExpansions:perCandidateMaxExpansions,
+      integrate,
+      onProgress:progress=>{
+       try{
+        self.postMessage({id,type:'progress',progress:{
+         ...progress,phase:'joint-replan',
+         jointReplanGeometryScenario:geometryScenario.name,
+         jointReplanPoseScenario:poseScenario.name,
+         jointReplanScenarioIndex:completedScenarioCount+1,
+         jointReplanScenarioCount:plannedScenarioCount,
+         expanded:totalExpanded+(Number(progress.expanded)||0),
+         maxExpansions:plannedExpansionBudget
+        }});
+       }catch(_){}
+      }
+     };
+     for(const key of [
+      'vehicleParameterBounds','initialPoseUncertainty','maxCandidatePoseReplayStates',
+      'maxJointUncertaintyReplayStates','maxJointReplanExpansions','measurementUncertainty',
+      'obstaclePositionUncertainty','obstacleSizeUncertainty','vehicleFootprintUncertainty',
+      'gateGeometry'
+     ])delete replanOptions[key];
+     let planned;
+     try{
+      planned=self.TruckVisionPlanner.planAlternatives(replanOptions);
+     }catch(error){
+      incompleteScenarios.push({
+       geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+       reason:'replanning-error',error:error&&error.message?error.message:String(error)
+      });
+      stopped=true;
+      break;
+     }
+     const scenarioExpanded=Number.isFinite(planned?.expanded)?planned.expanded:0;
+     totalExpanded+=scenarioExpanded;
+     completedCandidateSearches+=Number(planned?.candidatesAttempted)||0;
+     if(planned?.reason==='search-incomplete'){
+      incompleteScenarios.push({
+       geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+       reason:'search-incomplete',expanded:scenarioExpanded,
+       incompleteActions:planned.incompleteActions||[]
+      });
+      stopped=true;
+      break;
+     }
+     const rawCandidates=Array.isArray(planned?.candidateRoutes)?planned.candidateRoutes:[];
+     if(!rawCandidates.length){
+      if(planned?.reason==='ambiguous-start'||planned?.reason==='candidate-comparison-failed'||
+         planned?.reason==='invalid-input'){
+       incompleteScenarios.push({
+        geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+        reason:planned.reason||'candidate-routes-unavailable'
+       });
+       stopped=true;
+       break;
+      }
+      completedScenarioCount++;
+      noFeasibleScenarios.push({
+       geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+       reason:planned?.reason||'no-candidate-route'
+      });
+      scenarioResults.push({
+       geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+       status:'no-feasible-candidate',feasibleCandidateCount:0,
+       candidatesCompared:0,expanded:scenarioExpanded,action:null
+      });
+      continue;
+     }
+     const assessedCandidates=[];
+     let scenarioIncomplete=null;
+     let scenarioMinimumBodyClearance=Infinity,scenarioMinimumWheelClearance=Infinity;
+     for(const candidate of rawCandidates){
+      if(!candidate||!Array.isArray(candidate.states)||candidate.states.length<2||
+         !Number.isFinite(candidate.cost)||candidate.cost<0){
+       scenarioIncomplete={reason:'invalid-candidate-route-or-cost'};
+       break;
+      }
+      let trajectoryClearance=candidate.trajectoryClearance;
+      try{
+       if(!trajectoryClearance){
+        trajectoryClearance=self.TruckVisionPlanner.analyzeTrajectoryClearance(
+         candidate.states,poseObstacles,scenarioParams
+        );
+       }
+      }catch(error){
+       scenarioIncomplete={reason:'body-clearance-analysis-failed',error:error&&error.message?error.message:String(error)};
+       break;
+      }
+      const bodyLowerBound=trajectoryClearance?.minimumClearanceLowerBound;
+      if(typeof bodyLowerBound!=='number'||Number.isNaN(bodyLowerBound)){
+       scenarioIncomplete={reason:'body-clearance-bound-missing'};
+       break;
+      }
+      if(bodyLowerBound<requiredClearance-1e-9)continue;
+      let wheelLowerBound=Infinity;
+      if(poseObstacles.length){
+       let wheelClearance;
+       try{
+        wheelClearance=self.TruckVisionPlanner.analyzeWheelTrajectoryClearance(
+         candidate.states,poseObstacles,scenarioParams,{requireMeasuredTrackBounds:true}
+        );
+       }catch(error){
+        scenarioIncomplete={reason:'wheel-clearance-analysis-failed',error:error&&error.message?error.message:String(error)};
+        break;
+       }
+       if(wheelClearance?.axleSpacingUncertaintyStatus!=='complete'||
+          (Number(wheelClearance?.segmentsWithoutIntermediateKinematicSamples)||0)>0||
+          typeof wheelClearance?.minimumClearanceLowerBound!=='number'||
+          Number.isNaN(wheelClearance.minimumClearanceLowerBound)){
+        scenarioIncomplete={reason:'wheel-clearance-incomplete'};
+        break;
+       }
+       wheelLowerBound=wheelClearance.minimumClearanceLowerBound;
+       if(wheelLowerBound<requiredClearance-1e-9)continue;
+      }
+      const finalState=candidate.states[candidate.states.length-1];
+      let reached=false;
+      try{
+       reached=self.TruckVisionPlanner.goalReached(finalState,options.goal,requiredGoalOptions);
+      }catch(error){
+       scenarioIncomplete={reason:'goal-check-failed',error:error&&error.message?error.message:String(error)};
+       break;
+      }
+      if(!reached)continue;
+      scenarioMinimumBodyClearance=Math.min(scenarioMinimumBodyClearance,bodyLowerBound);
+      scenarioMinimumWheelClearance=Math.min(scenarioMinimumWheelClearance,wheelLowerBound);
+      assessedCandidates.push({
+       index:candidate.index??assessedCandidates.length,
+       label:candidate.label||'вариант '+(assessedCandidates.length+1),
+       cost:candidate.cost,
+       states:candidate.states
+      });
+     }
+     if(scenarioIncomplete){
+      incompleteScenarios.push({
+       geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+       ...scenarioIncomplete
+      });
+      stopped=true;
+      break;
+     }
+     completedScenarioCount++;
+     feasibleCandidateCount+=assessedCandidates.length;
+     if(!assessedCandidates.length){
+      noFeasibleScenarios.push({
+       geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+       reason:'no-candidate-passed-clearance-and-goal'
+      });
+      scenarioResults.push({
+       geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+       status:'no-feasible-candidate',feasibleCandidateCount:0,
+       candidatesCompared:rawCandidates.length,expanded:scenarioExpanded,action:null,
+       minimumBodyClearanceLowerBound:null,minimumWheelClearanceLowerBound:null
+      });
+      continue;
+     }
+     let comparison;
+     try{
+      comparison=self.TruckVisionPlanner.compareStartCandidates(assessedCandidates,{
+       costTolerance:options.costTolerance??0.25,
+       firstTurnDistanceTolerance:options.firstTurnDistanceTolerance??0.25
+      });
+     }catch(error){
+      comparison=null;
+      scenarioIncomplete={reason:'candidate-comparison-failed',error:error&&error.message?error.message:String(error)};
+     }
+     if(scenarioIncomplete||!comparison||comparison.ok!==true){
+      incompleteScenarios.push({
+       geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+       reason:scenarioIncomplete?.reason||comparison?.reason||'candidate-comparison-not-assessed',
+       error:scenarioIncomplete?.error||null
+      });
+      stopped=true;
+      break;
+     }
+     const action=comparison.recommendation||comparison.bestCandidate?.recommendation||null;
+     if(comparison.status==='ambiguous'){
+      ambiguousScenarios.push({
+       geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+       ambiguousFields:comparison.ambiguousFields||[],
+       candidatesCompared:comparison.candidatesCompared||assessedCandidates.length
+      });
+     }else if(comparison.status==='single-candidate'){
+      anySingleCandidate=true;
+     }else if(!action){
+      incompleteScenarios.push({
+       geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+       reason:'scenario-recommendation-missing'
+      });
+      stopped=true;
+      break;
+     }
+     if(geometryIndex===0&&poseIndex===0){
+      nominalAction=action;
+      nominalComparisonStatus=comparison.status||null;
+     }
+     if(action&&nominalAction&&!sameAction(nominalAction,action)){
+      changedScenarios.push({
+       geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+       nominalAction,scenarioAction:action
+      });
+     }
+     scenarioResults.push({
+      geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+      status:comparison.status||'not-assessed',
+      feasibleCandidateCount:assessedCandidates.length,
+      candidatesCompared:comparison.candidatesCompared||assessedCandidates.length,
+      expanded:scenarioExpanded,action,
+      ambiguousFields:comparison.ambiguousFields||[],
+      minimumBodyClearanceLowerBound:Number.isFinite(scenarioMinimumBodyClearance)?scenarioMinimumBodyClearance:null,
+      minimumWheelClearanceLowerBound:Number.isFinite(scenarioMinimumWheelClearance)?scenarioMinimumWheelClearance:null
+     });
+    }
+   }
+   const replanningComplete=!stopped&&completedScenarioCount===plannedScenarioCount&&
+    incompleteScenarios.length===0;
+   const originalAction=result.recommendation||
+    (result.ok&&Array.isArray(result.states)?self.TruckVisionPlanner.recommendStart(result.states):null);
+   if(replanningComplete&&result.ok&&originalAction&&nominalAction&&!sameAction(originalAction,nominalAction)){
+    changedScenarios.unshift({
+     geometryScenario:geometryScenarios[0].name,poseScenario:'nominal',
+     nominalAction:originalAction,scenarioAction:nominalAction,
+     reason:'replanned-nominal-action-differs-from-selected-route'
+    });
+   }
+   let status='not-assessed',reason='joint-replan-incomplete',recommendation=null,note;
+   if(incompleteScenarios.length||!replanningComplete){
+    note='Повторная оптимизация не завершена для всех '+plannedScenarioCount+
+     ' сочетаний геометрии и исходной позы. Сторона и направление не рекомендуются; виртуальный автопроезд заблокирован.';
+   }else if(noFeasibleScenarios.length){
+    status='no-feasible-candidate-in-joint-replan-scenario';
+    reason=status;
+    note='В одном или нескольких совместных сценариях повторный поиск не нашёл кандидат, прошедший зазор, колёсную оболочку и достижение цели.';
+   }else if(ambiguousScenarios.length){
+    status='ambiguous';
+    reason='joint-replan-ambiguous';
+    note='В одном или нескольких совместных сценариях близкие по эвристическому баллу варианты имеют разные первые действия.';
+   }else if(changedScenarios.length){
+    status='changed';
+    reason='joint-replan-action-changed';
+    note='Первое действие повторно оптимизированного маршрута меняется между совместными сценариями либо отличается от номинально выбранного маршрута.';
+   }else if(anySingleCandidate){
+    status='single-candidate-unverified';
+    reason=status;
+    note='Хотя сценарии повторно рассчитаны, в одном или нескольких сценариях найден только один допустимый кандидат; сравнение альтернативных сторон не подтверждено.';
+   }else{
+    status='stable-across-sampled-joint-reoptimized-scenarios';
+    reason=null;
+    recommendation=nominalAction;
+    note='Для каждого конечного сочетания геометрии и исходной позы выполнен отдельный ограниченный поиск пяти первых действий. Одно и то же действие выиграло во всех сценариях среди найденных допустимых кандидатов; это не глобальная оптимальность и не непрерывная граница.';
+   }
+   return {
+    ok:replanningComplete&&status==='stable-across-sampled-joint-reoptimized-scenarios',
+    status,stable:status==='stable-across-sampled-joint-reoptimized-scenarios',
+    reason,recommendation,baselineAction:originalAction,nominalAction,
+    geometryScenarioCount:geometryScenarios.length,
+    poseScenarioCountPerGeometry:poseDefinitions.length,
+    plannedScenarioCount,completedScenarioCount,
+    plannedCandidateSearches:plannedScenarioCount*5,
+    completedCandidateSearches,
+    feasibleCandidateCount,expanded:totalExpanded,
+    maxJointReplanExpansions:configuredBudget,
+    perCandidateMaxExpansions,
+    plannedExpansionBudget,
+    replanningAttempted:true,replanningIncluded:completedScenarioCount>0,
+    replanningComplete,model:'scenario-wise-A*-candidate-search',
+    continuousBoundVerified:false,globalOptimalityVerified:false,
+    changedScenarios,ambiguousScenarios,noFeasibleScenarios,incompleteScenarios,
+    scenarioResults,
+    note:note+' Бюджет ограничивает число расширений; неполный поиск не трактуется как отсутствие маршрута.'
+   };
+  };
+  result.jointReplanSensitivity=runJointScenarioReplanning();
+  const jointReplanSummary={
+   status:result.jointReplanSensitivity?.status||'not-assessed',
+   stable:result.jointReplanSensitivity?.stable===true,
+   reason:result.jointReplanSensitivity?.reason||null,
+   recommendation:result.jointReplanSensitivity?.recommendation||null,
+   note:result.jointReplanSensitivity?.note||'Повторная оптимизация совместных сценариев не подтверждена.'
+  };
+  if(Array.isArray(result.candidateRoutes)){
+   result.candidateRoutes=result.candidateRoutes.map(candidate=>candidate?{
+    ...candidate,jointReplanSensitivity:jointReplanSummary
+   }:candidate);
+  }
+
   if(result.jointUncertaintyCoverage&&typeof result.jointUncertaintyCoverage==='object'){
    result.jointUncertaintyCoverage.recommendationStability=result.jointRecommendationSensitivity;
   }
