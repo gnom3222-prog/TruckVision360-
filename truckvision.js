@@ -1693,19 +1693,6 @@ function runPlannerWorker(options,onProgress){
 }
 
 async function buildRoute(){
- const currentSceneObstacles=sceneObstacles();
- if(perceptionModeActive&&perceptionFrameStale){
-  if(routePlayback.active)stopRoutePlayback('Автопроезд остановлен: кадр LiDAR/камер устарел.');
-  plannedRoute=[];alternativeRoutes=[];routeGoal=null;routeAssessment=null;
-  $('alternativeRouteSelect').style.display='none';
-  $('alternativeRouteSelect').value='';
-  $('planRoute').disabled=false;
-  $('routeAdvice').textContent='Расчёт заблокирован: данные LiDAR/камер устарели или были очищены. демонстрационные препятствия не подставляются вместо реальной сцены. Получите новый корректный кадр датчиков.';
-  $('difficultyAdvice').textContent='Сложность и зазор не оцениваются без свежих данных окружающей среды. Виртуальный автопроезд заблокирован до поступления нового кадра.';
-  updateRecommendationCard({status:'Данные датчиков устарели',level:'Не рассчитана',start:'Ожидание нового кадра',turn:'Рекомендация заблокирована',reasons:'Актуальная карта препятствий отсутствует',check:'Не используйте демонстрационную карту вместо реальных данных датчиков.'});
-  draw();
-  return;
- }
  const settings=readSettings();
  const token=++routeBuildToken;
  cancelPlannerWorker('Предыдущий расчёт заменён новым.');
@@ -1721,6 +1708,20 @@ async function buildRoute(){
   routeAssessment=null;
   $('routeAdvice').textContent='Нельзя рассчитать готовность к автопроезду: включите «Препятствия» и повторно постройте маршрут.';
   $('difficultyAdvice').textContent='Сложность не рассчитана: проверка препятствий отключена.';
+  draw();
+  return;
+ }
+
+ const currentSceneObstacles=sceneObstacles();
+ if(perceptionModeActive&&perceptionFrameStale){
+  if(routePlayback.active)stopRoutePlayback('Автопроезд остановлен: кадр LiDAR/камер устарел.');
+  plannedRoute=[];alternativeRoutes=[];routeGoal=null;routeAssessment=null;
+  $('alternativeRouteSelect').style.display='none';
+  $('alternativeRouteSelect').value='';
+  $('planRoute').disabled=false;
+  $('routeAdvice').textContent='Расчёт заблокирован: данные LiDAR/камер устарели или были очищены. демонстрационные препятствия не подставляются вместо реальной сцены. Получите новый корректный кадр датчиков.';
+  $('difficultyAdvice').textContent='Сложность и зазор не оцениваются без свежих данных окружающей среды. Виртуальный автопроезд заблокирован до поступления нового кадра.';
+  updateRecommendationCard({status:'Данные датчиков устарели',level:'Не рассчитана',start:'Ожидание нового кадра',turn:'Рекомендация заблокирована',reasons:'Актуальная карта препятствий отсутствует',check:'Не используйте демонстрационную карту вместо реальных данных датчиков.'});
   draw();
   return;
  }
