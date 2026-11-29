@@ -104,7 +104,7 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,maxJ
   analyzeTrajectoryClearance:()=>({minimumClearanceLowerBound:Infinity}),
   goalReached:()=>true,
   articulationExposure:()=>({maxAngleDegrees:candidateArticulationDegrees}),
-  recommendStart:()=>left,
+  recommendStart:states=>states?.[1]?.y>0.5?right:left,
   compareStartCandidates:candidates=>({
    ok:true,status:'preferred',
    recommendation:currentAction,
@@ -118,9 +118,11 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,maxJ
    return {
     ok:true,status:'preferred',expanded:10,candidatesAttempted:candidateSearches,
     candidateRoutes:[
-     {index:0,label:'переоптимизированный номинальный вариант',states:statesReplanned,cost:1.9,
-      metrics:{pathLength:1},trajectoryClearance:{minimumClearanceLowerBound:Infinity}},
+     {index:0,label:'переоптимизированный номинальный вариант',states:statesReplanned,cost:1,
+      metrics:{pathLength:1,components:{pathLength:1,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0}},
+      trajectoryClearance:{minimumClearanceLowerBound:Infinity}},
      {index:1,label:'правый вариант',states:statesRight,cost:2.1,
+      metrics:{pathLength:2.1,components:{pathLength:2.1,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0}},
       trajectoryClearance:{minimumClearanceLowerBound:Infinity}}
     ]
    };
@@ -189,6 +191,9 @@ test('planner worker re-optimizes every sampled joint geometry-pose scenario and
  assert.equal(result.candidateRoutes[0].index,0);
  assert.equal(result.selectedCandidate,0);
  assert.equal(result.recommendationComparison.bestCandidate.index,0);
+ assert.equal(result.recommendationEvidence.status,'compared-different-action');
+ assert.equal(result.recommendationEvidence.selected.action.firstTurn,'left');
+ assert.equal(result.recommendationEvidence.alternative.action.firstTurn,'right');
  assert.equal(result.fixedCandidateRoutes.length,2,'original fixed candidates remain available for diagnostics');
  assert.equal(result.recommendationPoseSensitivity.status,'joint-replanned');
  assert.equal(sensitivity.continuousBoundVerified,false);
