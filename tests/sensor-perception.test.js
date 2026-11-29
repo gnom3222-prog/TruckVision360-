@@ -4,11 +4,25 @@ const assert=require('node:assert/strict');
 const perception=require('../sensor-perception.js');
 
 function completeCoverage(timestamp=Date.now()){
+ const sensorModels=[
+  {id:'front-lidar',source:'lidar',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:3.2,y:0,z:2.6},orientation:{yawDeg:0,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:120,verticalDeg:30},calibration:{id:'test-front',method:'synthetic-test-fixture',status:'declared'}},
+  {id:'rear-lidar',source:'lidar',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:-2.1,y:0,z:2.4},orientation:{yawDeg:180,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:120,verticalDeg:30},calibration:{id:'test-rear',method:'synthetic-test-fixture',status:'declared'}},
+  {id:'left-camera',source:'camera',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:1.2,y:1.1,z:2.8},orientation:{yawDeg:90,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:100,verticalDeg:60},calibration:{id:'test-left',method:'synthetic-test-fixture',status:'declared'}},
+  {id:'right-camera',source:'camera',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:1.2,y:-1.1,z:2.8},orientation:{yawDeg:-90,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:100,verticalDeg:60},calibration:{id:'test-right',method:'synthetic-test-fixture',status:'declared'}}
+ ];
  return {
-  coordinateFrame:'vehicle-local',rangeReferencePoint:'tractor-rear-axle',complete:true,blindZones:[],
+  coordinateFrame:'vehicle-local',rangeReferencePoint:'tractor-rear-axle',complete:true,blindZones:[],sensorModels,
   sectors:[{
    startDeg:0,endDeg:360,minRangeM:0.2,maxRangeM:60,
-   source:'fused',sensorIds:['front-lidar','rear-lidar','camera-fusion'],
+   source:'fused',sensorIds:sensorModels.map(model=>model.id),
    timestamp,health:'healthy',occluded:false
   }]
  };
@@ -34,6 +48,48 @@ test('accepts a fresh fused perception frame with declared complete 360 degree c
  assert.equal(summary.declaredMaximumRangeM,60);
  assert.equal(summary.minimumDetectionRangeM,0.2);
 });
+
+test('requires declared physical sensor extrinsics, field of view and calibration metadata',()=>{
+ const valid=frame();
+ assert.deepEqual(perception.validateFrame(valid),[]);
+ const summary=perception.coverageSummary(valid.coverage);
+ assert.equal(summary.sensorExtrinsicsDeclared,true);
+ assert.equal(summary.sensorExtrinsicsVerified,false);
+ assert.equal(summary.sensorModels.length,4);
+ assert.equal(summary.sensorModels[0].extrinsics.referencePoint,'tractor-rear-axle');
+
+ const missing=frame();
+ delete missing.coverage.sensorModels;
+ assert.ok(perception.validateFrame(missing).some(e=>e.includes('sensorModels')));
+
+ const unknown=frame();
+ unknown.coverage.sectors[0].sensorIds=['unknown-sensor'];
+ assert.ok(perception.validateFrame(unknown).some(e=>e.includes('неизвестный физический датчик')));
+});
+
+test('rejects invalid sensor origins, orientations, field of view and undeclared calibration',()=>{
+ const badOrigin=frame();
+ badOrigin.coverage.sensorModels[0].extrinsics.position.z=20;
+ assert.ok(perception.validateFrame(badOrigin).some(e=>e.includes('extrinsics.position')));
+
+ const badFov=frame();
+ badFov.coverage.sensorModels[0].fieldOfView.horizontalDeg=0;
+ assert.ok(perception.validateFrame(badFov).some(e=>e.includes('fieldOfView')));
+
+ const badCalibration=frame();
+ badCalibration.coverage.sensorModels[0].calibration.status='verified';
+ assert.ok(perception.validateFrame(badCalibration).some(e=>e.includes('status="declared"')));
+});
+
+test('requires every declared sensor model to be referenced by a coverage sector',()=>{
+ const unused=frame();
+ unused.coverage.sensorModels.push({
+  ...unused.coverage.sensorModels[0],id:'unused-sensor',
+  calibration:{id:'unused',method:'synthetic-test-fixture',status:'declared'}
+ });
+ assert.ok(perception.validateFrame(unused).some(e=>e.includes('неиспользуемый датчик')));
+});
+
 test('rejects live frames without explicit sensor coverage metadata',()=>{
  const f=frame();
  delete f.coverage;
@@ -60,7 +116,7 @@ test('accepts adjacent sensor sectors when their union covers the full azimuth',
  const base=completeCoverage(timestamp).sectors[0];
  const coverage=completeCoverage(timestamp);
  coverage.sectors=[0,90,180,270].map((startDeg,index)=>({
-  ...base,startDeg,endDeg:startDeg+90,sensorIds:['sector-'+index]
+  ...base,startDeg,endDeg:startDeg+90,sensorIds:[['front-lidar'],['rear-lidar'],['left-camera'],['right-camera']][index]
  }));
  assert.deepEqual(perception.validateCoverage(coverage,timestamp),[]);
  const summary=perception.coverageSummary(coverage);
@@ -116,6 +172,25 @@ test('rejects unsynchronized coverage timestamps and unconfirmed occlusion state
  assert.ok(errors.some(e=>e.includes('250 мс')));
  assert.ok(errors.some(e=>e.includes('occluded')));
 });
+test('checks sensor timestamp, duplicate IDs, source consistency and planar LiDAR FOV',()=>{
+ const staleSensor=frame();
+ staleSensor.coverage.sensorModels[0].timestamp+=1000;
+ assert.ok(perception.validateFrame(staleSensor).some(e=>e.includes('sensorModels[0].timestamp')));
+
+ const duplicate=frame();
+ duplicate.coverage.sensorModels[1].id=duplicate.coverage.sensorModels[0].id;
+ assert.ok(perception.validateFrame(duplicate).some(e=>e.includes('id повторяется')));
+
+ const sourceMismatch=frame();
+ sourceMismatch.coverage.sectors[0].source='camera';
+ assert.ok(perception.validateFrame(sourceMismatch).some(e=>e.includes('source не совпадает')));
+
+ const planarLidar=frame();
+ planarLidar.coverage.sensorModels[0].fieldOfView.verticalDeg=0;
+ assert.deepEqual(perception.validateFrame(planarLidar),[],
+  'a 2D LiDAR may declare a zero-degree vertical scan plane; that does not prove 3D coverage');
+});
+
 test('converts vehicle-local oriented boxes into map polygons',()=>{
  const result=perception.toObstacles(frame());
  assert.equal(result.length,1);
@@ -144,4 +219,53 @@ test('live frame requires a bounded tractor rear-axle pose and measured trailer 
  const unboundedTrailer=frame();
  unboundedTrailer.trailerPose.headingUncertaintyDeg=0;
  assert.ok(perception.validateFrame(unboundedTrailer).some(e=>e.includes('trailerPose.headingUncertaintyDeg')));
+});
+
+
+test('screens detected objects against declared horizontal sensor FOV without claiming hardware visibility',()=>{
+ const f=frame({objects:[{
+  id:'front-object',type:'pallet',pose:{x:10,y:0,heading:0},
+  dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar']
+ }]});
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const result=perception.assessObjectVisibility(f);
+ assert.equal(result.status,'horizontal-fov-consistent');
+ assert.equal(result.assessedObjectCount,1);
+ assert.equal(result.possibleHorizontalFovCount,1);
+ assert.equal(result.objects[0].status,'possible-horizontal-fov-overlap');
+ assert.ok(result.objects[0].centerWithinHorizontalFov.includes('front-lidar'));
+ assert.equal(result.verticalFovAssessed,false);
+ assert.equal(result.physicalVisibilityVerified,false);
+});
+
+test('flags a detected object outside the selected sensor declared horizontal FOV',()=>{
+ const f=frame({objects:[{
+  id:'side-object',type:'pallet',pose:{x:0,y:10,heading:0},
+  dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar']
+ }]});
+ const result=perception.assessObjectVisibility(f);
+ assert.equal(result.objects[0].status,'outside-declared-horizontal-fov');
+ assert.equal(result.outsideDeclaredHorizontalFovCount,1);
+ assert.equal(result.physicalVisibilityVerified,false);
+});
+
+test('reports possible plan-view occlusion but does not claim 3D occlusion proof',()=>{
+ const f=frame({objects:[
+  {id:'target',type:'pallet',pose:{x:10,y:0,heading:0},
+   dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar']},
+  {id:'blocker',type:'wall',pose:{x:6,y:0,heading:0},
+   dimensions:{length:1,width:2},confidence:0.99,source:'fused'}
+ ]});
+ const result=perception.assessObjectVisibility(f);
+ const target=result.objects.find(item=>item.id==='target');
+ assert.equal(target.status,'potentially-occluded-in-plan-view');
+ assert.deepEqual(target.potentialPlanarOccluders,['blocker']);
+ assert.equal(result.occlusionAssessment,'2d-plan-view-only; height-overlap-and-true-3d-occlusion-not-assessed');
+ assert.equal(result.verticalFovAssessed,false);
+});
+
+test('validates optional per-object sensor provenance identifiers',()=>{
+ const f=frame();
+ f.objects[0].sensorIds=['missing-sensor'];
+ assert.ok(perception.validateFrame(f).some(error=>error.includes('неизвестный датчик')));
 });

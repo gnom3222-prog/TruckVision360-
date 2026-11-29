@@ -10,10 +10,24 @@ const perception=require('../sensor-perception.js');
 const cameraGeometry=require('../camera-geometry.js');
 
 function completeCoverage(timestamp){
+ const sensorModels=[
+  {id:'front-lidar',source:'lidar',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:3.2,y:0,z:2.6},orientation:{yawDeg:0,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:120,verticalDeg:30},calibration:{id:'test-front',method:'synthetic-test-fixture',status:'declared'}},
+  {id:'rear-lidar',source:'lidar',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:-2.1,y:0,z:2.4},orientation:{yawDeg:180,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:120,verticalDeg:30},calibration:{id:'test-rear',method:'synthetic-test-fixture',status:'declared'}},
+  {id:'left-camera',source:'camera',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:1.2,y:1.1,z:2.8},orientation:{yawDeg:90,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:100,verticalDeg:60},calibration:{id:'test-left',method:'synthetic-test-fixture',status:'declared'}},
+  {id:'right-camera',source:'camera',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:1.2,y:-1.1,z:2.8},orientation:{yawDeg:-90,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:100,verticalDeg:60},calibration:{id:'test-right',method:'synthetic-test-fixture',status:'declared'}}
+ ];
  return {
-  coordinateFrame:'vehicle-local',rangeReferencePoint:'tractor-rear-axle',complete:true,blindZones:[],
+  coordinateFrame:'vehicle-local',rangeReferencePoint:'tractor-rear-axle',complete:true,blindZones:[],sensorModels,
   sectors:[{startDeg:0,endDeg:360,minRangeM:0.2,maxRangeM:60,
-   source:'fused',sensorIds:['front-lidar','rear-lidar','camera-fusion'],
+   source:'fused',sensorIds:sensorModels.map(model=>model.id),
    timestamp,health:'healthy',occluded:false}]
  };
 }
@@ -250,7 +264,7 @@ test('live perception frame enters the scene and triggers whole-vehicle collisio
  const coverage=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
  assert.equal(coverage.azimuthCoverageDeg,360);
  assert.equal(coverage.declaredMaximumRangeM,60);
- assert.match(elements.perceptionStatus.textContent,/аппаратная полнота не подтверждена/);
+ assert.match(elements.perceptionStatus.textContent,/физическая видимость не подтверждены/);
  assert.match(elements.perceptionStatus.textContent,/smoke-perception-001/);
  assert.match(elements.assistantAdvice.textContent,/пересекаются с препятствием/);
  assert.match(elements.assistantAdvice.textContent,/pallet · obstacle-at-tractor/);
@@ -1939,17 +1953,17 @@ test('simulator trusts stable joint re-optimization when fixed-candidate first a
 });
 
 
-test('PWA v241 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
+test('PWA v243 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(index,/truckvision\.js\?v=20261129-13/);
- assert.match(index,/sensor-perception\.js\?v=20261129-3/);
+ assert.match(index,/truckvision\.js\?v=20261129-15/);
+ assert.match(index,/sensor-perception\.js\?v=20261129-5/);
  assert.match(app,/planner-worker\.js\?v=20261129-6/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v241'/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-13/);
- assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-3/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v243'/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-15/);
+ assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-5/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-6/);
 });
 
@@ -2043,6 +2057,42 @@ test('live sensor frames synchronize the articulated start pose and identical re
  assert.ok(Math.abs(updated.simulatedPose.x-4.5)<1e-12);
 });
 
+test('changing a declared sensor extrinsic invalidates the previous perception scene and route',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {windowObject}=simulator;
+ const initial=completeCoverage(now);
+ const firstFrame={
+  frameId:'extrinsics-stream-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},coverage:initial,objects:[]
+ };
+ const first=windowObject.TruckVisionSetPerceptionFrame(firstFrame);
+ assert.equal(first.ok,true);
+ assert.equal(first.updateAction,'initial-live-frame-route-invalidated');
+
+ simulator.advanceTime(100);
+ const changed=completeCoverage(now+100);
+ changed.sensorModels[0].extrinsics.position.x+=0.15;
+ const second=windowObject.TruckVisionSetPerceptionFrame({
+  ...firstFrame,frameId:'extrinsics-stream-002',timestamp:now+100,coverage:changed
+ });
+ assert.equal(second.ok,true);
+ assert.equal(second.sceneUnchanged,false,'a changed sensor mounting position must alter the perception scene signature');
+ assert.equal(second.updateAction,'coverage-or-obstacle-map-changed-route-invalidated');
+
+ simulator.advanceTime(100);
+ const changedFov=completeCoverage(now+200);
+ changedFov.sensorModels[2].fieldOfView.horizontalDeg=85;
+ changedFov.sensorModels[2].calibration.id='left-camera-recalibration';
+ const third=windowObject.TruckVisionSetPerceptionFrame({
+  ...firstFrame,frameId:'extrinsics-stream-003',timestamp:now+200,coverage:changedFov
+ });
+ assert.equal(third.ok,true);
+ assert.equal(third.sceneUnchanged,false,'a changed FOV or calibration identity must invalidate the previous scene signature');
+ assert.equal(third.updateAction,'coverage-or-obstacle-map-changed-route-invalidated');
+});
+
 test('live route range uses the direction-specific sectors around the tractor rear axle reference',()=>{
  const now=Date.now();
  const simulator=bootSimulator({now});
@@ -2050,9 +2100,9 @@ test('live route range uses the direction-specific sectors around the tractor re
  calibrateSyntheticClearanceGeometry(elements);
  const coverage=completeCoverage(now);
  coverage.sectors=[
-  {...coverage.sectors[0],startDeg:0,endDeg:90,maxRangeM:60,sensorIds:['front-left']},
-  {...coverage.sectors[0],startDeg:90,endDeg:270,maxRangeM:50,sensorIds:['side-and-rear']},
-  {...coverage.sectors[0],startDeg:270,endDeg:360,maxRangeM:60,sensorIds:['front-right']}
+  {...coverage.sectors[0],startDeg:0,endDeg:90,maxRangeM:60,sensorIds:['front-lidar']},
+  {...coverage.sectors[0],startDeg:90,endDeg:270,maxRangeM:50,sensorIds:['rear-lidar','left-camera']},
+  {...coverage.sectors[0],startDeg:270,endDeg:360,maxRangeM:60,sensorIds:['right-camera']}
  ];
  const frame={
   frameId:'directional-range-001',timestamp:now,coordinateFrame:'vehicle-local',
@@ -2075,9 +2125,9 @@ test('live route range uses the direction-specific sectors around the tractor re
 
  const weakBoundaryCoverage=completeCoverage(now+1);
  weakBoundaryCoverage.sectors=[
-  {...weakBoundaryCoverage.sectors[0],startDeg:0,endDeg:90,maxRangeM:60,sensorIds:['front-left']},
-  {...weakBoundaryCoverage.sectors[0],startDeg:90,endDeg:270,maxRangeM:50,sensorIds:['side-and-rear']},
-  {...weakBoundaryCoverage.sectors[0],startDeg:270,endDeg:360,maxRangeM:52,sensorIds:['front-right-shorter']}
+  {...weakBoundaryCoverage.sectors[0],startDeg:0,endDeg:90,maxRangeM:60,sensorIds:['front-lidar']},
+  {...weakBoundaryCoverage.sectors[0],startDeg:90,endDeg:270,maxRangeM:50,sensorIds:['rear-lidar','left-camera']},
+  {...weakBoundaryCoverage.sectors[0],startDeg:270,endDeg:360,maxRangeM:52,sensorIds:['right-camera']}
  ];
  simulator.advanceTime(1);
  assert.equal(windowObject.TruckVisionSetPerceptionFrame({
@@ -2130,4 +2180,30 @@ test('live route swept envelope is screened against the weakest declared radial 
  );
  assert.equal(mismatchedStart.status,'not-assessed');
  assert.equal(mismatchedStart.passed,false);
+});
+
+
+test('live coverage diagnostics expose horizontal FOV and possible plan-view occlusion without claiming physical visibility',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {windowObject,elements}=simulator;
+ const frame={
+  frameId:'sensor-fov-occlusion-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  coverage:completeCoverage(now),
+  objects:[
+   {id:'fov-target',type:'pallet',pose:{x:10,y:0,heading:0},dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar']},
+   {id:'fov-blocker',type:'wall',pose:{x:6,y:0,heading:0},dimensions:{length:1,width:2},confidence:0.99,source:'fused'}
+  ]
+ };
+ const accepted=windowObject.TruckVisionSetPerceptionFrame(frame);
+ assert.equal(accepted.ok,true);
+ const diagnostics=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
+ assert.equal(diagnostics.objectVisibility.physicalVisibilityVerified,false);
+ assert.equal(diagnostics.objectVisibility.verticalFovAssessed,false);
+ assert.equal(diagnostics.objectVisibility.possiblePlanarOcclusionCount,1);
+ assert.equal(diagnostics.objectVisibility.objects.find(item=>item.id==='fov-target').status,'potentially-occluded-in-plan-view');
+ assert.match(elements.perceptionStatus.textContent,/горизонтальный FOV/);
+ assert.match(elements.perceptionStatus.textContent,/вертикальная видимость не оценена/);
 });

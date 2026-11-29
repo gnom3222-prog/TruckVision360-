@@ -6,8 +6,87 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const MAX_OBJECTS=300,MAX_AGE_MS=1500,MAX_FUTURE_MS=250,MAX_RANGE_M=60;
- const MAX_COVERAGE_SECTORS=32,MIN_COVERAGE_RANGE_M=50,MAX_NEAR_FIELD_RANGE_M=0.5;
+ const MAX_COVERAGE_SECTORS=32,MAX_SENSOR_MODELS=16,MIN_COVERAGE_RANGE_M=50,MAX_NEAR_FIELD_RANGE_M=0.5;
  const finite=n=>typeof n==='number'&&Number.isFinite(n);
+ function validateSensorModels(coverage,frameTimestamp,referencedSensorIds){
+  const errors=[];
+  const models=coverage&&coverage.sensorModels;
+  if(!Array.isArray(models)||models.length<1||models.length>MAX_SENSOR_MODELS){
+   return ['coverage.sensorModels должен содержать от 1 до 16 моделей физических датчиков.'];
+  }
+  const ids=new Set();
+  const modelById=new Map();
+  models.forEach((model,index)=>{
+   const p='coverage.sensorModels['+index+']';
+   if(!model||typeof model!=='object'||Array.isArray(model)){
+    errors.push(p+': ожидается объект.');return;
+   }
+   const {id,source,timestamp,health,extrinsics,fieldOfView,calibration}=model;
+   if(typeof id!=='string'||!id.trim()||id.length>128){
+    errors.push(p+'.id должен быть непустой строкой до 128 символов.');
+   }else if(ids.has(id)){
+    errors.push(p+'.id повторяется.');
+   }else{
+    ids.add(id);modelById.set(id,model);
+   }
+   if(!['lidar','camera'].includes(source))errors.push(p+'.source должен быть lidar или camera; fused не является физическим датчиком.');
+   if(!finite(timestamp)||!finite(frameTimestamp)||Math.abs(timestamp-frameTimestamp)>MAX_FUTURE_MS){
+    errors.push(p+'.timestamp должен быть синхронизирован с кадром в пределах 250 мс.');
+   }
+   if(health!=='healthy')errors.push(p+'.health должен быть healthy.');
+   if(!extrinsics||typeof extrinsics!=='object'||Array.isArray(extrinsics)){
+    errors.push(p+'.extrinsics обязателен.');return;
+   }
+   if(extrinsics.referencePoint!=='tractor-rear-axle'){
+    errors.push(p+'.extrinsics.referencePoint должен быть tractor-rear-axle.');
+   }
+   const position=extrinsics.position,orientation=extrinsics.orientation;
+   if(!position||![position.x,position.y,position.z].every(finite)||
+      position.x< -20||position.x>20||position.y< -10||position.y>10||position.z< -2||position.z>8){
+    errors.push(p+'.extrinsics.position должен задавать x −20…20 м, y −10…10 м и z −2…8 м относительно задней оси тягача.');
+   }
+   if(!orientation||![orientation.yawDeg,orientation.pitchDeg,orientation.rollDeg].every(finite)||
+      orientation.yawDeg< -180||orientation.yawDeg>180||
+      orientation.pitchDeg< -90||orientation.pitchDeg>90||
+      orientation.rollDeg< -180||orientation.rollDeg>180){
+    errors.push(p+'.extrinsics.orientation должен задавать yaw ±180°, pitch ±90° и roll ±180°.');
+   }
+   if(!finite(extrinsics.positionUncertaintyM)||extrinsics.positionUncertaintyM<0.001||extrinsics.positionUncertaintyM>2){
+    errors.push(p+'.extrinsics.positionUncertaintyM должен находиться в диапазоне 0,001–2 м.');
+   }
+   if(!finite(extrinsics.orientationUncertaintyDeg)||extrinsics.orientationUncertaintyDeg<0.001||extrinsics.orientationUncertaintyDeg>15){
+    errors.push(p+'.extrinsics.orientationUncertaintyDeg должен находиться в диапазоне 0,001–15°.');
+   }
+   const minimumVerticalFov=source==='lidar'?0:1;
+   if(!fieldOfView||typeof fieldOfView!=='object'||Array.isArray(fieldOfView)||
+      !finite(fieldOfView.horizontalDeg)||fieldOfView.horizontalDeg<1||fieldOfView.horizontalDeg>360||
+      !finite(fieldOfView.verticalDeg)||fieldOfView.verticalDeg<minimumVerticalFov||fieldOfView.verticalDeg>180){
+    errors.push(p+'.fieldOfView должен задавать горизонтальный угол 1–360° и вертикальный '+minimumVerticalFov+'–180° для источника '+String(source)+'.');
+   }
+   if(!calibration||typeof calibration!=='object'||Array.isArray(calibration)||
+      calibration.status!=='declared'||
+      typeof calibration.id!=='string'||!calibration.id.trim()||calibration.id.length>128||
+      typeof calibration.method!=='string'||!calibration.method.trim()||calibration.method.length>80){
+    errors.push(p+'.calibration должен содержать status="declared", id и method; это декларация, а не независимая проверка калибровки.');
+   }
+  });
+  for(const id of referencedSensorIds){
+   if(!modelById.has(id))errors.push('coverage.sectors ссылается на неизвестный физический датчик: '+id+'.');
+  }
+  for(const id of ids){
+   if(!referencedSensorIds.has(id))errors.push('coverage.sensorModels содержит неиспользуемый датчик: '+id+'.');
+  }
+  if(Array.isArray(coverage&&coverage.sectors)){
+   coverage.sectors.forEach((sector,index)=>{
+    if(!sector||!Array.isArray(sector.sensorIds))return;
+    const modelsForSector=sector.sensorIds.map(id=>modelById.get(id)).filter(Boolean);
+    if(['lidar','camera'].includes(sector.source)&&modelsForSector.some(model=>model.source!==sector.source)){
+     errors.push('coverage.sectors['+index+']: source не совпадает с типом одного из указанных датчиков.');
+    }
+   });
+  }
+  return errors;
+ }
  function validateCoverage(coverage,frameTimestamp){
   const errors=[];
   if(!coverage||typeof coverage!=='object'||Array.isArray(coverage)){
@@ -23,6 +102,7 @@
    return errors;
   }
   const intervals=[];
+  const referencedSensorIds=new Set();
   coverage.sectors.forEach((sector,index)=>{
    const p='coverage.sectors['+index+']';
    if(!sector||typeof sector!=='object'||Array.isArray(sector)){
@@ -41,6 +121,12 @@
    if(!Array.isArray(sensorIds)||sensorIds.length<1||sensorIds.length>16||
       sensorIds.some(id=>typeof id!=='string'||!id.trim()||id.length>128)){
     errors.push(p+'.sensorIds должен содержать идентификаторы задействованных датчиков.');
+   }else{
+    const localIds=new Set();
+    sensorIds.forEach(id=>{
+     if(localIds.has(id))errors.push(p+'.sensorIds содержит повторный идентификатор '+id+'.');
+     localIds.add(id);referencedSensorIds.add(id);
+    });
    }
    if(!finite(timestamp)||!finite(frameTimestamp)||Math.abs(timestamp-frameTimestamp)>MAX_FUTURE_MS){
     errors.push(p+'.timestamp должен быть синхронизирован с временной меткой кадра в пределах 250 мс.');
@@ -59,6 +145,7 @@
    coveredUntil=Math.max(coveredUntil,end);
   }
   if(coveredUntil<360-1e-3)errors.push('coverage.sectors не покрывает полный круг 360°.');
+  errors.push(...validateSensorModels(coverage,frameTimestamp,referencedSensorIds));
   return errors;
  }
  function coverageSummary(coverage){
@@ -72,6 +159,19 @@
    minimumDetectionRangeM:Math.max(...coverage.sectors.map(s=>s.minRangeM)),
    declaredMaximumRangeM:Math.min(...coverage.sectors.map(s=>s.maxRangeM)),
    sectors:coverage.sectors.map(s=>({startDeg:s.startDeg,endDeg:s.endDeg,minRangeM:s.minRangeM,maxRangeM:s.maxRangeM})),
+   sensorModels:coverage.sensorModels.map(model=>({
+    id:model.id,source:model.source,health:model.health,
+    extrinsics:{
+     referencePoint:model.extrinsics.referencePoint,
+     position:{x:model.extrinsics.position.x,y:model.extrinsics.position.y,z:model.extrinsics.position.z},
+     orientation:{yawDeg:model.extrinsics.orientation.yawDeg,pitchDeg:model.extrinsics.orientation.pitchDeg,rollDeg:model.extrinsics.orientation.rollDeg},
+     positionUncertaintyM:model.extrinsics.positionUncertaintyM,
+     orientationUncertaintyDeg:model.extrinsics.orientationUncertaintyDeg
+    },
+    fieldOfView:{horizontalDeg:model.fieldOfView.horizontalDeg,verticalDeg:model.fieldOfView.verticalDeg},
+    calibration:{id:model.calibration.id,method:model.calibration.method,status:model.calibration.status}
+   })).sort((a,b)=>a.id.localeCompare(b.id)),
+   sensorExtrinsicsDeclared:true,sensorExtrinsicsVerified:false,
    sources,sensorIds
   };
  }
@@ -132,9 +232,126 @@
     }
     if(!finite(o.confidence)||o.confidence<0||o.confidence>1)errors.push(p+'.confidence должен быть в диапазоне 0–1.');
     if(!['lidar','camera','fused'].includes(o.source))errors.push(p+'.source должен быть lidar, camera или fused.');
+    if(o.sensorIds!==undefined){
+     if(!Array.isArray(o.sensorIds)||o.sensorIds.length<1||o.sensorIds.length>MAX_SENSOR_MODELS||
+        o.sensorIds.some(id=>typeof id!=='string'||!id.trim()||id.length>128)||
+        new Set(o.sensorIds).size!==o.sensorIds.length){
+      errors.push(p+'.sensorIds должен содержать уникальные идентификаторы физических датчиков.');
+     }else{
+      const models=new Map((frame.coverage.sensorModels||[]).map(model=>[model.id,model]));
+      for(const id of o.sensorIds){
+       const model=models.get(id);
+       if(!model)errors.push(p+'.sensorIds содержит неизвестный датчик '+id+'.');
+       else if(o.source!=='fused'&&model.source!==o.source)errors.push(p+'.sensorIds не соответствует source объекта.');
+      }
+     }
+    }
    });
   }
   return errors;
+ }
+ function normalizeDegrees(value){return ((value+540)%360)-180;}
+ function objectPolygon2D(object){
+  const pose=object.pose,dim=object.dimensions;
+  const c=Math.cos(pose.heading),s=Math.sin(pose.heading),hl=dim.length/2,hw=dim.width/2;
+  return [
+   {x:pose.x-hl*c+hw*s,y:pose.y-hl*s-hw*c},
+   {x:pose.x+hl*c+hw*s,y:pose.y+hl*s-hw*c},
+   {x:pose.x+hl*c-hw*s,y:pose.y+hl*s+hw*c},
+   {x:pose.x-hl*c-hw*s,y:pose.y-hl*s+hw*c}
+  ];
+ }
+ function segmentCrossesPolygonBeforeTarget(start,end,polygon){
+  for(let i=0;i<polygon.length;i++){
+   const a=polygon[i],b=polygon[(i+1)%polygon.length];
+   const rx=end.x-start.x,ry=end.y-start.y,sx=b.x-a.x,sy=b.y-a.y;
+   const denominator=rx*sy-ry*sx;
+   if(Math.abs(denominator)<1e-12)continue;
+   const qx=a.x-start.x,qy=a.y-start.y;
+   const t=(qx*sy-qy*sx)/denominator,u=(qx*ry-qy*rx)/denominator;
+   if(t>1e-4&&t<1-1e-4&&u>=0&&u<=1)return true;
+  }
+  return false;
+ }
+ function assessObjectVisibility(frame){
+  const models=frame&&frame.coverage&&Array.isArray(frame.coverage.sensorModels)?frame.coverage.sensorModels:[];
+  const objects=frame&&Array.isArray(frame.objects)?frame.objects:[];
+  if(!models.length||!objects.length)return {
+   status:'not-assessed',assessedObjectCount:0,objects:[],
+   verticalFovAssessed:false,physicalVisibilityVerified:false,
+   note:'Нет объектов или объявленных физических датчиков для геометрической проверки горизонтального FOV.'
+  };
+  const polygons=new Map(objects.filter(o=>o&&o.id&&o.pose&&o.dimensions).map(o=>[o.id,objectPolygon2D(o)]));
+  const results=objects.map(object=>{
+   if(!object||!object.pose||!object.dimensions)return {
+    id:object&&object.id||null,status:'not-assessed',candidateSensorIds:[],
+    sensorsWithPossibleHorizontalFov:[],potentialPlanarOccluders:[]
+   };
+   const candidates=Array.isArray(object.sensorIds)?
+    models.filter(model=>object.sensorIds.includes(model.id)):
+    models.filter(model=>object.source==='fused'||model.source===object.source);
+   const sensorsWithPossibleHorizontalFov=[],centerWithinHorizontalFov=[],potentialPlanarOccluders=[];
+   const sensorResults=[];
+   for(const sensor of candidates){
+    const position=sensor.extrinsics.position,orientation=sensor.extrinsics.orientation;
+    const dx=object.pose.x-position.x,dy=object.pose.y-position.y;
+    const distance=Math.hypot(dx,dy);
+    if(!Number.isFinite(distance)||distance<1e-6)continue;
+    const bearing=normalizeDegrees(Math.atan2(dy,dx)*180/Math.PI-orientation.yawDeg);
+    const objectRadius=Math.hypot(object.dimensions.length/2,object.dimensions.width/2);
+    const objectAngularRadius=distance<=objectRadius?90:Math.asin(Math.min(1,objectRadius/distance))*180/Math.PI;
+    const positionMargin=distance<=sensor.extrinsics.positionUncertaintyM?90:
+     Math.asin(Math.min(1,sensor.extrinsics.positionUncertaintyM/distance))*180/Math.PI;
+    const margin=sensor.extrinsics.orientationUncertaintyDeg+positionMargin;
+    const halfFov=sensor.fieldOfView.horizontalDeg/2;
+    const possible=Math.abs(bearing)<=halfFov+objectAngularRadius+margin;
+    const centerInside=Math.abs(bearing)+margin<=halfFov;
+    const sensorPoint={x:position.x,y:position.y};
+    const targetPoint={x:object.pose.x,y:object.pose.y};
+    const blockers=[];
+    if(possible){
+     for(const other of objects){
+      if(!other||other.id===object.id)continue;
+      const polygon=polygons.get(other.id);
+      if(polygon&&segmentCrossesPolygonBeforeTarget(sensorPoint,targetPoint,polygon))blockers.push(other.id);
+     }
+     sensorsWithPossibleHorizontalFov.push(sensor.id);
+     if(centerInside)centerWithinHorizontalFov.push(sensor.id);
+     if(blockers.length)potentialPlanarOccluders.push(...blockers);
+    }
+    sensorResults.push({
+     sensorId:sensor.id,bearingDeg:bearing,angularMarginDeg:margin,
+     objectAngularRadiusDeg:objectAngularRadius,
+     possibleHorizontalFovOverlap:possible,centerWithinHorizontalFov:centerInside,
+     potentialPlanarOccluders:blockers
+    });
+   }
+   const uniqueOccluders=[...new Set(potentialPlanarOccluders)];
+   const status=!candidates.length?'not-assessed':
+    !sensorsWithPossibleHorizontalFov.length?'outside-declared-horizontal-fov':
+    sensorsWithPossibleHorizontalFov.every(id=>sensorResults.find(r=>r.sensorId===id)?.potentialPlanarOccluders.length>0)?
+     'potentially-occluded-in-plan-view':'possible-horizontal-fov-overlap';
+   return {
+    id:object.id,status,candidateSensorIds:candidates.map(sensor=>sensor.id),
+    sensorsWithPossibleHorizontalFov,centerWithinHorizontalFov,
+    potentialPlanarOccluders:uniqueOccluders,sensorResults
+   };
+  });
+  const assessed=results.filter(result=>result.status!=='not-assessed');
+  const outside=results.filter(result=>result.status==='outside-declared-horizontal-fov').length;
+  const possibleOcclusion=results.filter(result=>result.status==='potentially-occluded-in-plan-view').length;
+  return {
+   status:assessed.length===0?'not-assessed':outside||possibleOcclusion?'mixed-or-inconsistent':'horizontal-fov-consistent',
+   assessedObjectCount:assessed.length,
+   possibleHorizontalFovCount:results.filter(result=>result.sensorsWithPossibleHorizontalFov?.length>0).length,
+   outsideDeclaredHorizontalFovCount:outside,
+   possiblePlanarOcclusionCount:possibleOcclusion,
+   verticalFovAssessed:false,
+   physicalVisibilityVerified:false,
+   occlusionAssessment:'2d-plan-view-only; height-overlap-and-true-3d-occlusion-not-assessed',
+   objects:results,
+   note:'Проверяется только геометрическая согласованность обнаруженных объектов с объявленным горизонтальным FOV и возможное пересечение линии визирования в плане. Это не подтверждает фактическое обнаружение, вертикальный FOV, высотное перекрытие, свободное пространство или аппаратную видимость.'
+  };
  }
  function toObstacles(frame){
   const errors=validateFrame(frame);
@@ -162,5 +379,5 @@
     ...(vertical?{zMin:vertical.zMin,zMax:vertical.zMax,zUncertainty:vertical.uncertainty??0}: {})};
   });
  }
- return Object.freeze({validateFrame,validateCoverage,coverageSummary,toObstacles,MAX_AGE_MS,MAX_OBJECTS,MAX_RANGE_M});
+ return Object.freeze({validateFrame,validateCoverage,validateSensorModels,coverageSummary,assessObjectVisibility,toObstacles,MAX_AGE_MS,MAX_OBJECTS,MAX_RANGE_M,MAX_SENSOR_MODELS});
 });

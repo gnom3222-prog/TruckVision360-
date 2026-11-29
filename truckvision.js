@@ -157,7 +157,7 @@ let perceptionFrameId=null;
 let perceptionFrameTimestamp=0;
 let perceptionModeActive=false;
 let perceptionFrameStale=false;
-let perceptionCoverageSummary=null;
+let perceptionCoverageSummary=null,perceptionObjectVisibilitySummary=null;
 let perceptionVehiclePose=null,perceptionSceneSignature='',perceptionLastUpdateAction='none';
 const obstacles=[
  {x:8.0,y:3.3,w:1.2,h:1.2,name:'Паллет A'},
@@ -206,7 +206,7 @@ function gateGeometryForPlanner(){
 function sceneObstacles(){
  if(perceptionFrameTimestamp&&Date.now()-perceptionFrameTimestamp>perception.MAX_AGE_MS){
   perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;perceptionFrameStale=true;
- perceptionCoverageSummary=null;perceptionVehiclePose=null;perceptionSceneSignature='';
+ perceptionCoverageSummary=null;perceptionObjectVisibilitySummary=null;perceptionVehiclePose=null;perceptionSceneSignature='';
   updatePerceptionStatus('Данные датчиков устарели. Объекты удалены из активной карты; демонстрационная карта не подставляется. Требуется новый кадр.');
   if(typeof invalidateRouteForSettingsChange==='function')invalidateRouteForSettingsChange();
  }
@@ -271,7 +271,10 @@ function perceptionSceneSignatureFor(obstacles,summary,coverage){
    sectorCount:summary.sectorCount,
    minimumDetectionRangeM:summary.minimumDetectionRangeM,
    declaredMaximumRangeM:summary.declaredMaximumRangeM,
-   sources:[...summary.sources].sort(),sensorIds:[...summary.sensorIds].sort()
+   sources:[...summary.sources].sort(),sensorIds:[...summary.sensorIds].sort(),
+   sensorExtrinsicsDeclared:summary.sensorExtrinsicsDeclared,
+   sensorExtrinsicsVerified:summary.sensorExtrinsicsVerified,
+   sensorModels:summary.sensorModels
   },
   objects
  });
@@ -279,7 +282,7 @@ function perceptionSceneSignatureFor(obstacles,summary,coverage){
 function rejectPerceptionFrame(errors){
  perceptionModeActive=true;
  perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;perceptionFrameStale=true;
- perceptionCoverageSummary=null;perceptionVehiclePose=null;perceptionSceneSignature='';
+ perceptionCoverageSummary=null;perceptionObjectVisibilitySummary=null;perceptionVehiclePose=null;perceptionSceneSignature='';
  perceptionLastUpdateAction='rejected-frame-route-invalidated';
  invalidateRouteForSettingsChange();
  updatePerceptionStatus('Кадр отклонён: '+errors.join(' ')+' Live-режим остаётся активным; демонстрационная карта не подставляется. Ожидается новый корректный кадр.');
@@ -294,6 +297,7 @@ window.TruckVisionSetPerceptionFrame=frame=>{
  catch(error){return rejectPerceptionFrame([error.message||'Не удалось преобразовать координаты.']);}
  const nextPose=perceptionPoseFromFrame(frame);
  const nextCoverageSummary=perception.coverageSummary(frame.coverage);
+ const nextObjectVisibilitySummary=perception.assessObjectVisibility(frame);
  const nextSceneSignature=perceptionSceneSignatureFor(converted,nextCoverageSummary,frame.coverage);
  const hadFreshFrame=perceptionModeActive&&!perceptionFrameStale&&perceptionFrameTimestamp>0&&
   !!perceptionVehiclePose&&!!perceptionCoverageSummary;
@@ -313,6 +317,7 @@ window.TruckVisionSetPerceptionFrame=frame=>{
  perceptionModeActive=true;
  perceptionFrameStale=false;
  perceptionCoverageSummary=nextCoverageSummary;
+ perceptionObjectVisibilitySummary=nextObjectVisibilitySummary;
  perceptionVehiclePose=nextPose;
  perceptionSceneSignature=nextSceneSignature;
  if(!hadFreshFrame||poseLocationChanged||poseBoundsChanged||sceneChanged)syncSimulatorPoseFromPerception(frame);
@@ -327,13 +332,15 @@ window.TruckVisionSetPerceptionFrame=frame=>{
    'freshness-refreshed-route-preserved':'freshness-refreshed-no-route';
  }
  const coverageText=perceptionCoverageSummary?
-  ' · заявлено 360° / ≥'+perceptionCoverageSummary.declaredMaximumRangeM.toFixed(1)+' м от задней оси тягача · ближняя зона от '+perceptionCoverageSummary.minimumDetectionRangeM.toFixed(2)+' м · аппаратная полнота не подтверждена':'';
+  ' · заявлено 360° / ≥'+perceptionCoverageSummary.declaredMaximumRangeM.toFixed(1)+' м от задней оси тягача · ближняя зона от '+perceptionCoverageSummary.minimumDetectionRangeM.toFixed(2)+' м · датчиков: '+perceptionCoverageSummary.sensorModels.length+' · монтаж и FOV объявлены, калибровка и физическая видимость не подтверждены':'';
+ const visibilityText=perceptionObjectVisibilitySummary&&perceptionObjectVisibilitySummary.assessedObjectCount?
+  ' · горизонтальный FOV: '+perceptionObjectVisibilitySummary.possibleHorizontalFovCount+'/'+perceptionObjectVisibilitySummary.assessedObjectCount+' объектов имеют геометрическое пересечение; возможные плановые перекрытия: '+perceptionObjectVisibilitySummary.possiblePlanarOcclusionCount+' · вертикальная видимость не оценена':'';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
   perceptionLastUpdateAction==='freshness-refreshed-no-route'?
    ' · поток обновлён без изменения карты; маршрут ещё не построен':
    ' · поза или карта изменились; прежний маршрут аннулирован';
- updatePerceptionStatus('Датчики передали '+converted.length+' объектов · кадр '+frame.frameId+' · '+frame.objects.map(o=>o.source).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+coverageText+streamText);
+ updatePerceptionStatus('Датчики передали '+converted.length+' объектов · кадр '+frame.frameId+' · '+frame.objects.map(o=>o.source).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+coverageText+visibilityText+streamText);
  draw();
  return {ok:true,accepted:converted.length,frameId:perceptionFrameId,
   routePreserved:hadRouteBeforeRefresh&&perceptionLastUpdateAction==='freshness-refreshed-route-preserved',
@@ -341,6 +348,11 @@ window.TruckVisionSetPerceptionFrame=frame=>{
 };
 window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary?{
  ...perceptionCoverageSummary,sources:[...perceptionCoverageSummary.sources],sensorIds:[...perceptionCoverageSummary.sensorIds],
+ objectVisibility:perceptionObjectVisibilitySummary?{...perceptionObjectVisibilitySummary,objects:perceptionObjectVisibilitySummary.objects.map(item=>({...item,candidateSensorIds:[...item.candidateSensorIds],sensorsWithPossibleHorizontalFov:[...item.sensorsWithPossibleHorizontalFov],centerWithinHorizontalFov:[...item.centerWithinHorizontalFov],potentialPlanarOccluders:[...item.potentialPlanarOccluders]}))}:null,
+ sensorModels:perceptionCoverageSummary.sensorModels.map(model=>({
+  ...model,extrinsics:{...model.extrinsics,position:{...model.extrinsics.position},orientation:{...model.extrinsics.orientation}},
+  fieldOfView:{...model.fieldOfView},calibration:{...model.calibration}
+ })),
  route:routeAssessment?.perceptionRouteCoverage||null,
  stream:{lastUpdateAction:perceptionLastUpdateAction,frameFresh:!perceptionFrameStale&&!!perceptionFrameTimestamp}
 }:null;
@@ -355,7 +367,7 @@ window.TruckVisionGetArticulatedPoseDiagnostics=()=>({
 window.TruckVisionClearPerceptionFrame=()=>{
  perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;
  perceptionFrameStale=perceptionModeActive;
- perceptionCoverageSummary=null;perceptionVehiclePose=null;perceptionSceneSignature='';
+ perceptionCoverageSummary=null;perceptionObjectVisibilitySummary=null;perceptionVehiclePose=null;perceptionSceneSignature='';
  perceptionLastUpdateAction='explicit-clear-route-invalidated';
  invalidateRouteForSettingsChange();
  updatePerceptionStatus(perceptionModeActive?
