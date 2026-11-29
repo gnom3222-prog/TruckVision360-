@@ -1167,6 +1167,109 @@ test('start-action evidence compares axle scrub per axle without changing the ca
  assert.equal(result.scoreDelta,1);
 });
 
+test('scrub spacing intervals classify only separations that remain disjoint',()=>{
+ const components={pathLength:10,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0};
+ const selected={
+  cost:10,initialGear:1,firstTurn:'left',firstTurnGear:1,tractorYawDirection:'left',
+  scoreComponents:{...components},
+  axleScrubExposure:{status:'complete',includedInCandidateCost:false,
+   cumulativeAbsoluteLateralTravelByAxle:[1.2,0.8,1.4],
+   cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[0.05,0,0.10]}
+ };
+ const alternative={
+  cost:11,initialGear:-1,firstTurn:'right',firstTurnGear:-1,tractorYawDirection:'left',
+  scoreComponents:{pathLength:11,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0},
+  axleScrubExposure:{status:'complete',includedInCandidateCost:false,
+   cumulativeAbsoluteLateralTravelByAxle:[1.0,0.9,1.1],
+   cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[0.02,0,0.05]}
+ };
+ const result=planner.explainStartActionComparison([selected,alternative],0);
+ const comparison=result.axleScrubExposureComparison.spacingUncertaintyComparison;
+ assert.equal(comparison.status,'complete');
+ assert.deepEqual(comparison.perAxle.map(item=>item.status),[
+  'alternative-lower-within-spacing-bounds',
+  'selected-lower-within-spacing-bounds',
+  'alternative-lower-within-spacing-bounds'
+ ]);
+ assert.ok(comparison.perAxle[0].alternativeMinusSelectedInterval.upper<0);
+ assert.ok(comparison.perAxle[1].alternativeMinusSelectedInterval.lower>0);
+ assert.equal(result.axleScrubExposureComparison.includedInCandidateCost,false);
+ assert.equal(result.scoreDelta,1);
+});
+
+test('scrub spacing interval comparison reports overlap instead of a winner',()=>{
+ const components={pathLength:10,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0};
+ const selected={
+  cost:10,initialGear:1,firstTurn:'left',firstTurnGear:1,tractorYawDirection:'left',
+  scoreComponents:{...components},
+  axleScrubExposure:{status:'complete',cumulativeAbsoluteLateralTravelByAxle:[1,1,1],
+   cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[0.1,0,0.1]}
+ };
+ const alternative={
+  cost:11,initialGear:-1,firstTurn:'right',firstTurnGear:-1,tractorYawDirection:'left',
+  scoreComponents:{pathLength:11,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0},
+  axleScrubExposure:{status:'complete',cumulativeAbsoluteLateralTravelByAxle:[1.05,1,0.95],
+   cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[0.1,0,0.1]}
+ };
+ const result=planner.explainStartActionComparison([selected,alternative],0);
+ const comparison=result.axleScrubExposureComparison.spacingUncertaintyComparison;
+ assert.equal(comparison.status,'complete');
+ assert.ok(comparison.perAxle.every(item=>item.status==='ordering-overlaps-within-spacing-bounds'));
+});
+
+test('scrub spacing interval comparison remains partial when an axle bound is missing',()=>{
+ const components={pathLength:10,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0};
+ const selected={
+  cost:10,initialGear:1,firstTurn:'left',firstTurnGear:1,tractorYawDirection:'left',
+  scoreComponents:{...components},
+  axleScrubExposure:{status:'complete',cumulativeAbsoluteLateralTravelByAxle:[1,1,1],
+   cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[0.1,0,null]}
+ };
+ const alternative={
+  cost:11,initialGear:-1,firstTurn:'right',firstTurnGear:-1,tractorYawDirection:'left',
+  scoreComponents:{pathLength:11,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0},
+  axleScrubExposure:{status:'complete',cumulativeAbsoluteLateralTravelByAxle:[1.1,1.1,1.1],
+   cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[0.1,0,0.1]}
+ };
+ const result=planner.explainStartActionComparison([selected,alternative],0);
+ const comparison=result.axleScrubExposureComparison.spacingUncertaintyComparison;
+ assert.equal(comparison.status,'partial');
+ assert.equal(comparison.perAxle[0].status,'ordering-overlaps-within-spacing-bounds');
+ assert.equal(comparison.perAxle[1].status,'selected-lower-within-spacing-bounds');
+ assert.equal(comparison.perAxle[2].status,'not-assessed');
+});
+
+test('scrub spacing comparison is not-assessed when no axle has a declared bound',()=>{
+ const make=(cost,gear,turn,values)=>({
+  cost,initialGear:gear,firstTurn:turn,firstTurnGear:gear,tractorYawDirection:'left',
+  scoreComponents:{pathLength:cost,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0},
+  axleScrubExposure:{status:'complete',cumulativeAbsoluteLateralTravelByAxle:values,
+   cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[null,null,null]}
+ });
+ const result=planner.explainStartActionComparison([
+  make(10,1,'left',[1,1,1]),
+  make(11,-1,'right',[1.1,1.1,1.1])
+ ],0);
+ assert.equal(result.axleScrubExposureComparison.spacingUncertaintyComparison.status,'not-assessed');
+ assert.equal(result.axleScrubExposureComparison.spacingUncertaintyComparison.reason,'spacing-uncertainty-bound-missing');
+});
+
+test('invalid negative scrub spacing uncertainty never produces a comparison',()=>{
+ const components={pathLength:10,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0};
+ const make=(cost,gear,turn,values,bounds)=>({
+  cost,initialGear:gear,firstTurn:turn,firstTurnGear:gear,tractorYawDirection:'left',
+  scoreComponents:{pathLength:cost,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0},
+  axleScrubExposure:{status:'complete',cumulativeAbsoluteLateralTravelByAxle:values,
+   cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:bounds}
+ });
+ const result=planner.explainStartActionComparison([
+  make(10,1,'left',[1,1,1],[0.1,0,-0.1]),
+  make(11,-1,'right',[1,1,1],[0.1,0,0.1])
+ ],0);
+ assert.equal(result.axleScrubExposureComparison.spacingUncertaintyComparison.status,'not-assessed');
+ assert.equal(result.axleScrubExposureComparison.spacingUncertaintyComparison.reason,'invalid-spacing-uncertainty-bound');
+});
+
 test('scrub comparison stays not-assessed when either candidate is incomplete',()=>{
  const base={pathLength:10,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0};
  const selected={

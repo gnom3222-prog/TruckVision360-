@@ -1798,17 +1798,90 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const read=value=>value&&value.status==='complete'&&
    Array.isArray(value.cumulativeAbsoluteLateralTravelByAxle)&&
    value.cumulativeAbsoluteLateralTravelByAxle.length===3&&
-   value.cumulativeAbsoluteLateralTravelByAxle.every(Number.isFinite)?
+   value.cumulativeAbsoluteLateralTravelByAxle.every(number=>Number.isFinite(number)&&number>=0)?
    value.cumulativeAbsoluteLateralTravelByAxle:null;
-  const selectedByAxle=read(selected?.axleScrubExposure);
-  const alternativeByAxle=read(alternative?.axleScrubExposure);
+  const selectedExposure=selected?.axleScrubExposure;
+  const alternativeExposure=alternative?.axleScrubExposure;
+  const selectedByAxle=read(selectedExposure);
+  const alternativeByAxle=read(alternativeExposure);
   if(!selectedByAxle||!alternativeByAxle){
    return {
     status:'not-assessed',
-    selectedStatus:selected?.axleScrubExposure?.status||'missing',
-    alternativeStatus:alternative?.axleScrubExposure?.status||'missing',
+    selectedStatus:selectedExposure?.status||'missing',
+    alternativeStatus:alternativeExposure?.status||'missing',
     includedInCandidateCost:false,
     note:'Для обоих вариантов не подтверждён полный RK4-интеграл бокового перемещения всех трёх осей.'
+   };
+  }
+  const readSpacingBounds=value=>{
+   const bounds=value?.cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle;
+   if(!Array.isArray(bounds)||bounds.length!==3)return {status:'missing',values:null};
+   if(!bounds.every(bound=>bound===null||(Number.isFinite(bound)&&bound>=0))){
+    return {status:'invalid',values:null};
+   }
+   const availableCount=bounds.filter(Number.isFinite).length;
+   return {
+    status:availableCount===3?'complete':availableCount===0?'unavailable':'partial',
+    values:bounds.map(bound=>Number.isFinite(bound)?bound:null)
+   };
+  };
+  const selectedSpacing=readSpacingBounds(selectedExposure);
+  const alternativeSpacing=readSpacingBounds(alternativeExposure);
+  let spacingUncertaintyComparison;
+  if(selectedSpacing.status==='invalid'||alternativeSpacing.status==='invalid'){
+   spacingUncertaintyComparison={
+    status:'not-assessed',
+    reason:'invalid-spacing-uncertainty-bound',
+    includedInCandidateCost:false
+   };
+  }else if(['missing','unavailable'].includes(selectedSpacing.status)||['missing','unavailable'].includes(alternativeSpacing.status)){
+   spacingUncertaintyComparison={
+    status:'not-assessed',
+    reason:'spacing-uncertainty-bound-missing',
+    includedInCandidateCost:false
+   };
+  }else{
+   const perAxle=selectedByAxle.map((selectedValue,index)=>{
+    const selectedBound=selectedSpacing.values[index];
+    const alternativeBound=alternativeSpacing.values[index];
+    if(selectedBound===null||alternativeBound===null){
+     return {
+      axleIndex:index+1,
+      status:'not-assessed',
+      reason:'spacing-uncertainty-bound-missing'
+     };
+    }
+    const selectedInterval={
+     lower:Math.max(0,selectedValue-selectedBound),
+     upper:selectedValue+selectedBound
+    };
+    const alternativeInterval={
+     lower:Math.max(0,alternativeByAxle[index]-alternativeBound),
+     upper:alternativeByAxle[index]+alternativeBound
+    };
+    const differenceInterval={
+     lower:alternativeInterval.lower-selectedInterval.upper,
+     upper:alternativeInterval.upper-selectedInterval.lower
+    };
+    const status=differenceInterval.upper< -1e-9?
+     'alternative-lower-within-spacing-bounds':
+     differenceInterval.lower>1e-9?
+      'selected-lower-within-spacing-bounds':
+      'ordering-overlaps-within-spacing-bounds';
+    return {
+     axleIndex:index+1,
+     status,
+     selectedInterval,
+     alternativeInterval,
+     alternativeMinusSelectedInterval:differenceInterval
+    };
+   });
+   spacingUncertaintyComparison={
+    status:perAxle.every(item=>item.status!=='not-assessed')?'complete':'partial',
+    perAxle,
+    scope:'adjacent-axle-spacing only; yaw-rate, pose, hitch/kingpin, steering and integration uncertainty excluded',
+    method:'conservative interval subtraction without exploiting correlation between shared axle-spacing parameters',
+    includedInCandidateCost:false
    };
   }
   const alternativeMinusSelectedByAxle=alternativeByAxle.map((value,index)=>value-selectedByAxle[index]);
@@ -1821,6 +1894,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    alternativeTotal:alternativeByAxle.reduce((sum,value)=>sum+value,0),
    alternativeMinusSelectedTotal:alternativeByAxle.reduce((sum,value)=>sum+value,0)-
     selectedByAxle.reduce((sum,value)=>sum+value,0),
+   spacingUncertaintyComparison,
    includedInCandidateCost:false,
    note:'Геометрический proxy жёсткой трёхосной группы показан отдельно и не влияет на эвристический балл: вес не откалиброван по реальному прицепу, шинам и подвеске.'
   };

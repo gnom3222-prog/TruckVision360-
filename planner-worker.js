@@ -1,5 +1,5 @@
 'use strict';
-importScripts('./vehicle-physics.js?v=20261129-18','./articulated-planner.js?v=20261129-7');
+importScripts('./vehicle-physics.js?v=20261129-18','./articulated-planner.js?v=20261129-8');
 
 self.addEventListener('message',event=>{
  const data=event.data||{};
