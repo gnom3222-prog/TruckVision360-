@@ -1175,7 +1175,7 @@ Acceptance boundary: these checks validate the fusion metadata contract and rout
 - [ ] Confirm `TruckVisionGetPerceptionStreamDiagnostics().dataQualityBlocked` is true while the frame timestamp itself may still be fresh; the UI must distinguish freshness from data-quality readiness.
 - [ ] Remove current ray data while retaining history for two vertical planes from one LiDAR and no sync policy; confirm route readiness remains blocked and the historical planes are not treated as current measurements.
 
-## PWA v255 — RK4-consistent axle scrub diagnostic
+## PWA v256 — RK4-consistent axle scrub diagnostic
 
 - [ ] Pass a planner-generated route whose every segment includes `stepDistance`; confirm each segment reconstructs with the shared RK4 model and `integratedExposureComplete: true`.
 - [ ] Remove `stepDistance` from one segment; confirm `missing-step-distance`, `integratedExposureComplete: false`, and null full-route exposure fields.
@@ -1184,7 +1184,7 @@ Acceptance boundary: these checks validate the fusion metadata contract and rout
 - [ ] Confirm any partial sums appear only under `partial*` fields and are not labelled as complete route exposure.
 - [ ] Stub an incomplete scrub diagnostic with `spacingUncertaintyStatus: complete`; confirm route advice reports the metric as not assessed and does not format null maxima or travel totals.
 - [ ] Confirm the diagnostic still labels its result as a rigid-axle-group geometric proxy, not tire slip or tire-force estimation.
-- [ ] Verify `vehicle-physics.js?v=20261129-17`, `truckvision.js?v=20261129-25` and Service Worker `truckvision360-v255`; confirm `voice.js` and `camera-measure.js` remain unchanged.
+- [ ] Verify `vehicle-physics.js?v=20261129-18`, `truckvision.js?v=20261129-26`, planner worker `planner-worker.js?v=20261129-7` and Service Worker `truckvision360-v256`; confirm `voice.js` and `camera-measure.js` remain unchanged.
 - [ ] On iPhone Safari, confirm this physics diagnostic does not request camera permission; camera access still requires the explicit “Включить камеру” action.
 
 Acceptance boundary: these checks validate route-state/model consistency and software gating only. They do not validate the real Volvo FH steering linkage, trailer suspension, tire deformation, actual lateral slip, or physical collision safety.
