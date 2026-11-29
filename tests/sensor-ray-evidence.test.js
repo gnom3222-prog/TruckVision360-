@@ -122,7 +122,8 @@ test('ray direction is transformed by sensor extrinsics before selecting the veh
 });
 
 test('overlapping sector assignments are rejected as ambiguous for a measured ray',()=>{
- const f=frame(ray());
+ const f=frame(ray({azimuthDeg:-170}));
+ f.coverage.sensorModels[0].fieldOfView.horizontalDeg=360;
  f.coverage.sectors=[
   {startDeg:0,endDeg:200,minRangeM:0.2,maxRangeM:60,source:'lidar',sensorIds:['front-lidar'],timestamp:f.timestamp,health:'healthy',occluded:false},
   {startDeg:180,endDeg:360,minRangeM:0.2,maxRangeM:60,source:'lidar',sensorIds:['front-lidar'],timestamp:f.timestamp,health:'healthy',occluded:false}
