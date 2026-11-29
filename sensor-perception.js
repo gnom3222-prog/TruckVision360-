@@ -345,12 +345,12 @@
   const sensorWorld=sensorPositionInMap(sensor,vehiclePose);
   const range=object.verticalRange;
   const centerZ=(range.zMin+range.zMax)/2;
-  const targets=[range.zMin,range.zMax].map(z=>vehicleLocalPointToMap(
-   vehiclePose,object.pose.x,object.pose.y,z));
   const centerTarget=vehicleLocalPointToMap(vehiclePose,object.pose.x,object.pose.y,centerZ);
-  if(targets.some(target=>!target)||!centerTarget)return {
+  if(!centerTarget)return {
    status:'not-assessed',possible:false,centerWithin:false
   };
+  // verticalRange is map-ground referenced: top and bottom share one world XY center.
+  const targets=[range.zMin,range.zMax].map(z=>({x:centerTarget.x,y:centerTarget.y,z}));
   const vectors=targets.map(target=>[
    target.x-sensorWorld.x,target.y-sensorWorld.y,target.z-sensorWorld.z
   ]);
