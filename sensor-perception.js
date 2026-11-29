@@ -369,8 +369,11 @@
   const objectRadius=Math.hypot(object.dimensions.length/2,object.dimensions.width/2);
   const objectAngularRadius=distance<=objectRadius?90:Math.asin(Math.min(1,objectRadius/distance))*180/Math.PI;
   const angularRange=[Math.min(...angles)-objectAngularRadius,Math.max(...angles)+objectAngularRadius];
+  const attitudeUncertaintyRad=vehiclePose.attitudeUncertaintyDeg*Math.PI/180;
+  const sensorLeverArm=Math.hypot(position.x,position.y,position.z);
+  const attitudePositionUncertainty=2*sensorLeverArm*Math.sin(attitudeUncertaintyRad/2);
   const combinedPositionUncertainty=sensor.extrinsics.positionUncertaintyM+
-   vehiclePose.referenceHeightUncertaintyM+range.uncertainty;
+   vehiclePose.referenceHeightUncertaintyM+range.uncertainty+attitudePositionUncertainty;
   const positionMargin=distance<=combinedPositionUncertainty?90:
    Math.asin(Math.min(1,combinedPositionUncertainty/distance))*180/Math.PI;
   const angularMargin=sensor.extrinsics.orientationUncertaintyDeg+
@@ -452,9 +455,12 @@
          const angularUncertainty=(sensor.extrinsics.orientationUncertaintyDeg+
           vehiclePose.attitudeUncertaintyDeg)*Math.PI/180;
          const rayDistance=Math.hypot(targetWorld.x-sensorWorld.x,targetWorld.y-sensorWorld.y);
+         const attitudePositionUncertainty=2*Math.hypot(
+          sensor.extrinsics.position.x,sensor.extrinsics.position.y,sensor.extrinsics.position.z
+         )*Math.sin(vehiclePose.attitudeUncertaintyDeg*Math.PI/360);
          const rayUncertainty=sensor.extrinsics.positionUncertaintyM+
-          vehiclePose.referenceHeightUncertaintyM+targetRange.uncertainty*t+
-          angularUncertainty*rayDistance*t;
+          vehiclePose.referenceHeightUncertaintyM+attitudePositionUncertainty+
+          targetRange.uncertainty*t+angularUncertainty*rayDistance*t;
          const uncertainty=other.verticalRange.uncertainty+rayUncertainty;
          if(rayZ>=other.verticalRange.zMin-uncertainty&&rayZ<=other.verticalRange.zMax+uncertainty){
           centerRayOccluders.push(other.id);
