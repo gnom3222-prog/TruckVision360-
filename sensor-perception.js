@@ -250,6 +250,109 @@
   }
   return errors;
  }
+ function normalizeDegrees(value){return ((value+540)%360)-180;}
+ function objectPolygon2D(object){
+  const pose=object.pose,dim=object.dimensions;
+  const c=Math.cos(pose.heading),s=Math.sin(pose.heading),hl=dim.length/2,hw=dim.width/2;
+  return [
+   {x:pose.x-hl*c+hw*s,y:pose.y-hl*s-hw*c},
+   {x:pose.x+hl*c+hw*s,y:pose.y+hl*s-hw*c},
+   {x:pose.x+hl*c-hw*s,y:pose.y+hl*s+hw*c},
+   {x:pose.x-hl*c-hw*s,y:pose.y-hl*s+hw*c}
+  ];
+ }
+ function segmentCrossesPolygonBeforeTarget(start,end,polygon){
+  for(let i=0;i<polygon.length;i++){
+   const a=polygon[i],b=polygon[(i+1)%polygon.length];
+   const rx=end.x-start.x,ry=end.y-start.y,sx=b.x-a.x,sy=b.y-a.y;
+   const denominator=rx*sy-ry*sx;
+   if(Math.abs(denominator)<1e-12)continue;
+   const qx=a.x-start.x,qy=a.y-start.y;
+   const t=(qx*sy-qy*sx)/denominator,u=(qx*ry-qy*rx)/denominator;
+   if(t>1e-4&&t<1-1e-4&&u>=0&&u<=1)return true;
+  }
+  return false;
+ }
+ function assessObjectVisibility(frame){
+  const models=frame&&frame.coverage&&Array.isArray(frame.coverage.sensorModels)?frame.coverage.sensorModels:[];
+  const objects=frame&&Array.isArray(frame.objects)?frame.objects:[];
+  if(!models.length||!objects.length)return {
+   status:'not-assessed',assessedObjectCount:0,objects:[],
+   verticalFovAssessed:false,physicalVisibilityVerified:false,
+   note:'Нет объектов или объявленных физических датчиков для геометрической проверки горизонтального FOV.'
+  };
+  const polygons=new Map(objects.filter(o=>o&&o.id&&o.pose&&o.dimensions).map(o=>[o.id,objectPolygon2D(o)]));
+  const results=objects.map(object=>{
+   if(!object||!object.pose||!object.dimensions)return {
+    id:object&&object.id||null,status:'not-assessed',candidateSensorIds:[],
+    sensorsWithPossibleHorizontalFov:[],potentialPlanarOccluders:[]
+   };
+   const candidates=Array.isArray(object.sensorIds)?
+    models.filter(model=>object.sensorIds.includes(model.id)):
+    models.filter(model=>object.source==='fused'||model.source===object.source);
+   const sensorsWithPossibleHorizontalFov=[],centerWithinHorizontalFov=[],potentialPlanarOccluders=[];
+   const sensorResults=[];
+   for(const sensor of candidates){
+    const position=sensor.extrinsics.position,orientation=sensor.extrinsics.orientation;
+    const dx=object.pose.x-position.x,dy=object.pose.y-position.y;
+    const distance=Math.hypot(dx,dy);
+    if(!Number.isFinite(distance)||distance<1e-6)continue;
+    const bearing=normalizeDegrees(Math.atan2(dy,dx)*180/Math.PI-orientation.yawDeg);
+    const objectRadius=Math.hypot(object.dimensions.length/2,object.dimensions.width/2);
+    const objectAngularRadius=distance<=objectRadius?90:Math.asin(Math.min(1,objectRadius/distance))*180/Math.PI;
+    const positionMargin=distance<=sensor.extrinsics.positionUncertaintyM?90:
+     Math.asin(Math.min(1,sensor.extrinsics.positionUncertaintyM/distance))*180/Math.PI;
+    const margin=sensor.extrinsics.orientationUncertaintyDeg+positionMargin;
+    const halfFov=sensor.fieldOfView.horizontalDeg/2;
+    const possible=Math.abs(bearing)<=halfFov+objectAngularRadius+margin;
+    const centerInside=Math.abs(bearing)+margin<=halfFov;
+    const sensorPoint={x:position.x,y:position.y};
+    const targetPoint={x:object.pose.x,y:object.pose.y};
+    const blockers=[];
+    if(possible){
+     for(const other of objects){
+      if(!other||other.id===object.id)continue;
+      const polygon=polygons.get(other.id);
+      if(polygon&&segmentCrossesPolygonBeforeTarget(sensorPoint,targetPoint,polygon))blockers.push(other.id);
+     }
+     sensorsWithPossibleHorizontalFov.push(sensor.id);
+     if(centerInside)centerWithinHorizontalFov.push(sensor.id);
+     if(blockers.length)potentialPlanarOccluders.push(...blockers);
+    }
+    sensorResults.push({
+     sensorId:sensor.id,bearingDeg:bearing,angularMarginDeg:margin,
+     objectAngularRadiusDeg:objectAngularRadius,
+     possibleHorizontalFovOverlap:possible,centerWithinHorizontalFov:centerInside,
+     potentialPlanarOccluders:blockers
+    });
+   }
+   const uniqueOccluders=[...new Set(potentialPlanarOccluders)];
+   const status=!candidates.length?'not-assessed':
+    !sensorsWithPossibleHorizontalFov.length?'outside-declared-horizontal-fov':
+    sensorsWithPossibleHorizontalFov.every(id=>sensorResults.find(r=>r.sensorId===id)?.potentialPlanarOccluders.length>0)?
+     'potentially-occluded-in-plan-view':'possible-horizontal-fov-overlap';
+   return {
+    id:object.id,status,candidateSensorIds:candidates.map(sensor=>sensor.id),
+    sensorsWithPossibleHorizontalFov,centerWithinHorizontalFov,
+    potentialPlanarOccluders:uniqueOccluders,sensorResults
+   };
+  });
+  const assessed=results.filter(result=>result.status!=='not-assessed');
+  const outside=results.filter(result=>result.status==='outside-declared-horizontal-fov').length;
+  const possibleOcclusion=results.filter(result=>result.status==='potentially-occluded-in-plan-view').length;
+  return {
+   status:assessed.length===0?'not-assessed':outside||possibleOcclusion?'mixed-or-inconsistent':'horizontal-fov-consistent',
+   assessedObjectCount:assessed.length,
+   possibleHorizontalFovCount:results.filter(result=>result.sensorsWithPossibleHorizontalFov?.length>0).length,
+   outsideDeclaredHorizontalFovCount:outside,
+   possiblePlanarOcclusionCount:possibleOcclusion,
+   verticalFovAssessed:false,
+   physicalVisibilityVerified:false,
+   occlusionAssessment:'2d-plan-view-only; height-overlap-and-true-3d-occlusion-not-assessed',
+   objects:results,
+   note:'Проверяется только геометрическая согласованность обнаруженных объектов с объявленным горизонтальным FOV и возможное пересечение линии визирования в плане. Это не подтверждает фактическое обнаружение, вертикальный FOV, высотное перекрытие, свободное пространство или аппаратную видимость.'
+  };
+ }
  function toObstacles(frame){
   const errors=validateFrame(frame);
   if(errors.length)throw new Error(errors.join(' '));
