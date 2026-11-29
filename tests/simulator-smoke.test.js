@@ -9,6 +9,15 @@ const planner=require('../articulated-planner.js');
 const perception=require('../sensor-perception.js');
 const cameraGeometry=require('../camera-geometry.js');
 
+function completeCoverage(timestamp){
+ return {
+  coordinateFrame:'vehicle-local',complete:true,blindZones:[],
+  sectors:[{startDeg:0,endDeg:360,minRangeM:0.2,maxRangeM:60,
+   source:'fused',sensorIds:['front-lidar','rear-lidar','camera-fusion'],
+   timestamp,health:'healthy',occluded:false}]
+ };
+}
+
 function bootSimulator(options={}){
  const root=path.join(__dirname,'..');
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
@@ -22,6 +31,11 @@ function bootSimulator(options={}){
  const elements={};
  const frames=[];
  let drawCalls=0;
+ let clock=Number.isFinite(options.now)?options.now:Date.now();
+ let workerCreations=0;
+ class SimulatorDate extends Date{
+  static now(){return clock;}
+ }
  const ctx={};
  for(const name of ['beginPath','moveTo','lineTo','setLineDash','stroke','closePath','fill','fillText','arc','clearRect','fillRect']){
   ctx[name]=()=>{if(name==='clearRect')drawCalls++;};
@@ -52,12 +66,14 @@ function bootSimulator(options={}){
   requestAnimationFrame:callback=>frames.push(callback),
   setTimeout:()=>1,
   clearTimeout:()=>{},
+  Date:SimulatorDate,
   console
  };
- if(options.workerResult){
+ if(options.workerResult||options.trackWorker){
   sandbox.Worker=class TestWorker{
-   constructor(url){this.url=url;this.terminated=false;}
+   constructor(url){this.url=url;this.terminated=false;workerCreations++;}
    postMessage(message){
+    if(!options.workerResult)return;
     Promise.resolve().then(()=>{
      if(!this.terminated&&typeof this.onmessage==='function'){
       this.onmessage({data:{id:message.id,type:'result',result:options.workerResult}});
@@ -68,7 +84,19 @@ function bootSimulator(options={}){
   };
  }
  vm.runInNewContext(source,sandbox,{filename:'truckvision.js'});
- return {elements,frames,windowObject,get drawCalls(){return drawCalls;}};
+ if(options.injectCoverage!==false){
+  const setFrame=windowObject.TruckVisionSetPerceptionFrame;
+  windowObject.TruckVisionSetPerceptionFrame=frame=>setFrame({
+   ...frame,coverage:frame.coverage||completeCoverage(frame.timestamp)
+  });
+ }
+ return {
+  elements,frames,windowObject,
+  advanceTime(ms){clock+=ms;},
+  setNow(ms){clock=ms;},
+  get workerCreations(){return workerCreations;},
+  get drawCalls(){return drawCalls;}
+ };
 }
 
 
@@ -207,7 +235,7 @@ test('live perception frame enters the scene and triggers whole-vehicle collisio
   frameId:'smoke-perception-001',
   timestamp:Date.now(),
   coordinateFrame:'vehicle-local',
-  vehiclePose:{x:0,y:0,heading:0},
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'obstacle-at-tractor',
    type:'pallet',
@@ -219,9 +247,92 @@ test('live perception frame enters the scene and triggers whole-vehicle collisio
  });
  assert.equal(result.ok,true);
  assert.equal(result.accepted,1);
+ const coverage=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
+ assert.equal(coverage.azimuthCoverageDeg,360);
+ assert.equal(coverage.declaredMaximumRangeM,60);
+ assert.match(elements.perceptionStatus.textContent,/аппаратная полнота не подтверждена/);
  assert.match(elements.perceptionStatus.textContent,/smoke-perception-001/);
  assert.match(elements.assistantAdvice.textContent,/пересекаются с препятствием/);
  assert.match(elements.assistantAdvice.textContent,/pallet · obstacle-at-tractor/);
+});
+
+test('expired live perception stays fail-closed and never falls back to demonstration obstacles',async()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now,trackWorker:true});
+ const frame={
+  frameId:'live-stale-guard-001',timestamp:now,
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  objects:[{
+   id:'live-obstacle',type:'pallet',pose:{x:0,y:0,heading:0},
+   dimensions:{length:2,width:2},confidence:0.99,source:'fused'
+  }]
+ };
+ assert.equal(simulator.windowObject.TruckVisionSetPerceptionFrame(frame).ok,true);
+ assert.match(simulator.elements.cockpitStatus.textContent,/Датчики передали/);
+ simulator.advanceTime(perception.MAX_AGE_MS+1);
+ await simulator.elements.planRoute.onclick();
+ assert.match(simulator.elements.perceptionStatus.textContent,/устарели/);
+ assert.match(simulator.elements.routeAdvice.textContent,/демонстрационные препятствия не подставляются/);
+ assert.match(simulator.elements.difficultyAdvice.textContent,/заблокирован/);
+ assert.match(simulator.elements.cockpitStatus.textContent,/устарели/);
+ assert.equal(simulator.windowObject.TruckVisionGetPerceptionCoverageDiagnostics(),null,
+  'expired sensor coverage must not remain visible as current diagnostics');
+ assert.equal(simulator.elements.planRoute.disabled,false);
+ assert.equal(simulator.workerCreations,0,'planner must not run without a fresh live sensor frame');
+
+ simulator.windowObject.TruckVisionClearPerceptionFrame();
+ assert.match(simulator.elements.perceptionStatus.textContent,/Live-режим остаётся активным/);
+ await simulator.elements.planRoute.onclick();
+ assert.equal(simulator.workerCreations,0,'clearing a live frame must not silently restore the demo scene');
+
+ const freshNow=Date.now();
+ simulator.setNow(freshNow);
+ const recovered=simulator.windowObject.TruckVisionSetPerceptionFrame({
+  ...frame,frameId:'live-stale-guard-002',timestamp:freshNow
+ });
+ assert.equal(recovered.ok,true,'a fresh valid frame should restore live-scene planning eligibility');
+ assert.doesNotMatch(simulator.elements.perceptionStatus.textContent,/устарели/);
+ assert.match(simulator.elements.cockpitStatus.textContent,/Датчики передали/);
+});
+
+test('live perception refuses a fresh frame without explicit full sensor coverage',async()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now,trackWorker:true,injectCoverage:false});
+ const result=simulator.windowObject.TruckVisionSetPerceptionFrame({
+  frameId:'missing-coverage-001',timestamp:now,
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},objects:[]
+ });
+ assert.equal(result.ok,false);
+ assert.ok(result.errors.some(message=>message.includes('coverage')));
+ assert.match(simulator.elements.perceptionStatus.textContent,/Кадр отклонён/);
+ assert.match(simulator.elements.cockpitStatus.textContent,/устарели/);
+ await simulator.elements.planRoute.onclick();
+ assert.equal(simulator.workerCreations,0,'a frame without declared full coverage must not start the planner');
+});
+
+test('the first invalid live perception frame disables demo fallback and blocks planning',async()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now,trackWorker:true});
+ const rejected=simulator.windowObject.TruckVisionSetPerceptionFrame({
+  frameId:'invalid-live-frame-001',timestamp:now,
+  coordinateFrame:'map',vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},objects:[]
+ });
+ assert.equal(rejected.ok,false);
+ assert.match(simulator.elements.perceptionStatus.textContent,/Кадр отклонён/);
+ assert.match(simulator.elements.perceptionStatus.textContent,/демонстрационная карта не подставляется/);
+ assert.match(simulator.elements.cockpitStatus.textContent,/устарели/);
+ await simulator.elements.planRoute.onclick();
+ assert.match(simulator.elements.routeAdvice.textContent,/данные LiDAR\/камер устарели/);
+ assert.equal(simulator.workerCreations,0,'an invalid first live frame must not allow planning against demo obstacles');
+
+ const freshNow=Date.now();
+ simulator.setNow(freshNow);
+ const recovered=simulator.windowObject.TruckVisionSetPerceptionFrame({
+  frameId:'valid-live-frame-001',timestamp:freshNow,
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},objects:[]
+ });
+ assert.equal(recovered.ok,true);
+ assert.match(simulator.elements.cockpitStatus.textContent,/Датчики передали 0 объектов/);
 });
 
 test('simulator starts and exposes route controls',()=>{
@@ -1231,7 +1342,7 @@ test('simulator applies measured mirror geometry and reports a mirror-side obsta
   frameId:'mirror-calibration-smoke',
   timestamp:Date.now(),
   coordinateFrame:'vehicle-local',
-  vehiclePose:{x:0,y:0,heading:0},
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'left-mirror-post',type:'post',
    pose:{x:3,y:1.75,heading:0},
@@ -1248,7 +1359,7 @@ test('simulator applies measured mirror geometry and reports a mirror-side obsta
   frameId:'mirror-collision-smoke',
   timestamp:Date.now(),
   coordinateFrame:'vehicle-local',
-  vehiclePose:{x:0,y:0,heading:0},
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'left-mirror-contact',type:'post',
    pose:{x:3,y:1.45,heading:0},
@@ -1333,7 +1444,7 @@ test('route assessment names the individual trailer wheel that limits the swept 
   frameId:'wheel-clearance-smoke-001',
   timestamp:Date.now(),
   coordinateFrame:'vehicle-local',
-  vehiclePose:{x:0,y:0,heading:0},
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'outer-wheel-post',type:'post',
    pose:{x:firstAxle.x,y:1.35,heading:0},
@@ -1448,7 +1559,7 @@ test('simulator collision diagnostics use the current Ackermann steering angle f
  const corner=wheel.polygon[0];
  const frame=windowObject.TruckVisionSetPerceptionFrame({
   frameId:'ackermann-front-wheel-smoke-001',timestamp:Date.now(),
-  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0},
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'steered-front-wheel-post',type:'post',
    pose:{x:corner.x,y:corner.y,heading:0},
@@ -1828,14 +1939,142 @@ test('simulator trusts stable joint re-optimization when fixed-candidate first a
 });
 
 
-test('PWA v234 keeps the app, planner worker and Service Worker cache keys aligned',()=>{
+test('PWA v239 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(index,/truckvision\.js\?v=20261129-6/);
+ assert.match(index,/truckvision\.js\?v=20261129-11/);
+ assert.match(index,/sensor-perception\.js\?v=20261129-2/);
  assert.match(app,/planner-worker\.js\?v=20261129-6/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v234'/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-6/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v239'/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-11/);
+ assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-2/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-6/);
+});
+
+
+test('stale live perception withholds numeric clearance even for known manual camera obstacles',async()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now,trackWorker:true});
+ const {elements,windowObject}=simulator;
+ calibrateSyntheticClearanceGeometry(elements);
+ const measurement={
+  width:2,height:1,sigmaWidth:0.01,sigmaHeight:0.01,
+  conditioningWarning:false,shapeWarning:false,
+  nonlinearSensitivityAvailable:true,nonlinearWarning:false
+ };
+ const readings=[
+  {width:2,height:1,sigmaWidth:0.01,sigmaHeight:0.01},
+  {width:2.005,height:1.004,sigmaWidth:0.012,sigmaHeight:0.012},
+  {width:1.998,height:0.998,sigmaWidth:0.011,sigmaHeight:0.011}
+ ];
+ const repeatability=cameraGeometry.summarizeRepeatability(readings,{widthTolerance:0.02,heightTolerance:0.02});
+ const verticalMeasurement={
+  height:2.5,heightUncertainty:0.03,baseDatumUncertainty:0.02,totalUncertainty:0.05,
+  datum:'local-road-surface',source:'manual-independent-measurement',confirmed:true
+ };
+ assert.equal(windowObject.TruckVisionAddCameraObstacle(
+  measurement,{x:0,y:0},0,'Известная камерная стойка',
+  {positionX:0.1,positionY:0.15,headingDeg:2},repeatability,verticalMeasurement
+ ),true,'a separately registered camera obstacle remains available for a known-object warning');
+
+ const frame={
+  frameId:'live-clearance-stale-001',timestamp:now,
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},objects:[]
+ };
+ assert.equal(windowObject.TruckVisionSetPerceptionFrame(frame).ok,true);
+ simulator.advanceTime(perception.MAX_AGE_MS+1);
+ await elements.planRoute.onclick();
+
+ const diagnostics=windowObject.TruckVisionGetClearanceDiagnostics();
+ assert.equal(diagnostics.scene.perceptionDataUnavailable,true);
+ assert.equal(diagnostics.scene.collision,true,
+  'a nominal intersection with a known manual obstacle may still be reported');
+ assert.ok(Number.isNaN(diagnostics.scene.nearest.distance),
+  'a partial set of known obstacles must not produce a numeric scene clearance');
+ assert.ok(diagnostics.parts.every(part=>Number.isNaN(part.effective)),
+  'per-part numeric clearances must be withheld while the live map is stale');
+ assert.equal(diagnostics.cameraObstacles.length,1,
+  'the manually registered obstacle remains available for a qualitative warning');
+ assert.equal(elements.cockpitClearance.textContent,'—');
+ assert.match(elements.cockpitNearest.textContent,/Свежая карта LiDAR\/камер недоступна/);
+ assert.match(elements.assistantAdvice.textContent,/Свежая карта LiDAR\/камер недоступна/);
+ assert.match(elements.cockpitStatus.textContent,/Данные датчиков устарели/);
+});
+
+test('live sensor frames synchronize the articulated start pose and identical refreshes avoid false route-preservation claims',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {windowObject}=simulator;
+ const firstFrame={
+  frameId:'pose-stream-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:4,y:-3,heading:0.2,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0.1,headingUncertaintyDeg:0.3},
+  coverage:completeCoverage(now),objects:[]
+ };
+ const first=windowObject.TruckVisionSetPerceptionFrame(firstFrame);
+ assert.equal(first.ok,true);
+ assert.equal(first.updateAction,'initial-live-frame-route-invalidated');
+ const pose=windowObject.TruckVisionGetArticulatedPoseDiagnostics();
+ assert.ok(Math.abs(pose.simulatedPose.x-4)<1e-12);
+ assert.ok(Math.abs(pose.simulatedPose.y+3)<1e-12);
+ assert.ok(Math.abs(pose.simulatedPose.tractorHeading-0.2)<1e-12);
+ assert.ok(Math.abs(pose.simulatedPose.trailerHeading-0.1)<1e-12);
+
+ simulator.advanceTime(100);
+ const refreshed=windowObject.TruckVisionSetPerceptionFrame({
+  ...firstFrame,frameId:'pose-stream-002',timestamp:now+100,coverage:completeCoverage(now+100)
+ });
+ assert.equal(refreshed.ok,true);
+ assert.equal(refreshed.routePreserved,false,'no route exists in this test, so the diagnostic must not claim one was preserved');
+ assert.equal(refreshed.sceneUnchanged,true);
+ assert.equal(refreshed.updateAction,'freshness-refreshed-no-route');
+
+ const changedPose=windowObject.TruckVisionSetPerceptionFrame({
+  ...firstFrame,frameId:'pose-stream-003',timestamp:now+200,
+  vehiclePose:{...firstFrame.vehiclePose,x:4.5},
+  coverage:completeCoverage(now+200)
+ });
+ assert.equal(changedPose.ok,true);
+ assert.equal(changedPose.routePreserved,false);
+ assert.equal(changedPose.updateAction,'vehicle-or-trailer-pose-changed-route-invalidated');
+ const updated=windowObject.TruckVisionGetArticulatedPoseDiagnostics();
+ assert.ok(Math.abs(updated.simulatedPose.x-4.5)<1e-12);
+});
+
+test('live route swept envelope is screened against the weakest declared radial range',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {elements,windowObject}=simulator;
+ calibrateSyntheticClearanceGeometry(elements);
+ const frame={
+  frameId:'route-range-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  coverage:completeCoverage(now),objects:[]
+ };
+ assert.equal(windowObject.TruckVisionSetPerceptionFrame(frame).ok,true);
+ const routeToTen=Array.from({length:21},(_,i)=>({
+  x:i*0.5,y:0,psi:0,psiT:0,steer:0
+ }));
+ const within=windowObject.TruckVisionAssessRouteCoverage(routeToTen);
+ assert.equal(within.passed,true);
+ assert.equal(within.status,'within-declared-range-envelope');
+ assert.equal(within.verifiedHardwareVisibility,false);
+ assert.ok(within.rangeUpperBoundM<=within.declaredMaximumRangeM);
+
+ const routeToSixty=Array.from({length:121},(_,i)=>({
+  x:i*0.5,y:0,psi:0,psiT:0,steer:0
+ }));
+ const outside=windowObject.TruckVisionAssessRouteCoverage(routeToSixty);
+ assert.equal(outside.passed,false);
+ assert.equal(outside.status,'exceeds-declared-range-envelope');
+ assert.ok(outside.rangeUpperBoundM>outside.declaredMaximumRangeM);
+
+ const mismatchedStart=windowObject.TruckVisionAssessRouteCoverage(
+  routeToTen.map(q=>({...q,x:q.x+1}))
+ );
+ assert.equal(mismatchedStart.status,'not-assessed');
+ assert.equal(mismatchedStart.passed,false);
 });

@@ -2,28 +2,104 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const perception=require('../sensor-perception.js');
-function frame(overrides={}){
- return {frameId:'frame-1',timestamp:Date.now(),coordinateFrame:'vehicle-local',vehiclePose:{x:5,y:7,heading:Math.PI/2},objects:[{
-  id:'obj-1',type:'pallet',pose:{x:10,y:2,heading:0},dimensions:{length:1.2,width:0.8},confidence:0.98,source:'fused'
- }],...overrides};
+
+function completeCoverage(timestamp=Date.now()){
+ return {
+  coordinateFrame:'vehicle-local',complete:true,blindZones:[],
+  sectors:[{
+   startDeg:0,endDeg:360,minRangeM:0.2,maxRangeM:60,
+   source:'fused',sensorIds:['front-lidar','rear-lidar','camera-fusion'],
+   timestamp,health:'healthy',occluded:false
+  }]
+ };
 }
-test('accepts a fresh fused perception frame',()=>{
+function frame(overrides={}){
+ const timestamp=Date.now();
+ return {
+  frameId:'frame-1',timestamp,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:5,y:7,heading:Math.PI/2,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  coverage:completeCoverage(timestamp),
+  objects:[{
+   id:'obj-1',type:'pallet',pose:{x:10,y:2,heading:0},
+   dimensions:{length:1.2,width:0.8},confidence:0.98,source:'fused'
+  }],
+  ...overrides
+ };
+}
+test('accepts a fresh fused perception frame with declared complete 360 degree coverage',()=>{
  assert.deepEqual(perception.validateFrame(frame()),[]);
+ const summary=perception.coverageSummary(frame().coverage);
+ assert.equal(summary.azimuthCoverageDeg,360);
+ assert.equal(summary.declaredMaximumRangeM,60);
+ assert.equal(summary.minimumDetectionRangeM,0.2);
+});
+test('rejects live frames without explicit sensor coverage metadata',()=>{
+ const f=frame();
+ delete f.coverage;
+ assert.ok(perception.validateFrame(f).some(e=>e.includes('coverage')));
 });
 test('rejects stale and future frames',()=>{
  const now=Date.now();
- assert.ok(perception.validateFrame(frame({timestamp:now-2000}),now).some(e=>e.includes('устарел')));
- assert.ok(perception.validateFrame(frame({timestamp:now+1000}),now).some(e=>e.includes('будущем')));
+ assert.ok(perception.validateFrame(frame({timestamp:now-2000,coverage:completeCoverage(now-2000)}),now).some(e=>e.includes('устарел')));
+ assert.ok(perception.validateFrame(frame({timestamp:now+1000,coverage:completeCoverage(now+1000)}),now).some(e=>e.includes('будущем')));
 });
 test('rejects duplicate IDs, invalid confidence and unsupported frame',()=>{
+ const timestamp=Date.now();
  const f=frame({coordinateFrame:'world',objects:[
   {id:'same',type:'wall',pose:{x:1,y:0,heading:0},dimensions:{length:2,width:0.2},confidence:1,source:'lidar'},
   {id:'same',type:'wall',pose:{x:2,y:0,heading:0},dimensions:{length:2,width:0.2},confidence:2,source:'camera'}
- ]});
+ ],coverage:completeCoverage(timestamp)});
  const errors=perception.validateFrame(f);
  assert.ok(errors.some(e=>e.includes('vehicle-local')));
  assert.ok(errors.some(e=>e.includes('повторяется')));
  assert.ok(errors.some(e=>e.includes('confidence')));
+});
+test('accepts adjacent sensor sectors when their union covers the full azimuth',()=>{
+ const timestamp=Date.now();
+ const base=completeCoverage(timestamp).sectors[0];
+ const coverage=completeCoverage(timestamp);
+ coverage.sectors=[0,90,180,270].map((startDeg,index)=>({
+  ...base,startDeg,endDeg:startDeg+90,sensorIds:['sector-'+index]
+ }));
+ assert.deepEqual(perception.validateCoverage(coverage,timestamp),[]);
+ const summary=perception.coverageSummary(coverage);
+ assert.equal(summary.sectorCount,4);
+ assert.equal(summary.declaredMaximumRangeM,60);
+});
+
+test('rejects an angular gap and declared blind zones in sensor coverage',()=>{
+ const timestamp=Date.now();
+ const gap=completeCoverage(timestamp);
+ gap.sectors=[
+  {...gap.sectors[0],startDeg:0,endDeg:170},
+  {...gap.sectors[0],startDeg:190,endDeg:360}
+ ];
+ assert.ok(perception.validateCoverage(gap,timestamp).some(e=>e.includes('угловой пробел')));
+ const blind=completeCoverage(timestamp);
+ blind.blindZones=[{startDeg:90,endDeg:100,reason:'occlusion'}];
+ assert.ok(perception.validateCoverage(blind,timestamp).some(e=>e.includes('необследованные')));
+});
+test('rejects inadequate range, excessive near-field blind range and unhealthy sectors',()=>{
+ const timestamp=Date.now();
+ const short=completeCoverage(timestamp);
+ short.sectors[0].maxRangeM=25;
+ assert.ok(perception.validateCoverage(short,timestamp).some(e=>e.includes('50 м')));
+ const near=completeCoverage(timestamp);
+ near.sectors[0].minRangeM=0.8;
+ assert.ok(perception.validateCoverage(near,timestamp).some(e=>e.includes('0,5 м')));
+ const unhealthy=completeCoverage(timestamp);
+ unhealthy.sectors[0].health='degraded';
+ assert.ok(perception.validateCoverage(unhealthy,timestamp).some(e=>e.includes('healthy')));
+});
+test('rejects unsynchronized coverage timestamps and unconfirmed occlusion state',()=>{
+ const timestamp=Date.now();
+ const coverage=completeCoverage(timestamp);
+ coverage.sectors[0].timestamp+=1000;
+ coverage.sectors[0].occluded=true;
+ const errors=perception.validateCoverage(coverage,timestamp);
+ assert.ok(errors.some(e=>e.includes('250 мс')));
+ assert.ok(errors.some(e=>e.includes('occluded')));
 });
 test('converts vehicle-local oriented boxes into map polygons',()=>{
  const result=perception.toObstacles(frame());
@@ -35,6 +111,22 @@ test('converts vehicle-local oriented boxes into map polygons',()=>{
  assert.ok(Math.abs(center.y-17)<1e-9);
 });
 test('rejects an object outside the supported 60 m sensor range',()=>{
- const f=frame({objects:[{id:'far',type:'truck',pose:{x:61,y:0,heading:0},dimensions:{length:12,width:2.5},confidence:0.9,source:'lidar'}]});
+ const timestamp=Date.now();
+ const f=frame({objects:[{id:'far',type:'truck',pose:{x:61,y:0,heading:0},dimensions:{length:12,width:2.5},confidence:0.9,source:'lidar'}],coverage:completeCoverage(timestamp)});
  assert.ok(perception.validateFrame(f).some(e=>e.includes('дальше 60 м')));
+});
+
+test('live frame requires a bounded tractor rear-axle pose and measured trailer heading',()=>{
+ const missingTrailer=frame();
+ delete missingTrailer.trailerPose;
+ assert.ok(perception.validateFrame(missingTrailer).some(e=>e.includes('trailerPose.heading')));
+ const missingReference=frame();
+ delete missingReference.vehiclePose.referencePoint;
+ assert.ok(perception.validateFrame(missingReference).some(e=>e.includes('referencePoint')));
+ const unboundedPose=frame();
+ unboundedPose.vehiclePose.positionUncertaintyM=0;
+ assert.ok(perception.validateFrame(unboundedPose).some(e=>e.includes('positionUncertaintyM')));
+ const unboundedTrailer=frame();
+ unboundedTrailer.trailerPose.headingUncertaintyDeg=0;
+ assert.ok(perception.validateFrame(unboundedTrailer).some(e=>e.includes('trailerPose.headingUncertaintyDeg')));
 });

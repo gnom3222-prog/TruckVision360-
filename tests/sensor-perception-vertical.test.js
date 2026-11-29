@@ -4,9 +4,16 @@ const assert=require('node:assert/strict');
 const perception=require('../sensor-perception.js');
 
 function frame(verticalRange){
+ const timestamp=Date.now();
  return {
-  frameId:'vertical-test',timestamp:Date.now(),coordinateFrame:'vehicle-local',
-  vehiclePose:{x:10,y:20,heading:0},
+  frameId:'vertical-test',timestamp,coordinateFrame:'vehicle-local',
+  coverage:{
+   coordinateFrame:'vehicle-local',complete:true,blindZones:[],
+   sectors:[{startDeg:0,endDeg:360,minRangeM:0.2,maxRangeM:60,
+    source:'fused',sensorIds:['fusion-360'],timestamp,health:'healthy',occluded:false}]
+  },
+  vehiclePose:{x:10,y:20,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'beam-1',type:'overhead-beam',pose:{x:3,y:0,heading:0},
    dimensions:{length:2,width:0.2},confidence:0.95,source:'lidar',
