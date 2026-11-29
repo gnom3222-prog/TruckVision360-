@@ -6,7 +6,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const MAX_OBJECTS=300,MAX_AGE_MS=1500,MAX_FUTURE_MS=250,MAX_RANGE_M=60;
- const MAX_COVERAGE_SECTORS=32,MAX_SENSOR_MODELS=16,MIN_COVERAGE_RANGE_M=50,MAX_NEAR_FIELD_RANGE_M=0.5;
+ const MAX_COVERAGE_SECTORS=32,MAX_SENSOR_MODELS=16,MAX_RAY_EVIDENCE=8192,MIN_COVERAGE_RANGE_M=50,MAX_NEAR_FIELD_RANGE_M=0.5;
  const finite=n=>typeof n==='number'&&Number.isFinite(n);
  function validateSensorModels(coverage,frameTimestamp,referencedSensorIds){
   const errors=[];
@@ -87,6 +87,108 @@
   }
   return errors;
  }
+ function validateRayEvidence(coverage,frameTimestamp){
+  const rays=coverage&&coverage.rayEvidence;
+  if(rays===undefined)return [];
+  if(!Array.isArray(rays)||rays.length>MAX_RAY_EVIDENCE){
+   return ['coverage.rayEvidence должен быть массивом не более чем из '+MAX_RAY_EVIDENCE+' лучей.'];
+  }
+  const errors=[];
+  const models=new Map((Array.isArray(coverage.sensorModels)?coverage.sensorModels:[]).map(model=>[model&&model.id,model]));
+  const ids=new Set();
+  rays.forEach((ray,index)=>{
+   const p='coverage.rayEvidence['+index+']';
+   if(!ray||typeof ray!=='object'||Array.isArray(ray)){
+    errors.push(p+': ожидается объект.');return;
+   }
+   if(typeof ray.id!=='string'||!ray.id.trim()||ray.id.length>128){
+    errors.push(p+'.id должен быть непустой строкой до 128 символов.');
+   }else if(ids.has(ray.id)){
+    errors.push(p+'.id повторяется.');
+   }else ids.add(ray.id);
+   if(typeof ray.sensorId!=='string'||!ray.sensorId.trim()||ray.sensorId.length>128){
+    errors.push(p+'.sensorId должен указывать физический LiDAR.');
+   }
+   const sensor=models.get(ray.sensorId);
+   if(!sensor){
+    errors.push(p+'.sensorId ссылается на неизвестный физический датчик.');
+   }else if(sensor.source!=='lidar'){
+    errors.push(p+'.sensorId должен ссылаться на LiDAR, а не на камеру.');
+   }
+   if(!finite(ray.timestamp)||!finite(frameTimestamp)||Math.abs(ray.timestamp-frameTimestamp)>MAX_FUTURE_MS){
+    errors.push(p+'.timestamp должен быть синхронизирован с кадром в пределах 250 мс.');
+   }
+   if(!finite(ray.azimuthDeg)||ray.azimuthDeg< -180||ray.azimuthDeg>180||
+      !finite(ray.elevationDeg)||ray.elevationDeg< -90||ray.elevationDeg>90){
+    errors.push(p+'.azimuthDeg/elevationDeg должны задавать конечные углы в диапазонах ±180°/±90° в системе датчика.');
+   }
+   if(!finite(ray.rangeM)||ray.rangeM<0.05||ray.rangeM>MAX_RANGE_M){
+    errors.push(p+'.rangeM должен находиться в диапазоне 0,05–60 м.');
+   }
+   if(!finite(ray.rangeUncertaintyM)||ray.rangeUncertaintyM<0.001||ray.rangeUncertaintyM>2){
+    errors.push(p+'.rangeUncertaintyM должен задавать положительную границу 0,001–2 м.');
+   }
+   if(!finite(ray.angularUncertaintyDeg)||ray.angularUncertaintyDeg<0.001||ray.angularUncertaintyDeg>15){
+    errors.push(p+'.angularUncertaintyDeg должен задавать положительную границу 0,001–15°.');
+   }
+   if(ray.measurementStatus!=='valid'){
+    errors.push(p+'.measurementStatus должен явно подтверждать valid measurement.');
+   }
+   if(!['hit','no-return'].includes(ray.returnType)){
+    errors.push(p+'.returnType должен быть hit или no-return.');
+   }
+   if(ray.returnType==='no-return'&&ray.noReturnReason!=='valid-no-return'){
+    errors.push(p+'.noReturnReason должен явно подтверждать valid-no-return.');
+   }
+   if(ray.returnType==='hit'&&ray.noReturnReason!==undefined){
+    errors.push(p+'.noReturnReason допустим только для no-return.');
+   }
+   if(sensor&&sensor.source==='lidar'&&finite(ray.azimuthDeg)&&finite(ray.elevationDeg)&&
+      finite(ray.angularUncertaintyDeg)&&sensor.fieldOfView){
+    const halfHorizontal=sensor.fieldOfView.horizontalDeg/2;
+    if(Math.abs(ray.azimuthDeg)+ray.angularUncertaintyDeg>halfHorizontal+1e-6){
+     errors.push(p+': угловая граница луча выходит за заявленный горизонтальный FOV LiDAR.');
+    }
+    const verticalFov=sensor.fieldOfView.verticalDeg;
+    const verticalWithin=verticalFov===0?
+     Math.abs(ray.elevationDeg)<=ray.angularUncertaintyDeg+1e-6:
+     Math.abs(ray.elevationDeg)+ray.angularUncertaintyDeg<=verticalFov/2+1e-6;
+    if(!verticalWithin){
+     errors.push(p+': угловая граница луча выходит за заявленный вертикальный FOV LiDAR.');
+    }
+   }
+   if(sensor&&sensor.source==='lidar'&&sensor.extrinsics&&sensor.extrinsics.orientation&&
+      finite(ray.azimuthDeg)&&finite(ray.elevationDeg)){
+    const orientation=sensor.extrinsics.orientation;
+    const rotation=rotationMatrix(
+     orientation.yawDeg*Math.PI/180,
+     orientation.pitchDeg*Math.PI/180,
+     orientation.rollDeg*Math.PI/180
+    );
+    const azimuth=ray.azimuthDeg*Math.PI/180,elevation=ray.elevationDeg*Math.PI/180;
+    const direction=multiplyMatrixVector(rotation,[
+     Math.cos(elevation)*Math.cos(azimuth),
+     Math.cos(elevation)*Math.sin(azimuth),
+     Math.sin(elevation)
+    ]);
+    const bearing=(Math.atan2(direction[1],direction[0])*180/Math.PI+360)%360;
+    const matching=(Array.isArray(coverage.sectors)?coverage.sectors:[]).filter(sector=>
+     sector&&Array.isArray(sector.sensorIds)&&sector.sensorIds.includes(ray.sensorId)&&
+     finite(sector.startDeg)&&finite(sector.endDeg)&&bearing>=sector.startDeg-1e-6&&bearing<sector.endDeg-1e-6
+    );
+    if(matching.length!==1){
+     errors.push(p+': направление луча должно попадать ровно в один сектор, связанный с этим LiDAR; найдено '+matching.length+'.');
+    }else if(finite(ray.rangeM)&&finite(ray.rangeUncertaintyM)){
+     const sector=matching[0];
+     const lower=ray.rangeM-ray.rangeUncertaintyM,upper=ray.rangeM+ray.rangeUncertaintyM;
+     if(lower<sector.minRangeM-1e-6||upper>sector.maxRangeM+1e-6){
+      errors.push(p+': интервал дальности луча выходит за заявленный диапазон сектора.');
+     }
+    }
+   }
+  });
+  return errors;
+ }
  function validateCoverage(coverage,frameTimestamp){
   const errors=[];
   if(!coverage||typeof coverage!=='object'||Array.isArray(coverage)){
@@ -146,6 +248,7 @@
   }
   if(coveredUntil<360-1e-3)errors.push('coverage.sectors не покрывает полный круг 360°.');
   errors.push(...validateSensorModels(coverage,frameTimestamp,referencedSensorIds));
+  errors.push(...validateRayEvidence(coverage,frameTimestamp));
   return errors;
  }
  function coverageSummary(coverage){
@@ -388,13 +491,80 @@
    scanPlaneOnly:sensor.fieldOfView.verticalDeg===0
   };
  }
+ function assessLidarRayEvidence(frame){
+  const coverage=frame&&frame.coverage;
+  const rays=coverage&&coverage.rayEvidence;
+  if(!Array.isArray(rays)||!rays.length)return {
+   status:'not-assessed',rayCount:0,hitRayCount:0,noReturnRayCount:0,sensorIds:[],rays:[],
+   centerlineOnlyEvidence:true,freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
+   note:'Измеренные лучи LiDAR не переданы; свободная площадь и свободный маршрут не подтверждены.'
+  };
+  const errors=validateRayEvidence(coverage,frame.timestamp);
+  if(errors.length)return {
+   status:'invalid',rayCount:rays.length,hitRayCount:0,noReturnRayCount:0,sensorIds:[],rays:[],
+   errors,centerlineOnlyEvidence:true,freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
+   note:'Лучевые данные не используются из-за ошибок валидации.'
+  };
+  const models=new Map(coverage.sensorModels.map(model=>[model.id,model]));
+  const summaries=rays.map(ray=>{
+   const sensor=models.get(ray.sensorId);
+   const orientation=sensor.extrinsics.orientation,position=sensor.extrinsics.position;
+   const rotation=rotationMatrix(
+    orientation.yawDeg*Math.PI/180,
+    orientation.pitchDeg*Math.PI/180,
+    orientation.rollDeg*Math.PI/180
+   );
+   const azimuth=ray.azimuthDeg*Math.PI/180,elevation=ray.elevationDeg*Math.PI/180;
+   const rawDirection=multiplyMatrixVector(rotation,[
+    Math.cos(elevation)*Math.cos(azimuth),
+    Math.cos(elevation)*Math.sin(azimuth),
+    Math.sin(elevation)
+   ]);
+   const magnitude=Math.hypot(rawDirection[0],rawDirection[1],rawDirection[2]);
+   const direction={x:rawDirection[0]/magnitude,y:rawDirection[1]/magnitude,z:rawDirection[2]/magnitude};
+   const lowerRange=Math.max(0,ray.rangeM-ray.rangeUncertaintyM);
+   const upperRange=ray.rangeM+ray.rangeUncertaintyM;
+   const origin={x:position.x,y:position.y,z:position.z};
+   const lowerEndpoint={
+    x:origin.x+direction.x*lowerRange,
+    y:origin.y+direction.y*lowerRange,
+    z:origin.z+direction.z*lowerRange
+   };
+   const hitPoint=ray.returnType==='hit'?{
+    x:origin.x+direction.x*ray.rangeM,
+    y:origin.y+direction.y*ray.rangeM,
+    z:origin.z+direction.z*ray.rangeM
+   }:null;
+   return {
+    id:ray.id,sensorId:ray.sensorId,returnType:ray.returnType,
+    timestamp:ray.timestamp,azimuthDeg:ray.azimuthDeg,elevationDeg:ray.elevationDeg,
+    vehicleBearingDeg:(Math.atan2(direction.y,direction.x)*180/Math.PI+360)%360,
+    directionVehicle:direction,rangeIntervalM:[lowerRange,upperRange],
+    originVehicleLocal:origin,
+    reportedNoReturnCenterlineEnd:ray.returnType==='no-return'?lowerEndpoint:null,
+    hitPointVehicleLocal:hitPoint,
+    angularHalfWidthAtLowerRangeM:lowerRange*Math.sin(ray.angularUncertaintyDeg*Math.PI/180),
+    centerlineOnly:true,scanPlaneOnly:sensor.fieldOfView.verticalDeg===0
+   };
+  });
+  return {
+   status:'reported-rays-present',rayCount:summaries.length,
+   hitRayCount:summaries.filter(ray=>ray.returnType==='hit').length,
+   noReturnRayCount:summaries.filter(ray=>ray.returnType==='no-return').length,
+   sensorIds:[...new Set(summaries.map(ray=>ray.sensorId))].sort(),
+   rays:summaries,centerlineOnlyEvidence:true,
+   freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
+   note:'Каждый no-return описывает только заявленную осевую линию луча с угловой и дальностной неопределённостью. Это не свободная площадь, не сплошная карта и не подтверждение свободного маршрута; hit обозначает измеренный возврат, а не безопасную границу.'
+  };
+ }
  function assessObjectVisibility(frame){
   const models=frame&&frame.coverage&&Array.isArray(frame.coverage.sensorModels)?frame.coverage.sensorModels:[];
   const objects=frame&&Array.isArray(frame.objects)?frame.objects:[];
   const vehiclePose=frame&&frame.vehiclePose;
+  const lidarRayEvidence=assessLidarRayEvidence(frame);
   if(!models.length||!objects.length)return {
    status:'not-assessed',assessedObjectCount:0,objects:[],
-   verticalFovAssessed:false,physicalVisibilityVerified:false,
+   verticalFovAssessed:false,physicalVisibilityVerified:false,lidarRayEvidence,
    occlusionAssessment:'2d-plan-view-only; 3d-height-datum-unavailable',
    note:'Нет объектов или объявленных физических датчиков для геометрической проверки FOV.'
   };
@@ -525,6 +695,7 @@
    possibleVerticalFovCount:results.filter(result=>result.verticalStatus==='possible-vertical-fov-overlap').length,
    outsideDeclaredVerticalFovCount:outsideVertical,
    possible3dCenterRayOcclusionCount:possible3dOcclusion,
+   lidarRayEvidence,
    physicalVisibilityVerified:false,
    occlusionAssessment:'3d-center-ray-screening-only-when-height-datum-and-intervals-are-present; otherwise-2d-plan-view-only',
    objects:results,
@@ -557,5 +728,5 @@
     ...(vertical?{zMin:vertical.zMin,zMax:vertical.zMax,zUncertainty:vertical.uncertainty}: {})};
   });
  }
- return Object.freeze({validateFrame,validateCoverage,validateSensorModels,coverageSummary,assessObjectVisibility,toObstacles,MAX_AGE_MS,MAX_OBJECTS,MAX_RANGE_M,MAX_SENSOR_MODELS});
+ return Object.freeze({validateFrame,validateCoverage,validateSensorModels,validateRayEvidence,coverageSummary,assessLidarRayEvidence,assessObjectVisibility,toObstacles,MAX_AGE_MS,MAX_OBJECTS,MAX_RANGE_M,MAX_SENSOR_MODELS,MAX_RAY_EVIDENCE});
 });
