@@ -675,8 +675,8 @@
      horizontalRadiusAtFarRangeM:upperRange*Math.tan(beamHorizontalHalfAngleRad),
      verticalRadiusAtNearRangeM:lowerRange*Math.tan(beamVerticalHalfAngleRad),
      verticalRadiusAtFarRangeM:upperRange*Math.tan(beamVerticalHalfAngleRad),
-     conservativeHorizontalEnvelopeHalfWidthAtFarRangeM:upperRange*Math.tan(combinedHorizontalHalfAngleRad),
-     conservativeVerticalEnvelopeHalfWidthAtFarRangeM:upperRange*Math.tan(combinedVerticalHalfAngleRad)
+     conservativeHorizontalEnvelopeHalfWidthAtFarRangeM:sensor.extrinsics.positionUncertaintyM+upperRange*Math.tan(combinedHorizontalHalfAngleRad),
+     conservativeVerticalEnvelopeHalfWidthAtFarRangeM:sensor.extrinsics.positionUncertaintyM+upperRange*Math.tan(combinedVerticalHalfAngleRad)
     },
     centerlineOnly:true,beamEnvelopeModeled:true,scanPlaneOnly:sensor.fieldOfView.verticalDeg===0
    };
