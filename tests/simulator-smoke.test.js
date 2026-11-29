@@ -75,7 +75,7 @@ function bootSimulator(options={}){
  canvas.width=1000;
  canvas.height=650;
  canvas.getContext=()=>ctx;
- const windowObject={TruckVisionPhysics:physics,TruckVisionPlanner:planner,TruckVisionPerception:perception,addEventListener:()=>{}};
+ const windowObject={TruckVisionPhysics:options.physics||physics,TruckVisionPlanner:planner,TruckVisionPerception:perception,addEventListener:()=>{}};
  const sandbox={
   window:windowObject,
   document:{getElementById,createElement:tag=>makeElement(tag,'')},
@@ -1482,6 +1482,40 @@ test('route assessment names the individual trailer wheel that limits the swept 
 });
 
 
+test('route assessment withholds axle scrub totals when RK4 reconstruction is incomplete',async()=>{
+ const incompletePhysics={
+  ...physics,
+  trailerAxleScrubExposure:()=>({
+   integratedExposureComplete:false,
+   maxAbsLateralVelocity:null,maxAbsLateralVelocityByAxle:null,
+   maxAbsLateralVelocityUncertaintyBoundByAxle:null,
+   cumulativeAbsoluteLateralTravelByAxle:null,
+   cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:null,
+   totalAbsoluteLateralTravel:null,maxAbsoluteLateralTravelByAxle:null,
+   partialMaxAbsLateralVelocity:0.02,partialMaxAbsLateralVelocityByAxle:[0.02,0,0.02],
+   partialTotalAbsoluteLateralTravel:0.01,partialCumulativeAbsoluteLateralTravelByAxle:[0.005,0,0.005],
+   partialCumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[null,0,null],
+   spacingUncertaintyStatus:'complete',uncertaintyScope:'test-only spacing bound',
+   distanceMethod:'not-assessed',segmentsUsingStepDistance:0,segmentsUsingChordFallback:1,
+   segmentsMissingStepDistance:1,segmentsMissingControlMetadata:0,segmentsWithoutKinematicEstimate:1,segmentsWithKinematicEstimate:0,
+   segmentDiagnostics:[{segmentIndex:0,status:'missing-step-distance'}]
+  })
+ };
+ const simulator=bootSimulator({workerResult:perPartClearanceWorkerResult(),physics:incompletePhysics});
+ const {elements}=simulator;
+ calibrateSyntheticClearanceGeometry(elements);
+ elements.goalX.value='1';
+ elements.goalY.value='0';
+ elements.goalHeading.value='0';
+ await elements.planRoute.onclick();
+ elements.alternativeRouteSelect.value='0';
+ elements.alternativeRouteSelect.onchange();
+ assert.match(elements.difficultyAdvice.textContent,/интегральный геометрический индикатор бокового перемещения трёхосной тележки не оценён полностью/);
+ assert.match(elements.difficultyAdvice.textContent,/границы неопределённости интегрального бокового proxy не публикуются/);
+ assert.match(elements.difficultyAdvice.textContent,/геометрический индикатор бокового перемещения трёхосной тележки не оценён полностью/);
+ assert.doesNotMatch(elements.difficultyAdvice.textContent,/NaN|undefined|TypeError|Cannot read properties/);
+});
+
 test('route assessment withholds numeric clearance when coupling geometry bounds are missing',async()=>{
  const simulator=bootSimulator({workerResult:perPartClearanceWorkerResult()});
  const {elements}=simulator;
@@ -1955,20 +1989,21 @@ test('simulator trusts stable joint re-optimization when fixed-candidate first a
 });
 
 
-test('PWA v253 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
+test('PWA v256 keeps the physics, articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(index,/truckvision\.js\?v=20261129-24/);
+ assert.match(index,/vehicle-physics\.js\?v=20261129-18/);
+ assert.match(index,/truckvision\.js\?v=20261129-26/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
- assert.match(app,/planner-worker\.js\?v=20261129-6/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v253'/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-24/);
+ assert.match(app,/planner-worker\.js\?v=20261129-7/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v256'/);
+ assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261129-18/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-26/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
- assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-6/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-7/);
 });
-
 
 test('stale live perception withholds numeric clearance even for known manual camera obstacles',async()=>{
  const now=Date.now();
