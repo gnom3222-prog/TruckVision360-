@@ -355,7 +355,7 @@ window.TruckVisionSetPerceptionFrame=frame=>{
  const rayEvidence=perceptionObjectVisibilitySummary&&perceptionObjectVisibilitySummary.lidarRayEvidence;
  const rayEvidenceText=!rayEvidence||rayEvidence.status==='not-assessed'?
   ' · измеренные лучи LiDAR не предоставлены; свободная площадь и маршрут не подтверждены':
-  ' · лучи LiDAR: '+rayEvidence.rayCount+' (возвраты: '+rayEvidence.hitRayCount+', no-return: '+rayEvidence.noReturnRayCount+'); только осевые свидетельства, свободная площадь не подтверждена';
+  ' · лучи LiDAR: '+rayEvidence.rayCount+' (возвраты: '+rayEvidence.hitRayCount+', no-return: '+rayEvidence.noReturnRayCount+'); импульсов: '+rayEvidence.pulseCount+'; multi-return: '+rayEvidence.multiReturnPulseCount+'; оболочка пучка рассчитана по объявленной расходимости, но не подтверждена; свободная площадь не подтверждена';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
   perceptionLastUpdateAction==='freshness-refreshed-no-route'?
@@ -380,7 +380,8 @@ window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary
     directionVehicle:{...ray.directionVehicle},
     originVehicleLocal:{...ray.originVehicleLocal},
     reportedNoReturnCenterlineEnd:ray.reportedNoReturnCenterlineEnd?{...ray.reportedNoReturnCenterlineEnd}:null,
-    hitPointVehicleLocal:ray.hitPointVehicleLocal?{...ray.hitPointVehicleLocal}:null
+    hitPointVehicleLocal:ray.hitPointVehicleLocal?{...ray.hitPointVehicleLocal}:null,
+    beamFootprint:ray.beamFootprint?{...ray.beamFootprint}:null
    }))
   }:null,
   objects:perceptionObjectVisibilitySummary.objects.map(item=>({...item,
@@ -399,7 +400,7 @@ window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary
  }))}:null,
  sensorModels:perceptionCoverageSummary.sensorModels.map(model=>({
   ...model,extrinsics:{...model.extrinsics,position:{...model.extrinsics.position},orientation:{...model.extrinsics.orientation}},
-  fieldOfView:{...model.fieldOfView},calibration:{...model.calibration}
+  fieldOfView:{...model.fieldOfView},beamModel:model.beamModel?{...model.beamModel}:null,calibration:{...model.calibration}
  })),
  route:routeAssessment?.perceptionRouteCoverage||null,
  stream:{lastUpdateAction:perceptionLastUpdateAction,frameFresh:!perceptionFrameStale&&!!perceptionFrameTimestamp}
