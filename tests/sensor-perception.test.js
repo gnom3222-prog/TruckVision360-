@@ -115,3 +115,18 @@ test('rejects an object outside the supported 60 m sensor range',()=>{
  const f=frame({objects:[{id:'far',type:'truck',pose:{x:61,y:0,heading:0},dimensions:{length:12,width:2.5},confidence:0.9,source:'lidar'}],coverage:completeCoverage(timestamp)});
  assert.ok(perception.validateFrame(f).some(e=>e.includes('дальше 60 м')));
 });
+
+test('live frame requires a bounded tractor rear-axle pose and measured trailer heading',()=>{
+ const missingTrailer=frame();
+ delete missingTrailer.trailerPose;
+ assert.ok(perception.validateFrame(missingTrailer).some(e=>e.includes('trailerPose.heading')));
+ const missingReference=frame();
+ delete missingReference.vehiclePose.referencePoint;
+ assert.ok(perception.validateFrame(missingReference).some(e=>e.includes('referencePoint')));
+ const unboundedPose=frame();
+ unboundedPose.vehiclePose.positionUncertaintyM=0;
+ assert.ok(perception.validateFrame(unboundedPose).some(e=>e.includes('positionUncertaintyM')));
+ const unboundedTrailer=frame();
+ unboundedTrailer.trailerPose.headingUncertaintyDeg=0;
+ assert.ok(perception.validateFrame(unboundedTrailer).some(e=>e.includes('trailerPose.headingUncertaintyDeg')));
+});
