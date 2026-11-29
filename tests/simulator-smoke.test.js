@@ -2017,16 +2017,16 @@ test('PWA v259 keeps the physics, articulated planner, app, perception adapter, 
  const plannerWorker=fs.readFileSync(path.join(root,'planner-worker.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  assert.match(index,/vehicle-physics\.js\?v=20261129-18/);
- assert.match(index,/articulated-planner\.js\?v=20261129-8/);
- assert.match(plannerWorker,/articulated-planner\.js\?v=20261129-8/);
- assert.match(index,/truckvision\.js\?v=20261129-28/);
+ assert.match(index,/articulated-planner\.js\?v=20261129-9/);
+ assert.match(plannerWorker,/articulated-planner\.js\?v=20261129-9/);
+ assert.match(index,/truckvision\.js\?v=20261129-29/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
- assert.match(app,/planner-worker\.js\?v=20261129-9/);
+ assert.match(app,/planner-worker\.js\?v=20261129-10/);
  assert.match(serviceWorker,/const CACHE = 'truckvision360-v259'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261129-18/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-28/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-29/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
- assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-9/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-10/);
 });
 
 test('stale live perception withholds numeric clearance even for known manual camera obstacles',async()=>{
