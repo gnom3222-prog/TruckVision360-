@@ -62,6 +62,7 @@ test('valid LiDAR no-return evidence is exposed only as an uncertain centerline,
  assert.equal(result.routeFreeSpaceVerified,false);
  assert.ok(result.rays[0].reportedNoReturnCenterlineEnd.x>result.rays[0].originVehicleLocal.x);
  assert.ok(result.rays[0].angularHalfWidthAtLowerRangeM>0);
+ assert.ok(result.rays[0].rearAxleRangeIntervalM[0]>result.rays[0].rangeIntervalM[0]);
 });
 
 test('valid LiDAR hit evidence is reported as a return point and not as a no-return segment',()=>{
