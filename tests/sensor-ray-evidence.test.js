@@ -254,17 +254,17 @@ function declareScanModel(f,overrides={}){
   coverageReference:'declared-horizontal-fov',
   maxAngularGapDeg:30,minimumAngularSamples:5,
   angularDedupToleranceDeg:0.01,rotationDirection:'increasing',
-  maxScanDurationMs:500,maxInterPulseGapMs:100,maxScanAgeMs:200,
+  maxScanDurationMs:500,maxInterPulseGapMs:100,maxInterScanGapMs:100,maxScanAgeMs:200,
   minAngularVelocityDegPerSec:0.1,maxAngularVelocityDegPerSec:10000,
   source:'measured',status:'declared',
   ...overrides
  };
  return f;
 }
-function scanRays(f,angles,scanId='scan-001',scanPlaneId='plane-0'){
+function scanRays(f,angles,scanId='scan-001',scanPlaneId='plane-0',scanOrdinal=0){
  return angles.map((azimuthDeg,index)=>ray({
   id:'scan-ray-'+index,pulseId:'scan-pulse-'+index,
-  scanId,scanPlaneId,scanSequenceIndex:index,
+  scanId,scanPlaneId,scanOrdinal,scanSequenceIndex:index,
   timestamp:f.timestamp-(angles.length-1-index)*10,azimuthDeg,
   elevationDeg:0,returnType:'hit',noReturnReason:undefined,rangeM:20
  }));
@@ -337,8 +337,8 @@ test('scan identifiers and declared scan model must be supplied together',()=>{
 test('multi-return records from one pulse cannot be assigned to different scan planes',()=>{
  const f=declareScanModel(frame());
  f.coverage.rayEvidence=[
-  ray({id:'scan-multi-near',pulseId:'scan-multi',scanId:'scan-1',scanPlaneId:'plane-0',scanSequenceIndex:0,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:0,returnCount:2,rangeM:20}),
-  ray({id:'scan-multi-far',pulseId:'scan-multi',scanId:'scan-1',scanPlaneId:'plane-1',scanSequenceIndex:0,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:1,returnCount:2,rangeM:25})
+  ray({id:'scan-multi-near',pulseId:'scan-multi',scanId:'scan-1',scanPlaneId:'plane-0',scanOrdinal:0,scanSequenceIndex:0,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:0,returnCount:2,rangeM:20}),
+  ray({id:'scan-multi-far',pulseId:'scan-multi',scanId:'scan-1',scanPlaneId:'plane-1',scanOrdinal:0,scanSequenceIndex:0,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:1,returnCount:2,rangeM:25})
  ];
  assert.ok(perception.validateFrame(f).some(message=>message.includes('возвраты должны иметь один датчик, время, направление')));
 });
@@ -443,8 +443,8 @@ test('duplicate sequence indices from different pulses are rejected',()=>{
 test('all returns of one pulse must share the same scan sequence index',()=>{
  const f=declareScanModel(frame());
  f.coverage.rayEvidence=[
-  ray({id:'seq-return-near',pulseId:'seq-multi',scanId:'scan-1',scanPlaneId:'plane-0',scanSequenceIndex:4,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:0,returnCount:2,rangeM:20}),
-  ray({id:'seq-return-far',pulseId:'seq-multi',scanId:'scan-1',scanPlaneId:'plane-0',scanSequenceIndex:5,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:1,returnCount:2,rangeM:25})
+  ray({id:'seq-return-near',pulseId:'seq-multi',scanId:'scan-1',scanPlaneId:'plane-0',scanOrdinal:0,scanSequenceIndex:4,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:0,returnCount:2,rangeM:20}),
+  ray({id:'seq-return-far',pulseId:'seq-multi',scanId:'scan-1',scanPlaneId:'plane-0',scanOrdinal:0,scanSequenceIndex:5,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:1,returnCount:2,rangeM:25})
  ];
  assert.ok(perception.validateFrame(f).some(message=>message.includes('возвраты должны иметь один датчик, время, направление')));
 });
@@ -454,4 +454,137 @@ test('temporal scan declarations require direction, duration, pulse-gap, age and
  delete f.coverage.sensorModels[0].scanModel.rotationDirection;
  f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50]);
  assert.ok(perception.validateFrame(f).some(message=>message.includes('scanModel')));
+});
+
+function previousScanSummary(f,overrides={}){
+ return {
+  sensorId:'front-lidar',scanPlaneId:'plane-0',scanId:'scan-previous',
+  scanOrdinal:10,firstTimestamp:f.timestamp-70,lastTimestamp:f.timestamp-50,
+  pulseCount:5,firstSequenceIndex:0,lastSequenceIndex:4,
+  ...overrides
+ };
+}
+
+test('cross-scan continuity is assessed only against an explicit complete predecessor history',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50],'scan-current','plane-0',11);
+ f.coverage.scanHistory={complete:true,previousScans:[previousScanSummary(f)]};
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const cross=perception.assessLidarRayEvidence(f).scanSampling.crossScanContinuity;
+ assert.equal(cross.status,'within-declared-inter-scan-limits');
+ assert.equal(cross.assessed,true);
+ assert.equal(cross.pairCount,1);
+ assert.equal(cross.issueCount,0);
+ assert.equal(cross.maxInterScanGapMsObserved,10);
+ assert.equal(cross.scanContinuityVerified,false);
+});
+
+test('cross-scan ordinal skips and excessive time gaps are reported without interpolation',()=>{
+ const f=declareScanModel(frame(),{maxInterScanGapMs:100});
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50],'scan-current','plane-0',12);
+ f.coverage.scanHistory={complete:true,previousScans:[previousScanSummary(f,{
+  scanOrdinal:10,firstTimestamp:f.timestamp-250,lastTimestamp:f.timestamp-200
+ })]};
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const cross=perception.assessLidarRayEvidence(f).scanSampling.crossScanContinuity;
+ assert.equal(cross.status,'inter-scan-discontinuity');
+ assert.equal(cross.missingScanCount,1);
+ assert.ok(cross.pairs[0].warnings.includes('scan-ordinal-gap'));
+ assert.ok(cross.pairs[0].warnings.includes('inter-scan-gap-exceeded'));
+ assert.equal(cross.scanContinuityVerified,false);
+});
+
+test('cross-scan timestamp overlap and reversed ordinal order are reported',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50],'scan-current','plane-0',9);
+ f.coverage.scanHistory={complete:true,previousScans:[previousScanSummary(f,{
+  scanOrdinal:10,firstTimestamp:f.timestamp-70,lastTimestamp:f.timestamp-50
+ })]};
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const cross=perception.assessLidarRayEvidence(f).scanSampling.crossScanContinuity;
+ assert.equal(cross.status,'inter-scan-discontinuity');
+ assert.ok(cross.pairs[0].warnings.includes('scan-time-overlap-or-order-mismatch'));
+});
+
+test('missing or incomplete scan history is not reported as a successful cross-scan check',()=>{
+ const noHistory=declareScanModel(frame());
+ noHistory.coverage.rayEvidence=scanRays(noHistory,[-50,-25,0,25,50]);
+ const unavailable=perception.assessLidarRayEvidence(noHistory).scanSampling.crossScanContinuity;
+ assert.equal(unavailable.status,'not-assessed-history-unavailable');
+ assert.equal(unavailable.assessed,false);
+ const incomplete=declareScanModel(frame());
+ incomplete.coverage.rayEvidence=scanRays(incomplete,[-50,-25,0,25,50]);
+ incomplete.coverage.scanHistory={complete:false,previousScans:[previousScanSummary(incomplete)]};
+ assert.deepEqual(perception.validateFrame(incomplete),[]);
+ const result=perception.assessLidarRayEvidence(incomplete).scanSampling.crossScanContinuity;
+ assert.equal(result.status,'not-assessed-history-incomplete');
+ assert.equal(result.assessed,false);
+});
+
+test('scan history rejects malformed time ranges, unknown sensors and duplicate ordinals',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50],'scan-current','plane-0',11);
+ f.coverage.scanHistory={complete:true,previousScans:[
+  previousScanSummary(f,{firstTimestamp:f.timestamp-20,lastTimestamp:f.timestamp-40}),
+  previousScanSummary(f,{scanId:'scan-duplicate-ordinal',scanOrdinal:10}),
+  previousScanSummary(f,{scanId:'unknown-sensor',sensorId:'missing-lidar',scanOrdinal:9})
+ ]};
+ const errors=perception.validateFrame(f);
+ assert.ok(errors.some(message=>message.includes('непустой интервал времени')));
+ assert.ok(errors.some(message=>message.includes('scanOrdinal повторяется')));
+ assert.ok(errors.some(message=>message.includes('неизвестную scanModel')||message.includes('LiDAR с объявленной scanModel')));
+});
+
+test('all returns of one pulse must share the same scan ordinal',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=[
+  ray({id:'ordinal-return-near',pulseId:'ordinal-multi',scanId:'scan-1',scanPlaneId:'plane-0',scanOrdinal:1,scanSequenceIndex:4,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:0,returnCount:2,rangeM:20}),
+  ray({id:'ordinal-return-far',pulseId:'ordinal-multi',scanId:'scan-1',scanPlaneId:'plane-0',scanOrdinal:2,scanSequenceIndex:4,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:1,returnCount:2,rangeM:25})
+ ];
+ assert.ok(perception.validateFrame(f).some(message=>message.includes('возвраты должны иметь один датчик, время, направление')));
+});
+
+test('scan-enabled LiDAR requires a scan ordinal and a declared maximum inter-scan gap',()=>{
+ const missingOrdinal=declareScanModel(frame());
+ missingOrdinal.coverage.rayEvidence=scanRays(missingOrdinal,[-50,-25,0,25,50]);
+ delete missingOrdinal.coverage.rayEvidence[2].scanOrdinal;
+ assert.ok(perception.validateFrame(missingOrdinal).some(message=>message.includes('scanOrdinal должен быть целым')));
+
+ const inconsistentOrdinal=declareScanModel(frame());
+ inconsistentOrdinal.coverage.rayEvidence=scanRays(inconsistentOrdinal,[-50,-25,0,25,50]);
+ inconsistentOrdinal.coverage.rayEvidence[2].scanOrdinal=1;
+ assert.ok(perception.validateFrame(inconsistentOrdinal).some(message=>message.includes('scanOrdinal должен совпадать')));
+
+ const missingGapBound=declareScanModel(frame());
+ delete missingGapBound.coverage.sensorModels[0].scanModel.maxInterScanGapMs;
+ missingGapBound.coverage.rayEvidence=scanRays(missingGapBound,[-50,-25,0,25,50]);
+ assert.ok(perception.validateFrame(missingGapBound).some(message=>message.includes('межсканового промежутка')));
+});
+
+
+test('scan history cannot reuse the current ordinal for a different scan ID',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50],'scan-current','plane-0',11);
+ f.coverage.scanHistory={complete:true,previousScans:[
+  previousScanSummary(f,{scanId:'scan-ordinal-collision',scanOrdinal:11})
+ ]};
+ const errors=perception.validateFrame(f);
+ assert.ok(errors.some(message=>message.includes('scanOrdinal не может одновременно обозначать другой scanId текущего кадра')));
+});
+
+
+test('historical continuity for a sensor plane without a current scan is not reported as healthy',()=>{
+ const f=declareScanModel(frame());
+ const rearModel={...f.coverage.sensorModels[0],id:'rear-lidar',scanModel:{...f.coverage.sensorModels[0].scanModel,id:'rear-lidar-scan-model'}};
+ f.coverage.sensorModels.push(rearModel);
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50],'front-current','plane-0',12);
+ f.coverage.scanHistory={complete:true,previousScans:[
+  previousScanSummary(f,{sensorId:'rear-lidar',scanId:'rear-scan-10',scanOrdinal:10,firstTimestamp:f.timestamp-100,lastTimestamp:f.timestamp-90}),
+  previousScanSummary(f,{sensorId:'rear-lidar',scanId:'rear-scan-11',scanOrdinal:11,firstTimestamp:f.timestamp-80,lastTimestamp:f.timestamp-70})
+ ]};
+ const result=perception.assessLidarScanSampling(f.coverage,f.coverage.rayEvidence,f.timestamp);
+ assert.equal(result.crossScanContinuity.status,'inter-scan-discontinuity');
+ assert.equal(result.crossScanContinuity.missingCurrentScanGroupCount,1);
+ assert.equal(result.crossScanContinuity.issueCount,1);
+ assert.equal(result.crossScanContinuity.scanContinuityVerified,false);
 });

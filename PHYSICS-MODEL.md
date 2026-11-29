@@ -1193,3 +1193,29 @@ scanModel дополнительно объявляет rotationDirection (incre
 scanContinuityVerified, angularCoverageVerified, freeSpaceAreaVerified и routeFreeSpaceVerified остаются false. Проверка метаданных не подтверждает аппаратную синхронизацию часов, фактическую скорость ротора, непрерывность вращения между импульсами, полноту вертикальных слоёв, вероятность обнаружения или безопасность маршрута. Отсутствие возврата по лучу по-прежнему не означает свободную площадь.
 
 Для PWA v249 используются sensor-perception.js?v=20261129-12, truckvision.js?v=20261129-22 и Service Worker truckvision360-v249. voice.js и camera-measure.js не изменялись.
+
+## LiDAR cross-scan continuity screening — PWA v250
+
+Для scan-enabled LiDAR каждый импульс дополнительно содержит целый `scanOrdinal`, общий для всех импульсов одного `scanId` и `scanPlaneId`. В пределах одной пары sensor/plane номер скана должен однозначно соответствовать одному `scanId`; разные сканы в одной плоскости не могут повторно использовать ordinal. `scanSequenceIndex` остаётся локальным порядком импульсов внутри отдельного скана.
+
+Fusion-источник может передать `coverage.scanHistory`: `complete` — явное заявление источника, что переданная история содержит все предыдущие сканы в выбранном окне; `previousScans` — до 64 сводок с `sensorId`, `scanPlaneId`, `scanId`, `scanOrdinal`, `firstTimestamp`, `lastTimestamp`, `pulseCount`, `firstSequenceIndex` и `lastSequenceIndex`.
+
+Для каждой пары соседних сводок в одной плоскости сравниваются последовательность `scanOrdinal`, временной интервал между окончанием предыдущего и началом следующего скана и заявленный `scanModel.maxInterScanGapMs`. Обнаруживаются пропуски ordinal, обратный/перекрывающийся порядок времени, повторные scanId и превышение межсканового промежутка. Отсутствующая или явно неполная история возвращает `not-assessed-history-unavailable` или `not-assessed-history-incomplete`; она не считается успешной проверкой.
+
+`crossScanContinuity` и `crossScanIssueCount` доступны в диагностике. `scanContinuityVerified`, `freeSpaceAreaVerified` и `routeFreeSpaceVerified` остаются false. Поле `scanHistory.complete` — декларация источника, а не аппаратно подтверждённая полнота истории. Проверка сравнивает переданные сводки, не доказывает синхронизацию часов, непрерывное вращение ротора, отсутствие пропусков до fusion-блока, полноту вертикальных слоёв, физическую вероятность обнаружения или безопасность маршрута. Номера ordinal должны быть монотонными отдельно для каждого sensorId + scanPlaneId; межслойная синхронизация 3D LiDAR этим этапом не подтверждается.
+
+Для PWA v250 используются `sensor-perception.js?v=20261129-13`, `truckvision.js?v=20261129-23` и Service Worker `truckvision360-v250`. `voice.js` и `camera-measure.js` не изменялись.
+
+
+## Cross-scan ordinal collision validation — PWA v251
+
+`coverage.scanHistory.previousScans` дополнительно сверяется с текущими `rayEvidence` по составному ключу `(sensorId, scanPlaneId, scanOrdinal)`. Один `scanOrdinal` в одной плоскости физического LiDAR не может обозначать разные `scanId` ни среди исторических сводок, ни между историей и текущим кадром. Если история повторно использует текущий ordinal с другим ID, весь кадр отклоняется; он не допускается к обновлению карты или сохранению маршрута.
+
+Эта проверка дополняет, но не заменяет монотонность ordinal и временные проверки. Она валидирует только переданные метаданные и не доказывает полноту истории на уровне драйвера или аппаратную синхронизацию. `scanContinuityVerified`, `freeSpaceAreaVerified` и `routeFreeSpaceVerified` остаются `false`. Для PWA v251 используется `sensor-perception.js?v=20261129-14`, `truckvision.js?v=20261129-23` и Service Worker `truckvision360-v251`; `voice.js` и `camera-measure.js` не изменялись.
+
+
+## Current-frame sensor presence in cross-scan diagnostics — PWA v252
+
+Cross-scan continuity no longer reports historical transitions as healthy for a `(sensorId, scanPlaneId)` group that has no scan in the current frame. Such groups increment `missingCurrentScanGroupCount` and make the overall status `inter-scan-discontinuity`; historical-only pairs are not counted as current freshness evidence. This prevents a stale or absent sensor plane from appearing healthy merely because its older summaries are mutually consistent.
+
+A missing current scan is still not evidence of a physical obstacle or of a specific hardware failure. It is a data-freshness/coverage issue and must keep the live route assessment conservative. `scanContinuityVerified`, `freeSpaceAreaVerified` and `routeFreeSpaceVerified` remain `false`. PWA v252 uses `sensor-perception.js?v=20261129-15`, `truckvision.js?v=20261129-23` and Service Worker `truckvision360-v252`; voice and camera measurement code are unchanged.

@@ -6,7 +6,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const MAX_OBJECTS=300,MAX_AGE_MS=1500,MAX_FUTURE_MS=250,MAX_RANGE_M=60;
- const MAX_COVERAGE_SECTORS=32,MAX_SENSOR_MODELS=16,MAX_RAY_EVIDENCE=8192,MAX_RAY_SCANS=256,MAX_RAY_RETURNS_PER_PULSE=8,MIN_COVERAGE_RANGE_M=50,MAX_NEAR_FIELD_RANGE_M=0.5;
+ const MAX_COVERAGE_SECTORS=32,MAX_SENSOR_MODELS=16,MAX_RAY_EVIDENCE=8192,MAX_RAY_SCANS=256,MAX_SCAN_HISTORY=64,MAX_RAY_RETURNS_PER_PULSE=8,MIN_COVERAGE_RANGE_M=50,MAX_NEAR_FIELD_RANGE_M=0.5;
  const finite=n=>typeof n==='number'&&Number.isFinite(n);
  function validateSensorModels(coverage,frameTimestamp,referencedSensorIds){
   const errors=[];
@@ -100,6 +100,8 @@
   const scanModelValidationIds=new Set();
   const scanKeys=new Set();
   const scanSequenceKeys=new Map();
+  const scanOrdinalByScanKey=new Map();
+  const scanIdByOrdinalKey=new Map();
   rays.forEach((ray,index)=>{
    const p='coverage.rayEvidence['+index+']';
    if(!ray||typeof ray!=='object'||Array.isArray(ray)){
@@ -152,11 +154,12 @@
          !['increasing','decreasing'].includes(scanModel.rotationDirection)||
          !finite(scanModel.maxScanDurationMs)||scanModel.maxScanDurationMs<1||scanModel.maxScanDurationMs>MAX_AGE_MS||
          !finite(scanModel.maxInterPulseGapMs)||scanModel.maxInterPulseGapMs<1||scanModel.maxInterPulseGapMs>MAX_FUTURE_MS||
+         !finite(scanModel.maxInterScanGapMs)||scanModel.maxInterScanGapMs<1||scanModel.maxInterScanGapMs>MAX_AGE_MS||
          !finite(scanModel.maxScanAgeMs)||scanModel.maxScanAgeMs<1||scanModel.maxScanAgeMs>MAX_FUTURE_MS||
          !finite(scanModel.minAngularVelocityDegPerSec)||scanModel.minAngularVelocityDegPerSec<0.01||
          !finite(scanModel.maxAngularVelocityDegPerSec)||scanModel.maxAngularVelocityDegPerSec<=scanModel.minAngularVelocityDegPerSec||scanModel.maxAngularVelocityDegPerSec>100000||
          scanModel.status!=='declared'||!['manufacturer-spec','measured'].includes(scanModel.source)){
-       errors.push(p+'.sensorId.scanModel должен объявлять горизонтальную модель, допустимые угловые промежутки, направление вращения, временные пределы скана/импульса/возраста и диапазон угловой скорости, источник и status=declared.');
+       errors.push(p+'.sensorId.scanModel должен объявлять горизонтальную модель, допустимые угловые промежутки, направление вращения, временные пределы скана/импульса/межсканового промежутка/возраста и диапазон угловой скорости, источник и status=declared.');
       }
      }
      if(!hasScanId||!hasScanPlaneId){
@@ -165,7 +168,10 @@
      if(!Number.isSafeInteger(ray.scanSequenceIndex)||ray.scanSequenceIndex<0||ray.scanSequenceIndex>1000000000){
       errors.push(p+'.scanSequenceIndex должен быть целым индексом последовательности 0–1000000000 для датчика с scanModel.');
      }
-    }else if(hasScanId||hasScanPlaneId){
+     if(!Number.isSafeInteger(ray.scanOrdinal)||ray.scanOrdinal<0||ray.scanOrdinal>1000000000){
+      errors.push(p+'.scanOrdinal должен быть целым возрастающим номером скана 0–1000000000 для датчика с scanModel.');
+     }
+    }else if(hasScanId||hasScanPlaneId||ray.scanOrdinal!==undefined){
      errors.push(p+': scanId/scanPlaneId заданы без объявленной sensor.scanModel.');
     }
    }
@@ -173,6 +179,16 @@
       hasScanPlaneId&&typeof ray.scanPlaneId==='string'&&ray.scanPlaneId.trim()&&
       typeof ray.sensorId==='string'){
     scanKeys.add(JSON.stringify([ray.sensorId,ray.scanId,ray.scanPlaneId]));
+    if(Number.isSafeInteger(ray.scanOrdinal)&&ray.scanOrdinal>=0){
+     const scanKey=JSON.stringify([ray.sensorId,ray.scanPlaneId,ray.scanId]);
+     const ordinalKey=JSON.stringify([ray.sensorId,ray.scanPlaneId,ray.scanOrdinal]);
+     if(scanOrdinalByScanKey.has(scanKey)&&scanOrdinalByScanKey.get(scanKey)!==ray.scanOrdinal){
+      errors.push(p+'.scanOrdinal должен совпадать у всех импульсов одного скана и плоскости.');
+     }else scanOrdinalByScanKey.set(scanKey,ray.scanOrdinal);
+     if(scanIdByOrdinalKey.has(ordinalKey)&&scanIdByOrdinalKey.get(ordinalKey)!==ray.scanId){
+      errors.push(p+'.scanOrdinal не может одновременно обозначать разные scanId в одной плоскости датчика.');
+     }else scanIdByOrdinalKey.set(ordinalKey,ray.scanId);
+    }
     if(Number.isSafeInteger(ray.scanSequenceIndex)&&ray.scanSequenceIndex>=0){
      const sequenceKey=JSON.stringify([ray.sensorId,ray.scanId,ray.scanPlaneId,ray.scanSequenceIndex]);
      const previousPulse=scanSequenceKeys.get(sequenceKey);
@@ -313,7 +329,7 @@
    for(const ray of group){
     if(ray.sensorId!==first.sensorId||ray.returnCount!==first.returnCount||
        ray.scanId!==first.scanId||ray.scanPlaneId!==first.scanPlaneId||
-       ray.scanSequenceIndex!==first.scanSequenceIndex||
+       ray.scanSequenceIndex!==first.scanSequenceIndex||ray.scanOrdinal!==first.scanOrdinal||
        !finite(ray.timestamp)||Math.abs(ray.timestamp-first.timestamp)>1e-3||
        !finite(ray.azimuthDeg)||Math.abs(ray.azimuthDeg-first.azimuthDeg)>1e-6||
        !finite(ray.elevationDeg)||Math.abs(ray.elevationDeg-first.elevationDeg)>1e-6||
@@ -345,6 +361,74 @@
   if(scanKeys.size>MAX_RAY_SCANS){
    errors.push('coverage.rayEvidence содержит больше '+MAX_RAY_SCANS+' отдельных сканов/плоскостей.');
   }
+  return errors;
+ }
+ function validateScanHistory(coverage,frameTimestamp){
+  const history=coverage&&coverage.scanHistory;
+  if(history===undefined)return [];
+  const errors=[];
+  if(!history||typeof history!=='object'||Array.isArray(history)){
+   return ['coverage.scanHistory должен быть объектом с complete и previousScans.'];
+  }
+  if(typeof history.complete!=='boolean')errors.push('coverage.scanHistory.complete должен явно быть boolean.');
+  if(!Array.isArray(history.previousScans)||history.previousScans.length>MAX_SCAN_HISTORY){
+   errors.push('coverage.scanHistory.previousScans должен содержать не более '+MAX_SCAN_HISTORY+' предыдущих сканов.');
+   return errors;
+  }
+  const models=new Map((Array.isArray(coverage.sensorModels)?coverage.sensorModels:[]).map(model=>[model&&model.id,model]));
+  const ids=new Set(),ordinals=new Set();
+  const currentRays=(Array.isArray(coverage.rayEvidence)?coverage.rayEvidence:[])
+   .filter(ray=>ray&&typeof ray.sensorId==='string'&&typeof ray.scanId==='string'&&typeof ray.scanPlaneId==='string');
+  const currentIds=new Set(currentRays.map(ray=>JSON.stringify([ray.sensorId,ray.scanPlaneId,ray.scanId])));
+  const currentOrdinals=new Map(currentRays
+   .filter(ray=>Number.isSafeInteger(ray.scanOrdinal))
+   .map(ray=>[JSON.stringify([ray.sensorId,ray.scanPlaneId,ray.scanOrdinal]),ray.scanId]));
+  history.previousScans.forEach((scan,index)=>{
+   const p='coverage.scanHistory.previousScans['+index+']';
+   if(!scan||typeof scan!=='object'||Array.isArray(scan)){
+    errors.push(p+': ожидается объект.');return;
+   }
+   const {sensorId,scanPlaneId,scanId,scanOrdinal,firstTimestamp,lastTimestamp,pulseCount,firstSequenceIndex,lastSequenceIndex}=scan;
+   if(typeof sensorId!=='string'||!sensorId.trim()||sensorId.length>128||
+      typeof scanPlaneId!=='string'||!scanPlaneId.trim()||scanPlaneId.length>128||
+      typeof scanId!=='string'||!scanId.trim()||scanId.length>128){
+    errors.push(p+': sensorId, scanPlaneId и scanId должны быть непустыми строками до 128 символов.');
+   }
+   const model=models.get(sensorId);
+   if(!model||model.source!=='lidar'||!model.scanModel)errors.push(p+'.sensorId должен ссылаться на LiDAR с объявленной scanModel.');
+   if(!Number.isSafeInteger(scanOrdinal)||scanOrdinal<0||scanOrdinal>1000000000){
+    errors.push(p+'.scanOrdinal должен быть целым числом 0–1000000000.');
+   }
+   if(!finite(firstTimestamp)||!finite(lastTimestamp)||firstTimestamp>lastTimestamp){
+    errors.push(p+'.firstTimestamp/lastTimestamp должны быть конечными и образовывать непустой интервал времени.');
+   }else if(finite(frameTimestamp)&&(
+      lastTimestamp>frameTimestamp+MAX_FUTURE_MS||
+      frameTimestamp-lastTimestamp>MAX_AGE_MS+MAX_FUTURE_MS
+   )){
+    errors.push(p+'.lastTimestamp выходит за допустимое временное окно истории кадра.');
+   }
+   if(!Number.isInteger(pulseCount)||pulseCount<1||pulseCount>MAX_RAY_EVIDENCE){
+    errors.push(p+'.pulseCount должен быть целым числом 1–'+MAX_RAY_EVIDENCE+'.');
+   }
+   if(!Number.isSafeInteger(firstSequenceIndex)||firstSequenceIndex<0||
+      !Number.isSafeInteger(lastSequenceIndex)||lastSequenceIndex<firstSequenceIndex){
+    errors.push(p+'.firstSequenceIndex/lastSequenceIndex должны быть упорядоченными целыми индексами.');
+   }
+   if(typeof sensorId==='string'&&typeof scanPlaneId==='string'&&typeof scanId==='string'){
+    const idKey=JSON.stringify([sensorId,scanPlaneId,scanId]);
+    const ordinalKey=JSON.stringify([sensorId,scanPlaneId,scanOrdinal]);
+    if(ids.has(idKey))errors.push(p+': предыдущий scanId повторяется.');
+    ids.add(idKey);
+    if(currentIds.has(idKey))errors.push(p+': scanHistory не может повторять scanId текущего кадра.');
+    if(Number.isSafeInteger(scanOrdinal)){
+     if(ordinals.has(ordinalKey))errors.push(p+': scanOrdinal повторяется в одной плоскости датчика.');
+     ordinals.add(ordinalKey);
+     if(currentOrdinals.has(ordinalKey)&&currentOrdinals.get(ordinalKey)!==scanId){
+      errors.push(p+': scanOrdinal не может одновременно обозначать другой scanId текущего кадра.');
+     }
+    }
+   }
+  });
   return errors;
  }
  function validateCoverage(coverage,frameTimestamp){
@@ -411,6 +495,7 @@
   if(coveredUntil<360-1e-3)errors.push('coverage.sectors не покрывает полный круг 360°.');
   errors.push(...validateSensorModels(coverage,frameTimestamp,referencedSensorIds));
   errors.push(...validateRayEvidence(coverage,frameTimestamp));
+  errors.push(...validateScanHistory(coverage,frameTimestamp));
   return errors;
  }
  function coverageSummary(coverage){
@@ -661,10 +746,75 @@
  function signedScanAngularDeltaDeg(from,to){
   return normalizeScanAzimuthDeg(to-from);
  }
+ function assessCrossScanContinuity(coverage,scans){
+  const history=coverage&&coverage.scanHistory;
+  const base={
+   pairCount:0,issueCount:0,missingScanCount:0,maxInterScanGapMsObserved:null,
+   pairs:[],historyCompleteDeclared:history?.complete===true,scanContinuityVerified:false,
+   note:'Сравнение scanOrdinal и временных интервалов проверяет только переданные сводки; оно не подтверждает непрерывность аппаратного сканирования или синхронизацию часов.'
+  };
+  if(!history)return {...base,status:'not-assessed-history-unavailable',assessed:false};
+  if(history.complete!==true)return {...base,status:'not-assessed-history-incomplete',assessed:false};
+  const groups=new Map();
+  const add=(record,current)=>{
+   const key=JSON.stringify([record.sensorId,record.scanPlaneId]);
+   if(!groups.has(key))groups.set(key,[]);
+   groups.get(key).push({...record,current});
+  };
+  (history.previousScans||[]).forEach(scan=>add(scan,false));
+  scans.forEach(scan=>add({
+   sensorId:scan.sensorId,scanPlaneId:scan.scanPlaneId,scanId:scan.scanId,
+   scanOrdinal:scan.scanOrdinal,firstTimestamp:scan.firstTimestamp,lastTimestamp:scan.lastTimestamp,
+   pulseCount:scan.pulseCount,firstSequenceIndex:scan.firstSequenceIndex,lastSequenceIndex:scan.lastSequenceIndex
+  },true));
+  const pairs=[];
+  let issueCount=0,missingScanCount=0,maxGap=null,unpairedGroupCount=0,missingCurrentScanGroupCount=0;
+  for(const records of groups.values()){
+   records.sort((a,b)=>a.scanOrdinal-b.scanOrdinal);
+   if(!records.some(record=>record.current)){
+    // Historical transitions cannot establish freshness for a sensor plane
+    // that did not contribute a scan to the current frame.
+    missingCurrentScanGroupCount++;
+    issueCount++;
+    unpairedGroupCount++;
+    continue;
+   }
+   if(records.length<2){unpairedGroupCount++;continue;}
+   const sensor=Array.isArray(coverage.sensorModels)?
+    coverage.sensorModels.find(model=>model&&model.id===records[0].sensorId):null;
+   const maxAllowed=sensor?.scanModel?.maxInterScanGapMs;
+   for(let index=1;index<records.length;index++){
+    const previous=records[index-1],current=records[index];
+    const ordinalDelta=current.scanOrdinal-previous.scanOrdinal;
+    const gapMs=current.firstTimestamp-previous.lastTimestamp;
+    const warnings=[];
+    if(ordinalDelta<=0)warnings.push('scan-ordinal-not-increasing');
+    else if(ordinalDelta>1){warnings.push('scan-ordinal-gap');missingScanCount+=ordinalDelta-1;}
+    if(gapMs<=0)warnings.push('scan-time-overlap-or-order-mismatch');
+    else{
+     maxGap=maxGap===null?gapMs:Math.max(maxGap,gapMs);
+     if(finite(maxAllowed)&&gapMs>maxAllowed)warnings.push('inter-scan-gap-exceeded');
+    }
+    if(previous.scanId===current.scanId)warnings.push('duplicate-scan-id');
+    if(warnings.length)issueCount++;
+    pairs.push({
+     sensorId:current.sensorId,scanPlaneId:current.scanPlaneId,
+     previousScanId:previous.scanId,currentScanId:current.scanId,
+     previousScanOrdinal:previous.scanOrdinal,currentScanOrdinal:current.scanOrdinal,
+     ordinalDelta,gapMs,maxAllowedGapMs:finite(maxAllowed)?maxAllowed:null,
+     previousIsCurrentFrame:previous.current,currentIsCurrentFrame:current.current,warnings
+    });
+   }
+  }
+  const pairCount=pairs.length;
+  const status=issueCount?'inter-scan-discontinuity':pairCount?'within-declared-inter-scan-limits':'not-assessed-no-predecessor';
+  return {...base,status,assessed:pairCount>0,pairCount,issueCount,missingScanCount,maxInterScanGapMsObserved:maxGap,pairs,unpairedGroupCount,missingCurrentScanGroupCount};
+ }
  function assessLidarScanSampling(coverage,rays,frameTimestamp){
   const notAssessed={
    status:'not-assessed',scanCount:0,scans:[],angularSamplingAssessed:false,
    temporalContinuityAssessed:false,temporalIssueScanCount:0,temporalStatus:'not-assessed',
+   crossScanContinuity:{status:'not-assessed',assessed:false,pairCount:0,issueCount:0,missingScanCount:0,pairs:[],scanContinuityVerified:false},
    angularCoverageVerified:false,scanContinuityVerified:false,
    freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
    note:'Скан не оценён: отсутствуют явные scanId/scanPlaneId, индекс последовательности или объявленная временная модель.'
@@ -675,7 +825,7 @@
   rays.forEach(ray=>{
    if(!ray||typeof ray!=='object'||typeof ray.scanId!=='string'||typeof ray.scanPlaneId!=='string')return;
    const key=JSON.stringify([ray.sensorId,ray.scanId,ray.scanPlaneId]);
-   if(!scansByKey.has(key))scansByKey.set(key,{sensorId:ray.sensorId,scanId:ray.scanId,scanPlaneId:ray.scanPlaneId,pulses:new Map()});
+   if(!scansByKey.has(key))scansByKey.set(key,{sensorId:ray.sensorId,scanId:ray.scanId,scanPlaneId:ray.scanPlaneId,scanOrdinal:ray.scanOrdinal,pulses:new Map()});
    const scan=scansByKey.get(key);
    if(!scan.pulses.has(ray.pulseId))scan.pulses.set(ray.pulseId,ray);
   });
@@ -782,7 +932,9 @@
    if(futureTimestampCount)temporalWarnings.push('future-scan-timestamps');
    const temporalStatus=temporalWarnings.length?temporalWarnings[0]:'within-declared-temporal-limits';
    scans.push({
-    sensorId:scan.sensorId,scanId:scan.scanId,scanPlaneId:scan.scanPlaneId,
+    sensorId:scan.sensorId,scanId:scan.scanId,scanPlaneId:scan.scanPlaneId,scanOrdinal:scan.scanOrdinal,
+    firstSequenceIndex:pulses.length?pulses[0].scanSequenceIndex:null,
+    lastSequenceIndex:pulses.length?pulses[pulses.length-1].scanSequenceIndex:null,
     status:samplingStatus,pulseCount,uniqueAngularSampleCount,duplicateAnglePulseCount,
     expectedHorizontalFovDeg:fov,fullCircle,
     declaredMaxAngularGapDeg:model.maxAngularGapDeg,
@@ -809,6 +961,7 @@
    });
   }
   if(!scans.length)return notAssessed;
+  const crossScanContinuity=assessCrossScanContinuity(coverage,scans);
   const insufficientSampleScanCount=scans.filter(scan=>scan.status==='insufficient-angular-samples').length;
   const excessiveGapScanCount=scans.filter(scan=>scan.status==='angular-gap-exceeds-declared-limit').length;
   const temporalIssueScanCount=scans.filter(scan=>scan.temporalStatus!=='within-declared-temporal-limits').length;
@@ -816,6 +969,7 @@
    status:insufficientSampleScanCount||excessiveGapScanCount?'sampling-gaps-or-insufficient-data':'within-declared-angular-spacing',
    temporalStatus:temporalIssueScanCount?'temporal-inconsistency-or-stale-data':'within-declared-temporal-limits',
    scanCount:scans.length,scans,insufficientSampleScanCount,excessiveGapScanCount,temporalIssueScanCount,
+   crossScanContinuity,crossScanIssueCount:crossScanContinuity.issueCount||0,
    maximumObservedAngularGapDeg:Math.max(...scans.map(scan=>scan.maxAngularGapDegObserved)),
    angularSamplingAssessed:true,temporalContinuityAssessed:true,
    angularCoverageVerified:false,scanContinuityVerified:false,
@@ -1101,5 +1255,5 @@
     ...(vertical?{zMin:vertical.zMin,zMax:vertical.zMax,zUncertainty:vertical.uncertainty}: {})};
   });
  }
- return Object.freeze({validateFrame,validateCoverage,validateSensorModels,validateRayEvidence,coverageSummary,assessLidarRayEvidence,assessLidarScanSampling,assessObjectVisibility,toObstacles,MAX_AGE_MS,MAX_OBJECTS,MAX_RANGE_M,MAX_SENSOR_MODELS,MAX_RAY_EVIDENCE,MAX_RAY_SCANS});
+ return Object.freeze({validateFrame,validateCoverage,validateSensorModels,validateRayEvidence,validateScanHistory,coverageSummary,assessLidarRayEvidence,assessLidarScanSampling,assessObjectVisibility,toObstacles,MAX_AGE_MS,MAX_OBJECTS,MAX_RANGE_M,MAX_SENSOR_MODELS,MAX_RAY_EVIDENCE,MAX_RAY_SCANS,MAX_SCAN_HISTORY});
 });

@@ -363,12 +363,19 @@ window.TruckVisionSetPerceptionFrame=frame=>{
   ' · угловая выборка скана LiDAR не оценена: отсутствует scanId/scanModel/scanSequenceIndex':
   ' · угловые сканы LiDAR: '+scanSampling.scanCount+'; сканов с превышенным промежутком: '+scanSampling.excessiveGapScanCount+'; недостаточно уникальных направлений: '+scanSampling.insufficientSampleScanCount+
   '; временные несоответствия: '+(scanSampling.temporalIssueScanCount||0)+' ('+(scanSampling.temporalStatus||'not-assessed')+'); временная целостность и свободная площадь не подтверждены';
+ const crossScan=scanSampling&&scanSampling.crossScanContinuity;
+ const crossScanText=!crossScan?' · межскановая непрерывность не оценена':
+  crossScan.status==='within-declared-inter-scan-limits'?
+   ' · межскановые переходы: '+crossScan.pairCount+' в пределах заявленного интервала; аппаратная непрерывность не подтверждена':
+   crossScan.status==='inter-scan-discontinuity'?
+    ' · межскановые несоответствия: '+crossScan.issueCount+'; пропущено по индексам: '+crossScan.missingScanCount:
+    ' · межскановая непрерывность не оценена ('+crossScan.status+')';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
   perceptionLastUpdateAction==='freshness-refreshed-no-route'?
    ' · поток обновлён без изменения карты; маршрут ещё не построен':
    ' · поза или карта изменились; прежний маршрут аннулирован';
- updatePerceptionStatus('Датчики передали '+converted.length+' объектов · кадр '+frame.frameId+' · '+frame.objects.map(o=>o.source).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+coverageText+visibilityText+rayEvidenceText+scanSamplingText+streamText);
+ updatePerceptionStatus('Датчики передали '+converted.length+' объектов · кадр '+frame.frameId+' · '+frame.objects.map(o=>o.source).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+coverageText+visibilityText+rayEvidenceText+scanSamplingText+crossScanText+streamText);
  draw();
  return {ok:true,accepted:converted.length,frameId:perceptionFrameId,
   routePreserved:hadRouteBeforeRefresh&&perceptionLastUpdateAction==='freshness-refreshed-route-preserved',
@@ -386,7 +393,11 @@ window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary
     scans:(perceptionObjectVisibilitySummary.lidarRayEvidence.scanSampling.scans||[]).map(scan=>({...scan,
      largestGap:scan.largestGap?{...scan.largestGap}:null,
      temporalWarnings:[...(scan.temporalWarnings||[])]
-    }))
+    })),
+    crossScanContinuity:perceptionObjectVisibilitySummary.lidarRayEvidence.scanSampling.crossScanContinuity?{
+     ...perceptionObjectVisibilitySummary.lidarRayEvidence.scanSampling.crossScanContinuity,
+     pairs:(perceptionObjectVisibilitySummary.lidarRayEvidence.scanSampling.crossScanContinuity.pairs||[]).map(pair=>({...pair,warnings:[...(pair.warnings||[])]}))
+    }:null
    }:null,
    rays:perceptionObjectVisibilitySummary.lidarRayEvidence.rays.map(ray=>({...ray,
     rangeIntervalM:[...ray.rangeIntervalM],
