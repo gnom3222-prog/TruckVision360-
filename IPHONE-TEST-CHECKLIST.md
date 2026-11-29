@@ -1167,3 +1167,5 @@
 - [ ] After deployment, verify `sensor-perception.js?v=20261129-16`, `truckvision.js?v=20261129-24`, Service Worker `truckvision360-v253`, and unchanged `voice.js?v=20261123-4`.
 
 Acceptance boundary: these checks validate the fusion metadata contract and route gating only. They do not prove hardware clock accuracy, optical/LiDAR detection completeness, obstacle-free space, or physical route safety.
+- [ ] Increase declared timestamp uncertainty while keeping raw midpoint skew unchanged; confirm the conservative skew upper bound can trigger a blocker.
+- [ ] Set raw scan age just below `maxScanAgeMs` but make the uncertainty-expanded upper age exceed it; confirm the required plane is marked stale.
