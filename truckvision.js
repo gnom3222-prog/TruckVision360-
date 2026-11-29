@@ -1758,7 +1758,11 @@ async function buildRoute(){
    if(token!==routeBuildToken)return;
    const parameterText=progress.parameterScenario?'параметры: '+progress.parameterScenario+' ('+progress.parameterScenarioIndex+'/'+progress.parameterScenarioCount+'); ':'';
    const geometryText=progress.geometryScenario==='expanded-geometry-envelope'?'расширенная геометрия; ':progress.geometryScenario==='nominal-geometry'?'номинальная геометрия; ':'';
-   const scenarioText=parameterText+geometryText+(progress.scenario==='reserve'?'поиск с резервом неопределённости: ':'базовый поиск: ');
+   const replanText=progress.phase==='joint-replan'?
+    'повторная оптимизация '+progress.jointReplanGeometryScenario+'/'+progress.jointReplanPoseScenario+
+     ' ('+progress.jointReplanScenarioIndex+'/'+progress.jointReplanScenarioCount+'); ':'';
+   const scenarioText=replanText+parameterText+geometryText+
+    (progress.scenario==='reserve'?'поиск с резервом неопределённости: ':'базовый поиск: ');
    const candidateText=progress.candidateIndex?'кандидат '+progress.candidateIndex+'/'+progress.candidateCount+'; суммарно проверено ':'проверено ';
    $('routeAdvice').textContent='Рассчитываю варианты траектории… '+scenarioText+candidateText+progress.expanded+
     ' из '+progress.maxExpansions+' состояний; до цели '+
