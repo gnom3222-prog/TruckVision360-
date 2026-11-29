@@ -962,9 +962,14 @@
  }
  function assessLidarScanSampling(coverage,rays,frameTimestamp){
   const emptySynchronization=assessScanSynchronization(coverage,[],frameTimestamp);
+  const declaredScanSensorCount=new Set((Array.isArray(coverage&&coverage.sensorModels)?coverage.sensorModels:[])
+   .filter(model=>model&&model.source==='lidar'&&model.scanModel).map(model=>model.id)).size;
   const emptyRouteBlockReasons=emptySynchronization.configured&&
    emptySynchronization.status!=='within-declared-synchronization-limits'?
-   ['scan-synchronization-'+emptySynchronization.status]:[];
+   ['scan-synchronization-'+emptySynchronization.status]:
+   !emptySynchronization.configured&&declaredScanSensorCount>1?
+    ['lidar-multi-sensor-synchronization-not-declared']:[];
+
   const notAssessed={
    status:'not-assessed',scanCount:0,scans:[],angularSamplingAssessed:false,
    temporalContinuityAssessed:false,temporalIssueScanCount:0,temporalStatus:'not-assessed',
@@ -1123,8 +1128,13 @@
   const excessiveGapScanCount=scans.filter(scan=>scan.status==='angular-gap-exceeds-declared-limit').length;
   const temporalIssueScanCount=scans.filter(scan=>scan.temporalStatus!=='within-declared-temporal-limits').length;
   const routeBlockReasons=[];
+  const declaredScanSensorCount=new Set((Array.isArray(coverage&&coverage.sensorModels)?coverage.sensorModels:[])
+   .filter(model=>model&&model.source==='lidar'&&model.scanModel).map(model=>model.id)).size;
+  const observedPlaneCount=new Set(scans.map(scan=>JSON.stringify([scan.sensorId,scan.scanPlaneId]))).size;
   if(scanSynchronization.configured&&scanSynchronization.status!=='within-declared-synchronization-limits'){
    routeBlockReasons.push('scan-synchronization-'+scanSynchronization.status);
+  }else if(!scanSynchronization.configured&&(declaredScanSensorCount>1||observedPlaneCount>1)){
+   routeBlockReasons.push('lidar-multi-sensor-synchronization-not-declared');
   }
   if(temporalIssueScanCount)routeBlockReasons.push('lidar-temporal-inconsistency-or-stale-scan');
   if(insufficientSampleScanCount||excessiveGapScanCount)routeBlockReasons.push('lidar-angular-sampling-incomplete');
