@@ -1013,7 +1013,7 @@ jointRecommendationSensitivity сообщает:
 
 `jointReplanSensitivity` сообщает:
 - `plannedScenarioCount` и `completedScenarioCount`;
-- `plannedCandidateSearches` и `completedCandidateSearches`;
+- `plannedCandidateSearches`, `attemptedCandidateSearches` и `completedCandidateSearches` (неполный поиск учитывается как попытка, но не как завершённый);
 - `expanded`, `maxJointReplanExpansions` и фактический `perCandidateMaxExpansions`;
 - `scenarioResults` с числом допустимых кандидатов, статусом сравнения и первым действием;
 - `changedScenarios`, `ambiguousScenarios`, `noFeasibleScenarios` и `incompleteScenarios`;
