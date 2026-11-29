@@ -176,7 +176,7 @@
     if(Number.isSafeInteger(ray.scanSequenceIndex)&&ray.scanSequenceIndex>=0){
      const sequenceKey=JSON.stringify([ray.sensorId,ray.scanId,ray.scanPlaneId,ray.scanSequenceIndex]);
      const previousPulse=scanSequenceKeys.get(sequenceKey);
-     if(previousPulse!==undefined&&previousPulse!==ray.pulseId){
+     if(scanSequenceKeys.has(sequenceKey)&&previousPulse!==ray.pulseId){
       errors.push(p+'.scanSequenceIndex повторяется для разных импульсов в одном скане и плоскости.');
      }else scanSequenceKeys.set(sequenceKey,ray.pulseId);
     }
