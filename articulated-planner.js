@@ -1819,8 +1819,9 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    if(!bounds.every(bound=>bound===null||(Number.isFinite(bound)&&bound>=0))){
     return {status:'invalid',values:null};
    }
+   const availableCount=bounds.filter(Number.isFinite).length;
    return {
-    status:bounds.every(Number.isFinite)?'complete':'partial',
+    status:availableCount===3?'complete':availableCount===0?'unavailable':'partial',
     values:bounds.map(bound=>Number.isFinite(bound)?bound:null)
    };
   };
