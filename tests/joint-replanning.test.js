@@ -112,6 +112,20 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,maxJ
    candidatesCompared:candidates.length,
    ambiguousFields:[]
   }),
+  explainStartActionComparison:(candidates,selectedIndex)=>({
+   ok:true,status:'compared-different-action',
+   selected:{
+    index:selectedIndex,label:candidates[selectedIndex].label,
+    cost:candidates[selectedIndex].cost,
+    action:{firstTurn:candidates[selectedIndex].steeringWheelDirection}
+   },
+   alternative:{
+    index:1,label:candidates[1].label,cost:candidates[1].cost,
+    action:{firstTurn:candidates[1].steeringWheelDirection}
+   },
+   scoreDelta:candidates[1].cost-candidates[selectedIndex].cost,
+   componentDeltas:{pathLength:candidates[1].cost-candidates[selectedIndex].cost}
+  }),
   planAlternatives:options=>{
    planCalls++;
    currentAction=switchAtPositiveX&&options.start.x>0.05?right:left;
