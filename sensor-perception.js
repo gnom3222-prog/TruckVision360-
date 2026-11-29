@@ -204,11 +204,11 @@
   }else if(!finite(tp.headingUncertaintyDeg)||tp.headingUncertaintyDeg<0.001||tp.headingUncertaintyDeg>15){
    errors.push('trailerPose.headingUncertaintyDeg должен задавать положительную границу 0,001–15°.');
   }
-  const verticalPoseFields=[
+  const verticalPoseFields=vp?[
    vp.verticalDatum,vp.referenceHeightM,vp.referenceHeightUncertaintyM,
    vp.pitchDeg,vp.rollDeg,vp.attitudeUncertaintyDeg
-  ];
-  if(verticalPoseFields.some(value=>value!==undefined)){
+  ]:[];
+  if(vp&&verticalPoseFields.some(value=>value!==undefined)){
    if(vp.verticalDatum!=='map-ground'){
     errors.push('vehiclePose.verticalDatum должен быть map-ground для проверки вертикального FOV.');
    }
@@ -294,9 +294,6 @@
    if(t>1e-4&&t<1-1e-4&&u>=0&&u<=1)values.push(t);
   }
   return [...new Set(values)].sort((a,b)=>a-b);
- }
- function segmentCrossesPolygonBeforeTarget(start,end,polygon){
-  return segmentPolygonIntersectionParameters(start,end,polygon).length>0;
  }
  function rotationMatrix(yaw,pitch,roll){
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),cr=Math.cos(roll),sr=Math.sin(roll);
