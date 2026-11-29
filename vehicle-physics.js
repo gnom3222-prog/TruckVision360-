@@ -1701,14 +1701,13 @@
   const uncertaintyBoundAvailableByAxle=[
    spacingUncertainty.bounds[0]!==null,true,spacingUncertainty.bounds[1]!==null
   ];
-  const axleTravel=offsets.map(()=>0);
+  const partialAxleTravel=offsets.map(()=>0);
   const maxAbsLateralVelocityByAxle=offsets.map(()=>0);
-  const cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle=offsets.map(()=>0);
+  const partialCumulativeAbsoluteLateralTravelUncertaintyBoundByAxle=offsets.map(()=>0);
   const maxAbsLateralVelocityUncertaintyBoundByAxle=offsets.map(()=>0);
   // Array.from visits sparse slots so a hole cannot masquerade as an empty, zero-exposure route.
   const states=Array.from(path,readState);
   const evaluate=(q,steer)=>{
-   // Absolute lateral speed is identical in forward and reverse for the same pose and steering angle.
    const diagnostic=computeTrailerAxleDiagnostics(q,nominalSpeed,steer,params);
    return diagnostic.axles.map((axle,index)=>{
     const speed=Math.abs(axle.lateralVelocity);
@@ -1725,83 +1724,123 @@
    });
   };
   states.forEach(state=>evaluate(state.q,state.steer));
-  const interpolateState=(a,b,t)=>({
-   x:a.q.x+(b.q.x-a.q.x)*t,
-   y:a.q.y+(b.q.y-a.q.y)*t,
-   psi:norm(a.q.psi+norm(b.q.psi-a.q.psi)*t),
-   psiT:norm(a.q.psiT+norm(b.q.psiT-a.q.psiT)*t)
-  });
-  // Composite Simpson quadrature (4 equal subintervals) reduces midpoint bias.
-  // It remains a sampled-path diagnostic, not a certified integration-error bound.
-  const sampleTimes=[0,0.25,0.5,0.75,1];
+  const sampleFractions=[0,0.25,0.5,0.75,1];
+  const endpointTolerance={position:1e-5,heading:1e-6};
   let segmentsUsingStepDistance=0,segmentsUsingChordFallback=0;
+  let segmentsWithKinematicEstimate=0,segmentsWithoutKinematicEstimate=0;
+  const segmentDiagnostics=[];
   for(let i=1;i<states.length;i++){
    const previous=states[i-1],current=states[i];
    const chord=Math.hypot(current.q.x-previous.q.x,current.q.y-previous.q.y);
-   let distance=chord;
-   if(current.q.stepDistance!==undefined){
-    if(current.q.stepDistance<=0||chord>current.q.stepDistance+1e-6){
-     throw new Error('Хорда траектории превышает stepDistance на сегменте '+i+'.');
-    }
-    distance=current.q.stepDistance;
-    segmentsUsingStepDistance++;
-   }else{
+   if(current.q.stepDistance===undefined){
     segmentsUsingChordFallback++;
+    segmentsWithoutKinematicEstimate++;
+    segmentDiagnostics.push({
+     segmentIndex:i-1,status:'missing-step-distance',
+     chordDistance:chord,stepDistance:null,endpointResidual:null
+    });
+    continue;
    }
-   if(distance<=0)continue;
-   const samples=sampleTimes.map(t=>{
-    const q=interpolateState(previous,current,t);
-    const steer=previous.steer+(current.steer-previous.steer)*t;
-    return evaluate(q,steer);
-   });
-   // Planner stepDistance is the traveled rear-axle arc length. The endpoint
-   // chord is only a fallback for externally supplied paths without that field.
+   const distance=current.q.stepDistance;
+   if(distance<=0||chord>distance+1e-6){
+    throw new Error('Хорда траектории превышает stepDistance на сегменте '+i+'.');
+   }
+   segmentsUsingStepDistance++;
+   // Reconstruct the same constant-control RK4 segment used by the planner.
+   // A supplied stepDistance is not trusted until its endpoint matches the route state.
+   const reconstructed=sampleFractions.map(fraction=>
+    rk4(previous.q,current.gear,current.steer,distance*fraction,params)
+   );
+   const predictedEnd=reconstructed[reconstructed.length-1];
+   const endpointResidual={
+    position:Math.hypot(predictedEnd.x-current.q.x,predictedEnd.y-current.q.y),
+    tractorHeading:Math.abs(norm(predictedEnd.psi-current.q.psi)),
+    trailerHeading:Math.abs(norm(predictedEnd.psiT-current.q.psiT))
+   };
+   const matchesPlannerState=
+    endpointResidual.position<=endpointTolerance.position&&
+    endpointResidual.tractorHeading<=endpointTolerance.heading&&
+    endpointResidual.trailerHeading<=endpointTolerance.heading;
+   if(!matchesPlannerState){
+    segmentsWithoutKinematicEstimate++;
+    segmentDiagnostics.push({
+     segmentIndex:i-1,status:'kinematic-endpoint-mismatch',
+     chordDistance:chord,stepDistance:distance,endpointResidual
+    });
+    continue;
+   }
+   const samples=reconstructed.map(q=>evaluate(q,current.steer));
+   // Composite Simpson quadrature over the reconstructed RK4 path. This is a
+   // numerical estimate, not a certified integration-error bound.
    const elapsed=distance/nominalSpeed;
    for(let axle=0;axle<offsets.length;axle++){
     const f0=samples[0][axle].speed,f1=samples[1][axle].speed,f2=samples[2][axle].speed;
     const f3=samples[3][axle].speed,f4=samples[4][axle].speed;
-    axleTravel[axle]+=elapsed*(f0+4*f1+2*f2+4*f3+f4)/12;
+    partialAxleTravel[axle]+=elapsed*(f0+4*f1+2*f2+4*f3+f4)/12;
     const uncertaintySamples=samples.map(sample=>sample[axle].uncertaintyBound);
     if(uncertaintySamples.some(value=>value===null)){
      uncertaintyBoundAvailableByAxle[axle]=false;
     }else if(uncertaintyBoundAvailableByAxle[axle]){
      const [u0,u1,u2,u3,u4]=uncertaintySamples;
-     cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle[axle]+=
+     partialCumulativeAbsoluteLateralTravelUncertaintyBoundByAxle[axle]+=
       elapsed*(u0+4*u1+2*u2+4*u3+u4)/12;
     }
    }
+   segmentsWithKinematicEstimate++;
+   segmentDiagnostics.push({
+    segmentIndex:i-1,status:'rk4-reconstructed',
+    chordDistance:chord,stepDistance:distance,endpointResidual
+   });
   }
-  const totalAbsoluteLateralTravel=axleTravel.reduce((sum,value)=>sum+value,0);
-  const maxAbsLateralVelocity=Math.max(0,...maxAbsLateralVelocityByAxle);
+  const integratedExposureComplete=segmentsWithoutKinematicEstimate===0;
+  const partialTotalAbsoluteLateralTravel=partialAxleTravel.reduce((sum,value)=>sum+value,0);
+  const partialMaxAbsoluteLateralTravelByAxle=partialAxleTravel.length?Math.max(...partialAxleTravel):0;
+  const cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle=
+   partialCumulativeAbsoluteLateralTravelUncertaintyBoundByAxle.map((value,index)=>
+    uncertaintyBoundAvailableByAxle[index]?value:null
+   );
+  const distanceMethod=segmentsWithoutKinematicEstimate>0?
+   (segmentsWithKinematicEstimate>0?'partial-rk4-reconstructed':'not-assessed'):
+   (segmentsWithKinematicEstimate>0?'rk4-reconstructed-planner-stepDistance':'no-segments');
   return {
    nominalSpeed,
-   maxAbsLateralVelocity,
+   maxAbsLateralVelocity:Math.max(0,...maxAbsLateralVelocityByAxle),
    maxAbsLateralVelocityByAxle,
    maxAbsLateralVelocityUncertaintyBoundByAxle:
     maxAbsLateralVelocityUncertaintyBoundByAxle.map((value,index)=>
-     uncertaintyBoundAvailableByAxle[index]?value:null),
-   cumulativeAbsoluteLateralTravelByAxle:axleTravel,
+     uncertaintyBoundAvailableByAxle[index]?value:null
+    ),
+   integratedExposureComplete,
+   cumulativeAbsoluteLateralTravelByAxle:integratedExposureComplete?partialAxleTravel:null,
    cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:
-    cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle.map((value,index)=>
-     uncertaintyBoundAvailableByAxle[index]?value:null),
+    integratedExposureComplete?cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:null,
+   totalAbsoluteLateralTravel:integratedExposureComplete?partialTotalAbsoluteLateralTravel:null,
+   maxAbsoluteLateralTravelByAxle:integratedExposureComplete?partialMaxAbsoluteLateralTravelByAxle:null,
+   partialCumulativeAbsoluteLateralTravelByAxle:partialAxleTravel,
+   partialCumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle,
+   partialTotalAbsoluteLateralTravel,
+   partialMaxAbsoluteLateralTravelByAxle,
    spacingUncertaintyStatus:uncertaintyBoundAvailableByAxle[0]&&uncertaintyBoundAvailableByAxle[2]?
     'complete':'incomplete',
-   uncertaintyScope:'adjacent-axle-spacing only; yaw-rate, pose, hitch/kingpin and integration uncertainty excluded',
-   maxAbsoluteLateralTravelByAxle:axleTravel.length?Math.max(...axleTravel):0,
-   totalAbsoluteLateralTravel,
-   integration:'composite-simpson-4-subintervals',
-   distanceMethod:segmentsUsingStepDistance&&segmentsUsingChordFallback?
-    'step-distance-when-available-otherwise-chord':
-    (segmentsUsingStepDistance?'planner-step-distance':'chord-fallback'),
+   uncertaintyScope:'adjacent-axle-spacing only; yaw-rate, pose, hitch/kingpin and numerical integration uncertainty excluded',
+   integration:integratedExposureComplete?
+    (segmentsWithKinematicEstimate?'rk4-reconstructed-composite-simpson-4-subintervals':'no-segments'):
+    'incomplete-no-total-exposure',
+   distanceMethod,
    segmentsUsingStepDistance,segmentsUsingChordFallback,
-   model:'rigid-axle-group-kinematic-proxy'
+   segmentsWithKinematicEstimate,segmentsWithoutKinematicEstimate,
+   segmentDiagnostics,
+   endpointTolerance,
+   model:'rigid-axle-group-kinematic-proxy',
+   limitations:[
+    'Интегрированная накопленная экспозиция публикуется только если каждый сегмент имеет stepDistance и его конечное состояние совпадает с реконструкцией той же кинематической RK4-модели.',
+    'Если хотя бы один сегмент не прошёл проверку, totalAbsoluteLateralTravel и cumulativeAbsoluteLateralTravelByAxle равны null; partial-поля предназначены только для диагностики и не являются полной экспозицией маршрута.',
+    'Длина пути оценивается производной жёсткого тела и составной формулой Симпсона с четырьмя подынтервалами; endpoint tolerance и сравнение RK4 не являются сертифицированной границей ошибки интегрирования.',
+    'Неопределённость учитывает только введённые интервалы соседних расстояний осей; погрешности yaw-rate, позы, седла/шкворня, рулевой трапеции и интегрирования не включены.',
+    'Все три оси жёстко привязаны к одному эквивалентному курсу полуприцепа; независимое руление, подвеска, деформация шин, контактные силы и фактическое скольжение не моделируются.'
+   ]
   };
  }
-
-
- // Returns sampled center tracks for six trailer axle-side tire groups and all three axle centers.
- // Left/right inner-side classification is relative to the direction of travel:
- // reverse gear swaps the vehicle-side label. Distances are chords between route samples.
  function trailerWheelTrajectoryDiagnostics(path,params){
   const errors=validateVehicleParams(params);
   if(errors.length)throw new Error('Некорректная геометрия траектории колёс: '+errors.join(' '));
