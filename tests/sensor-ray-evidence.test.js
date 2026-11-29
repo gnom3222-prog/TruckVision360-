@@ -605,7 +605,7 @@ function addSecondLidar(f,id='rear-lidar'){
 }
 function scanRaysForSensor(f,sensorId,angles,scanId,scanPlaneId,scanOrdinal,timeOffsetMs=0){
  return scanRays(f,angles,scanId,scanPlaneId,scanOrdinal).map(item=>({
-  ...item,id:sensorId+'-'+item.id,pulseId:sensorId+'-'+item.pulseId,
+  ...item,id:sensorId+'-'+scanId+'-'+item.id,pulseId:sensorId+'-'+scanId+'-'+item.pulseId,
   sensorId,timestamp:item.timestamp-timeOffsetMs
  }));
 }
