@@ -2894,13 +2894,35 @@ if(result.reason==='uncertainty-sensitive-start'){
    selectionEvidence?.status==='score-breakdown-unavailable'?
     ' Найдена альтернатива с другим первым действием, но разложение её эвристического балла недоступно.':'';
   const axleScrubEvidence=selectionEvidence?.axleScrubExposureComparison||{};
+  const axleScrubSpacing=axleScrubEvidence.spacingUncertaintyComparison||{};
+  const formatScrubInterval=interval=>
+   interval&&Number.isFinite(interval.lower)&&Number.isFinite(interval.upper)?
+    '['+interval.lower.toFixed(2)+'; '+interval.upper.toFixed(2)+'] м':'не оценено';
+  const scrubSpacingStatusLabel=status=>({
+   'alternative-lower-within-spacing-bounds':'интервал альтернативы ниже',
+   'selected-lower-within-spacing-bounds':'интервал выбранного варианта ниже',
+   'ordering-overlaps-within-spacing-bounds':'интервалы перекрываются, порядок не установлен',
+   'not-assessed':'не оценено'
+  }[status]||'не оценено');
+  const axleScrubSpacingText=['complete','partial'].includes(axleScrubSpacing.status)&&
+   Array.isArray(axleScrubSpacing.perAxle)?
+   ' Интервальное сравнение только по заданным допускам соседних межосевых расстояний: '+
+    axleScrubSpacing.perAxle.map(item=>
+     'ось '+item.axleIndex+': '+scrubSpacingStatusLabel(item.status)+
+     ' (выбранный '+formatScrubInterval(item.selectedInterval)+
+     ', альтернатива '+formatScrubInterval(item.alternativeInterval)+')'
+    ).join('; ')+
+    '. Оно не учитывает неопределённость позы, курса, шкворня, рулевой геометрии и интегрирования.':
+   axleScrubSpacing.status==='not-assessed'?
+    ' Интервальное сравнение по допускам межосевых расстояний не оценено: границы отсутствуют или некорректны.':'';
   const axleScrubEvidenceText=axleScrubEvidence.status==='diagnostic-only'?
    ' Отдельная геометрическая диагностика бокового перемещения трёх осей (не включена в эвристический балл): выбранный вариант '+
     (Number.isFinite(axleScrubEvidence.selectedTotal)?axleScrubEvidence.selectedTotal.toFixed(2)+' м':'не оценён')+
     ', альтернатива '+(Number.isFinite(axleScrubEvidence.alternativeTotal)?axleScrubEvidence.alternativeTotal.toFixed(2)+' м':'не оценена')+
     '; разница альтернатива минус выбранный по осям 1/2/3: '+
     axleScrubEvidence.alternativeMinusSelectedByAxle.map(value=>value.toFixed(2)).join('/')+
-    ' м. Это proxy жёсткой геометрии тележки, не фактическое скольжение шин и не критерий безопасности.':
+    ' м. Это proxy жёсткой геометрии тележки, не фактическое скольжение шин и не критерий безопасности.'+
+    axleScrubSpacingText:
    axleScrubEvidence.status==='not-assessed'?
     ' Сравнение бокового перемещения осей между вариантами не оценено полностью и не влияет на выбор первого действия.':'';
   const poseRecommendationNote=recommendationPoseSensitivity.status==='stable'?
