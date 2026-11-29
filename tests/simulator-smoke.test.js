@@ -2474,4 +2474,11 @@ test('a change from synchronized to unsynchronized LiDAR data invalidates the pr
  assert.equal(second.routePreserved,false);
  const diagnostics=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
  assert.equal(diagnostics.objectVisibility.lidarRayEvidence.scanSampling.routeBlocking,true);
+ const recovered=windowObject.TruckVisionSetPerceptionFrame(makeFrame('sync-recovered',now+20,10));
+ assert.equal(recovered.ok,true);
+ assert.equal(recovered.sceneUnchanged,false);
+ const stream=windowObject.TruckVisionGetPerceptionStreamDiagnostics();
+ assert.equal(stream.dataQualityBlocked,false);
+ const recoveredDiagnostics=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
+ assert.equal(recoveredDiagnostics.objectVisibility.lidarRayEvidence.scanSampling.routeBlocking,false);
 });
