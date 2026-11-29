@@ -249,7 +249,8 @@ test('three-axle scrub exposure requires a planner step distance and an RK4-cons
  const missing=physics.trailerAxleScrubExposure([start,{...end,stepDistance:undefined}],p,0.7);
  assert.equal(missing.integratedExposureComplete,false);
  assert.equal(missing.distanceMethod,'not-assessed');
- assert.equal(missing.segmentsUsingChordFallback,1);
+ assert.equal(missing.segmentsUsingChordFallback,0);
+ assert.equal(missing.segmentsMissingStepDistance,1);
  assert.equal(missing.totalAbsoluteLateralTravel,null);
  assert.equal(missing.partialTotalAbsoluteLateralTravel,0);
  const plannerPath=physics.trailerAxleScrubExposure([start,{...end,stepDistance}],p,0.7);
