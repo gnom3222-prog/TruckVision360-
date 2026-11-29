@@ -17,7 +17,8 @@ function frame(overrides={}){
  const timestamp=Date.now();
  return {
   frameId:'frame-1',timestamp,coordinateFrame:'vehicle-local',
-  vehiclePose:{x:5,y:7,heading:Math.PI/2},
+  vehiclePose:{x:5,y:7,heading:Math.PI/2,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   coverage:completeCoverage(timestamp),
   objects:[{
    id:'obj-1',type:'pallet',pose:{x:10,y:2,heading:0},
