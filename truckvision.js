@@ -155,6 +155,8 @@ const cameraObstacles=[]; // Session-local obstacles registered through the came
 let perceptionObstacles=[];
 let perceptionFrameId=null;
 let perceptionFrameTimestamp=0;
+let perceptionModeActive=false;
+let perceptionFrameStale=false;
 const obstacles=[
  {x:8.0,y:3.3,w:1.2,h:1.2,name:'Паллет A'},
  {x:16.0,y:-3.3,w:1.0,h:1.0,name:'Паллет B'},
@@ -200,12 +202,14 @@ function gateGeometryForPlanner(){
  return geometry;
 }
 function sceneObstacles(){
- if(perceptionFrameTimestamp&&Date.now()-perceptionFrameTimestamp>1500){
-  perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;
-  updatePerceptionStatus('Данные датчиков устарели. Объекты удалены из активной карты; требуется новый кадр.');
+ if(perceptionFrameTimestamp&&Date.now()-perceptionFrameTimestamp>perception.MAX_AGE_MS){
+  perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;perceptionFrameStale=true;
+  updatePerceptionStatus('Данные датчиков устарели. Объекты удалены из активной карты; демонстрационная карта не подставляется. Требуется новый кадр.');
   if(typeof invalidateRouteForSettingsChange==='function')invalidateRouteForSettingsChange();
  }
- const result=perceptionFrameTimestamp?[]:obstacles.map(obstacle=>({...obstacle}));
+ // Once a live sensor frame has been accepted, loss of freshness must never
+ // silently switch the scene back to unrelated demonstration obstacles.
+ const result=perceptionModeActive?[]:obstacles.map(obstacle=>({...obstacle}));
  // User-registered camera obstacles remain part of the map while live perception is active.
  result.push(...cameraObstacles.map(obstacle=>({...obstacle,polygon:obstacle.polygon.map(point=>({...point})),nominalPolygon:obstacle.nominalPolygon.map(point=>({...point})),anchor:{...obstacle.anchor},mapPoseUncertainty:{...obstacle.mapPoseUncertainty}})));
  result.push(...(cfg.verticalObstacles||[]).map(obstacle=>({...obstacle,
@@ -238,6 +242,8 @@ window.TruckVisionSetPerceptionFrame=frame=>{
  perceptionObstacles=converted;
  perceptionFrameId=frame.frameId;
  perceptionFrameTimestamp=frame.timestamp;
+ perceptionModeActive=true;
+ perceptionFrameStale=false;
  invalidateRouteForSettingsChange();
  updatePerceptionStatus('Датчики передали '+converted.length+' объектов · кадр '+frame.frameId+' · '+frame.objects.map(o=>o.source).filter((v,i,a)=>a.indexOf(v)===i).join(', '));
  draw();
@@ -245,8 +251,11 @@ window.TruckVisionSetPerceptionFrame=frame=>{
 };
 window.TruckVisionClearPerceptionFrame=()=>{
  perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;
+ perceptionFrameStale=perceptionModeActive;
  invalidateRouteForSettingsChange();
- updatePerceptionStatus('Нет активного кадра датчиков. Ожидание данных LiDAR/камер.');
+ updatePerceptionStatus(perceptionModeActive?
+  'Кадр датчиков очищен. Live-режим остаётся активным; ожидается новый кадр, демонстрационная карта не подставляется.':
+  'Нет активного кадра датчиков. Используется демонстрационная карта; для реальной сцены подключите свежий поток.');
  draw();return true;
 };
 
@@ -1676,6 +1685,19 @@ function runPlannerWorker(options,onProgress){
 }
 
 async function buildRoute(){
+ const currentSceneObstacles=sceneObstacles();
+ if(perceptionModeActive&&perceptionFrameStale){
+  if(routePlayback.active)stopRoutePlayback('Автопроезд остановлен: кадр LiDAR/камер устарел.');
+  plannedRoute=[];alternativeRoutes=[];routeGoal=null;routeAssessment=null;
+  $('alternativeRouteSelect').style.display='none';
+  $('alternativeRouteSelect').value='';
+  $('planRoute').disabled=false;
+  $('routeAdvice').textContent='Расчёт заблокирован: данные LiDAR/камер устарели или были очищены. Демонстрационные препятствия не подставляются вместо реальной сцены. Получите новый корректный кадр датчиков.';
+  $('difficultyAdvice').textContent='Сложность и зазор не оцениваются без свежих данных окружающей среды. Виртуальный автопроезд заблокирован до поступления нового кадра.';
+  updateRecommendationCard({status:'Данные датчиков устарели',level:'Не рассчитана',start:'Ожидание нового кадра',turn:'Рекомендация заблокирована',reasons:'Актуальная карта препятствий отсутствует',check:'Не используйте демонстрационную карту вместо реальных данных датчиков.'});
+  draw();
+  return;
+ }
  const settings=readSettings();
  const token=++routeBuildToken;
  cancelPlannerWorker('Предыдущий расчёт заменён новым.');
@@ -1733,7 +1755,7 @@ async function buildRoute(){
    headingTolerance:routeGoal.headingTolerance,
    maxTerminalArticulation:routeGoal.maxTerminalArticulation,
    params:{...cfg},
-   obstacles:sceneObstacles(),
+   obstacles:currentSceneObstacles,
    gateGeometry:gateGeometryForPlanner(),
    maxExpansions:mobile?4500:12000,
    alternativeMaxExpansions:mobile?2200:4500,
@@ -2815,7 +2837,9 @@ function updateReadouts(){
   }
  }
  const cockpitStatus=$('cockpitStatus');
- if(cockpitStatus)cockpitStatus.textContent=perceptionFrameTimestamp?'Датчики передали '+perceptionObstacles.length+' объектов':'Система готова · демонстрационный режим';
+ if(cockpitStatus)cockpitStatus.textContent=perceptionModeActive?
+  (perceptionFrameStale?'Данные датчиков устарели · автопроезд заблокирован':'Датчики передали '+perceptionObstacles.length+' объектов'):
+  'Система готова · демонстрационный режим';
  const cockpitDifficulty=$('cockpitDifficulty');
  if(cockpitDifficulty)cockpitDifficulty.textContent=$('recommendationLevel')?.textContent||'Не рассчитана';
 
