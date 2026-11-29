@@ -631,9 +631,13 @@ self.addEventListener('message',event=>{
     return jointReplanNotAssessed('base-plan-unavailable',
      'Повторная оптимизация не выполнена: исходный поиск не завершился допустимым маршрутом или полным набором неоднозначных кандидатов.');
    }
+   if(routeEntries.length===0){
+    return jointReplanNotAssessed('candidate-routes-unavailable',
+     'Повторная оптимизация не выполнена: нет базовых кандидатных траекторий с завершённой проверкой исходной позы.');
+   }
    const requiredFunctions=[
     'planAlternatives','compareStartCandidates','goalReached','recommendStart',
-    'analyzeTrajectoryClearance'
+    'analyzeTrajectoryClearance','articulationExposure'
    ];
    const missingFunctions=requiredFunctions.filter(name=>
     typeof self.TruckVisionPlanner[name]!=='function'
@@ -695,6 +699,11 @@ self.addEventListener('message',event=>{
     headingTolerance:options.headingTolerance,
     maxTerminalArticulation:options.maxTerminalArticulation
    };
+   const maxArticulationDegrees=options.maxArticulationDegrees??55;
+   if(!Number.isFinite(maxArticulationDegrees)||maxArticulationDegrees<=0||maxArticulationDegrees>90){
+    return jointReplanNotAssessed('invalid-articulation-limit',
+     'Повторная оптимизация не выполнена: порог блокировки угла сочленения должен быть положительным и не превышать 90°.');
+   }
    for(let geometryIndex=0;geometryIndex<geometryScenarios.length&&!stopped;geometryIndex++){
     const geometryScenario=geometryScenarios[geometryIndex];
     const scenarioParams={...poseParams,...geometryScenario.parameterValues};
@@ -786,6 +795,7 @@ self.addEventListener('message',event=>{
      const assessedCandidates=[];
      let scenarioIncomplete=null;
      let scenarioMinimumBodyClearance=Infinity,scenarioMinimumWheelClearance=Infinity;
+     let scenarioMaximumArticulationDegrees=0;
      for(const candidate of rawCandidates){
       if(!candidate||!Array.isArray(candidate.states)||candidate.states.length<2||
          !Number.isFinite(candidate.cost)||candidate.cost<0){
@@ -839,6 +849,19 @@ self.addEventListener('message',event=>{
        break;
       }
       if(!reached)continue;
+      let articulation;
+      try{
+       articulation=self.TruckVisionPlanner.articulationExposure(candidate.states);
+      }catch(error){
+       scenarioIncomplete={reason:'articulation-analysis-failed',error:error&&error.message?error.message:String(error)};
+       break;
+      }
+      if(!Number.isFinite(articulation?.maxAngleDegrees)){
+       scenarioIncomplete={reason:'articulation-evidence-missing'};
+       break;
+      }
+      if(articulation.maxAngleDegrees>=maxArticulationDegrees-1e-9)continue;
+      scenarioMaximumArticulationDegrees=Math.max(scenarioMaximumArticulationDegrees,articulation.maxAngleDegrees);
       scenarioMinimumBodyClearance=Math.min(scenarioMinimumBodyClearance,bodyLowerBound);
       scenarioMinimumWheelClearance=Math.min(scenarioMinimumWheelClearance,wheelLowerBound);
       assessedCandidates.push({
@@ -925,7 +948,8 @@ self.addEventListener('message',event=>{
       expanded:scenarioExpanded,action,
       ambiguousFields:comparison.ambiguousFields||[],
       minimumBodyClearanceLowerBound:Number.isFinite(scenarioMinimumBodyClearance)?scenarioMinimumBodyClearance:null,
-      minimumWheelClearanceLowerBound:Number.isFinite(scenarioMinimumWheelClearance)?scenarioMinimumWheelClearance:null
+      minimumWheelClearanceLowerBound:Number.isFinite(scenarioMinimumWheelClearance)?scenarioMinimumWheelClearance:null,
+      maximumArticulationDegrees:scenarioMaximumArticulationDegrees
      });
     }
    }
@@ -976,6 +1000,7 @@ self.addEventListener('message',event=>{
     plannedCandidateSearches:plannedScenarioCount*5,
     completedCandidateSearches,
     feasibleCandidateCount,expanded:totalExpanded,
+    maxArticulationDegrees,
     maxJointReplanExpansions:configuredBudget,
     perCandidateMaxExpansions,
     plannedExpansionBudget,
