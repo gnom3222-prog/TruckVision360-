@@ -1165,3 +1165,31 @@ physicalVisibilityVerified и verticalFovAssessed остаются false. Рез
 Даже рассчитанный конус не доказывает свободное пространство: неизвестны профиль интенсивности и порог детектирования, вероятность возврата от чёрных/глянцевых/прозрачных/тонких объектов, многолучевые отражения, dropout, фактическая форма пятна, температурный дрейф и калибровка. Группировка pulse/return подтверждает только согласованность полей, а не физическую корректность эхо-семантики конкретного LiDAR. Данные остаются диагностическими и не разрешают маршрут или автопроезд.
 
 Для PWA v247 используются `sensor-perception.js?v=20261129-10`, `truckvision.js?v=20261129-20` и Service Worker `truckvision360-v247`. `voice.js?v=20261123-4` остаётся без изменений.
+
+
+## LiDAR horizontal scan angular sampling — PWA v249
+
+Для проверки угловых пробелов отдельные лучи могут дополнительно содержать поля scanId и scanPlaneId. Оба поля задаются вместе. scanId идентифицирует один заявленный проход/скан, а scanPlaneId отделяет горизонтальные слои или каналы одного 3D LiDAR. Возвраты одного импульса обязаны сохранять одинаковые scanId и scanPlaneId.
+
+Физическая модель LiDAR может объявить scanModel со следующими полями: уникальный id, mode: "horizontal-sweep", coverageReference: "declared-horizontal-fov", maxAngularGapDeg (0,01–45°), minimumAngularSamples (2–8192 уникальных направлений), angularDedupToleranceDeg (0,001–5°), source (manufacturer-spec или measured) и status: "declared". Если scanModel объявлена, каждый переданный луч этого датчика обязан содержать обе scan-метки. Если метки переданы без модели, кадр отклоняется. Модель необязательна для старых лучевых кадров: без неё scan sampling остаётся not-assessed, а не считается успешным.
+
+Диагностика группирует импульсы по датчику, scanId и scanPlaneId, удаляет повторные угловые выборки в пределах объявленного допуска и вычисляет промежутки между уникальными азимутами. Для неполного горизонтального FOV учитываются оба края объявленного интервала [-FOV/2; +FOV/2]; для полного 360° учитывается циклический промежуток через границу −180°/+180°. Публикуются uniqueAngularSampleCount, duplicateAnglePulseCount, maxAngularGapDegObserved, largestGap, firstTimestamp и lastTimestamp.
+
+Статусы within-declared-angular-spacing, angular-gap-exceeds-declared-limit и insufficient-angular-samples описывают только плотность центров импульсов относительно заявленной модели. Они не подтверждают монотонность временного порядка сканирования, скорость вращения, полноту вертикальных слоёв, реальную диаграмму чувствительности, вероятность возврата или обнаружение препятствий. angularCoverageVerified, scanContinuityVerified, freeSpaceAreaVerified и routeFreeSpaceVerified остаются false. Угловые промежутки не интерполируются и не превращаются в свободные области.
+
+Для PWA v249 используются sensor-perception.js?v=20261129-12, truckvision.js?v=20261129-22 и Service Worker truckvision360-v249. Диагностика сканирования копируется при выдаче внешнему коду; изменение scanModel уже входит в подпись сцены через сводку физических датчиков и требует новой оценки маршрута. voice.js не изменялся.
+
+
+## LiDAR scan temporal sequence screening — PWA v249
+
+Для scan-enabled горизонтального LiDAR каждый импульс в пределах пары (sensorId, scanId, scanPlaneId) должен иметь целый scanSequenceIndex. Все возвраты одного pulseId обязаны сохранять один scanSequenceIndex, а разные импульсы в одной плоскости не могут повторно использовать один индекс. Пропуски индексов не интерполируются: они отражаются как возможные потерянные выборки.
+
+scanModel дополнительно объявляет rotationDirection (increasing/decreasing), maxScanDurationMs (1–1500 мс), maxInterPulseGapMs (1–250 мс), maxScanAgeMs (1–250 мс), minAngularVelocityDegPerSec (не менее 0,01) и maxAngularVelocityDegPerSec (выше минимума, не более 100000). Границы являются заявленными пределами конкретного датчика; значения из синтетических тестов нельзя переносить на реальное оборудование.
+
+Проверка сортирует импульсы по scanSequenceIndex, затем оценивает строго возрастающие временные метки, направление изменения азимута с циклической нормализацией, угловую скорость между соседними импульсами, продолжительность скана, максимальный временной промежуток, возраст последнего импульса относительно timestamp кадра и пропуски sequence index. Multi-return записи одного импульса учитываются как одна временная выборка.
+
+Диагностика сообщает temporalStatus, temporalWarnings, scanDurationMs, scanAgeMs, maxInterPulseGapMsObserved, observedAngularVelocityMin/MaxDegPerSec, nonMonotonicTimestampCount, rotationDirectionMismatchCount, angularVelocityOutOfRangeCount, interPulseGapCount, sequenceGapCount и missingSequenceSampleCount. Любое несоответствие помечается; временная последовательность не исправляется автоматически.
+
+scanContinuityVerified, angularCoverageVerified, freeSpaceAreaVerified и routeFreeSpaceVerified остаются false. Проверка метаданных не подтверждает аппаратную синхронизацию часов, фактическую скорость ротора, непрерывность вращения между импульсами, полноту вертикальных слоёв, вероятность обнаружения или безопасность маршрута. Отсутствие возврата по лучу по-прежнему не означает свободную площадь.
+
+Для PWA v249 используются sensor-perception.js?v=20261129-12, truckvision.js?v=20261129-22 и Service Worker truckvision360-v249. voice.js и camera-measure.js не изменялись.

@@ -246,3 +246,212 @@ test('ray evidence requires an explicit declared LiDAR beam model',()=>{
  invalid.coverage.sensorModels[0].beamModel.horizontalFullAngleDeg=0;
  assert.ok(perception.validateFrame(invalid).some(message=>message.includes('beamModel')));
 });
+
+
+function declareScanModel(f,overrides={}){
+ f.coverage.sensorModels[0].scanModel={
+  id:'front-lidar-scan-model',mode:'horizontal-sweep',
+  coverageReference:'declared-horizontal-fov',
+  maxAngularGapDeg:30,minimumAngularSamples:5,
+  angularDedupToleranceDeg:0.01,rotationDirection:'increasing',
+  maxScanDurationMs:500,maxInterPulseGapMs:100,maxScanAgeMs:200,
+  minAngularVelocityDegPerSec:0.1,maxAngularVelocityDegPerSec:10000,
+  source:'measured',status:'declared',
+  ...overrides
+ };
+ return f;
+}
+function scanRays(f,angles,scanId='scan-001',scanPlaneId='plane-0'){
+ return angles.map((azimuthDeg,index)=>ray({
+  id:'scan-ray-'+index,pulseId:'scan-pulse-'+index,
+  scanId,scanPlaneId,scanSequenceIndex:index,
+  timestamp:f.timestamp-(angles.length-1-index)*10,azimuthDeg,
+  elevationDeg:0,returnType:'hit',noReturnReason:undefined,rangeM:20
+ }));
+}
+
+test('ray evidence without explicit scan identifiers is not misreported as a complete scan',()=>{
+ const f=frame(ray());
+ const result=perception.assessLidarRayEvidence(f);
+ assert.equal(result.scanSampling.status,'not-assessed');
+ assert.equal(result.scanSampling.angularSamplingAssessed,false);
+ assert.equal(result.scanSampling.angularCoverageVerified,false);
+});
+
+test('partial-FOV scan sampling includes both declared FOV boundaries',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=scanRays(f,[-59.5,-29.75,0,29.75,59.5]);
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const sampling=perception.assessLidarRayEvidence(f).scanSampling;
+ assert.equal(sampling.status,'within-declared-angular-spacing');
+ assert.equal(sampling.scanCount,1);
+ assert.equal(sampling.scans[0].uniqueAngularSampleCount,5);
+ assert.ok(Math.abs(sampling.scans[0].maxAngularGapDegObserved-29.75)<1e-9);
+ assert.equal(sampling.angularCoverageVerified,false);
+ assert.equal(sampling.scanContinuityVerified,false);
+});
+
+test('large angular gaps inside a declared scan are reported instead of interpolated away',()=>{
+ const f=declareScanModel(frame(),{minimumAngularSamples:4,maxAngularGapDeg:30});
+ f.coverage.rayEvidence=scanRays(f,[-59.5,-30,30,59.5]);
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const sampling=perception.assessLidarRayEvidence(f).scanSampling;
+ assert.equal(sampling.status,'sampling-gaps-or-insufficient-data');
+ assert.equal(sampling.excessiveGapScanCount,1);
+ assert.equal(sampling.scans[0].status,'angular-gap-exceeds-declared-limit');
+ assert.equal(sampling.scans[0].largestGap.boundary,null);
+ assert.equal(sampling.scans[0].largestGap.gapDeg,60);
+});
+
+test('full-circle scan sampling checks the wraparound gap across minus and plus 180 degrees',()=>{
+ const f=declareScanModel(frame(),{maxAngularGapDeg:45,minimumAngularSamples:7});
+ f.coverage.sensorModels[0].fieldOfView.horizontalDeg=360;
+ f.coverage.rayEvidence=scanRays(f,[-150,-100,-50,0,50,100,150]);
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const scan=perception.assessLidarRayEvidence(f).scanSampling.scans[0];
+ assert.equal(scan.fullCircle,true);
+ assert.equal(scan.status,'angular-gap-exceeds-declared-limit');
+ assert.equal(scan.maxAngularGapDegObserved,60);
+ assert.ok(scan.largestGap.wraps);
+});
+
+test('repeated pulses at nearly identical azimuth do not inflate unique angular sample count',()=>{
+ const f=declareScanModel(frame(),{minimumAngularSamples:2,angularDedupToleranceDeg:0.02});
+ f.coverage.rayEvidence=scanRays(f,[10,10.005,10.01,10.015]);
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const scan=perception.assessLidarRayEvidence(f).scanSampling.scans[0];
+ assert.equal(scan.uniqueAngularSampleCount,1);
+ assert.equal(scan.duplicateAnglePulseCount,3);
+ assert.equal(scan.status,'insufficient-angular-samples');
+});
+
+test('scan identifiers and declared scan model must be supplied together',()=>{
+ const missingModel=frame(ray({scanId:'scan-1',scanPlaneId:'plane-0'}));
+ assert.ok(perception.validateFrame(missingModel).some(message=>message.includes('без объявленной sensor.scanModel')));
+ const missingIds=declareScanModel(frame(ray()));
+ assert.ok(perception.validateFrame(missingIds).some(message=>message.includes('требует scanId и scanPlaneId')));
+ const incompletePair=declareScanModel(frame(ray({scanId:'scan-1'})));
+ assert.ok(perception.validateFrame(incompletePair).some(message=>message.includes('должны задаваться вместе')));
+});
+
+test('multi-return records from one pulse cannot be assigned to different scan planes',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=[
+  ray({id:'scan-multi-near',pulseId:'scan-multi',scanId:'scan-1',scanPlaneId:'plane-0',scanSequenceIndex:0,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:0,returnCount:2,rangeM:20}),
+  ray({id:'scan-multi-far',pulseId:'scan-multi',scanId:'scan-1',scanPlaneId:'plane-1',scanSequenceIndex:0,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:1,returnCount:2,rangeM:25})
+ ];
+ assert.ok(perception.validateFrame(f).some(message=>message.includes('возвраты должны иметь один датчик, время, направление')));
+});
+
+test('invalid scan sampling declarations fail validation closed',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.sensorModels[0].scanModel.maxAngularGapDeg=0;
+ f.coverage.rayEvidence=scanRays(f,[-20,0,20,40,50]);
+ assert.ok(perception.validateFrame(f).some(message=>message.includes('scanModel')));
+});
+
+
+test('scan timestamps follow the declared sequence and report bounded angular velocity',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=scanRays(f,[-59.5,-29.75,0,29.75,59.5]);
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const sampling=perception.assessLidarRayEvidence(f).scanSampling;
+ const scan=sampling.scans[0];
+ assert.equal(scan.temporalStatus,'within-declared-temporal-limits');
+ assert.equal(scan.temporalContinuityAssessed,true);
+ assert.equal(scan.scanDurationMs,40);
+ assert.equal(scan.maxInterPulseGapMsObserved,10);
+ assert.equal(scan.observedAngularVelocityMinDegPerSec,2975);
+ assert.equal(scan.observedAngularVelocityMaxDegPerSec,2975);
+ assert.equal(scan.scanContinuityVerified,false);
+});
+
+test('timestamps that reverse relative to scanSequenceIndex are reported as non-monotonic',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50]);
+ const rays=f.coverage.rayEvidence;
+ const timestamp=rays[1].timestamp;
+ rays[1].timestamp=rays[2].timestamp;
+ rays[2].timestamp=timestamp;
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const scan=perception.assessLidarRayEvidence(f).scanSampling.scans[0];
+ assert.equal(scan.temporalStatus,'timestamps-not-in-sequence-order');
+ assert.ok(scan.nonMonotonicTimestampCount>0);
+});
+
+test('scan rotation direction is checked against the declared sensor direction',()=>{
+ const f=declareScanModel(frame(),{rotationDirection:'increasing'});
+ f.coverage.rayEvidence=scanRays(f,[50,25,0,-25,-50]);
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const scan=perception.assessLidarRayEvidence(f).scanSampling.scans[0];
+ assert.equal(scan.temporalStatus,'rotation-direction-mismatch');
+ assert.equal(scan.rotationDirectionMismatchCount,4);
+});
+
+test('angular velocity outside the declared range is reported without inferring a free-space result',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=scanRays(f,[-40,-20,0,20,40]);
+ f.coverage.rayEvidence.forEach((item,index)=>{item.timestamp=f.timestamp-(4-index);});
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const result=perception.assessLidarRayEvidence(f);
+ assert.equal(result.freeSpaceAreaVerified,false);
+ assert.equal(result.scanSampling.scans[0].temporalStatus,'angular-velocity-out-of-range');
+ assert.equal(result.scanSampling.scans[0].angularVelocityOutOfRangeCount,4);
+});
+
+test('scan duration and inter-pulse gaps are checked independently',()=>{
+ const f=declareScanModel(frame(),{maxScanDurationMs:30,maxInterPulseGapMs:50});
+ f.coverage.rayEvidence=scanRays(f,[-40,-20,0,20,40]);
+ const offsets=[150,140,20,10,0];
+ f.coverage.rayEvidence.forEach((item,index)=>{item.timestamp=f.timestamp-offsets[index];});
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const scan=perception.assessLidarRayEvidence(f).scanSampling.scans[0];
+ assert.equal(scan.scanDurationMs,150);
+ assert.equal(scan.maxInterPulseGapMsObserved,120);
+ assert.ok(scan.temporalWarnings.includes('scan-duration-exceeded'));
+ assert.ok(scan.temporalWarnings.includes('inter-pulse-gap-exceeded'));
+});
+
+test('a scan older than its declared age limit is marked stale even inside frame synchronization tolerance',()=>{
+ const f=declareScanModel(frame(),{maxScanAgeMs:50});
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50]);
+ f.coverage.rayEvidence.forEach(item=>{item.timestamp-=100;});
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const scan=perception.assessLidarRayEvidence(f).scanSampling.scans[0];
+ assert.equal(scan.scanAgeMs,100);
+ assert.equal(scan.temporalStatus,'stale-scan');
+});
+
+test('missing sequence indices are counted as possible dropped pulses',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50]);
+ f.coverage.rayEvidence.forEach((item,index)=>{item.scanSequenceIndex=[0,1,3,4,5][index];});
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const scan=perception.assessLidarRayEvidence(f).scanSampling.scans[0];
+ assert.equal(scan.temporalStatus,'sequence-index-gaps');
+ assert.equal(scan.sequenceGapCount,1);
+ assert.equal(scan.missingSequenceSampleCount,1);
+});
+
+test('duplicate sequence indices from different pulses are rejected',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50]);
+ f.coverage.rayEvidence[2].scanSequenceIndex=1;
+ assert.ok(perception.validateFrame(f).some(message=>message.includes('scanSequenceIndex повторяется')));
+});
+
+test('all returns of one pulse must share the same scan sequence index',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=[
+  ray({id:'seq-return-near',pulseId:'seq-multi',scanId:'scan-1',scanPlaneId:'plane-0',scanSequenceIndex:4,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:0,returnCount:2,rangeM:20}),
+  ray({id:'seq-return-far',pulseId:'seq-multi',scanId:'scan-1',scanPlaneId:'plane-0',scanSequenceIndex:5,timestamp:f.timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:1,returnCount:2,rangeM:25})
+ ];
+ assert.ok(perception.validateFrame(f).some(message=>message.includes('возвраты должны иметь один датчик, время, направление')));
+});
+
+test('temporal scan declarations require direction, duration, pulse-gap, age and angular-speed bounds',()=>{
+ const f=declareScanModel(frame());
+ delete f.coverage.sensorModels[0].scanModel.rotationDirection;
+ f.coverage.rayEvidence=scanRays(f,[-50,-25,0,25,50]);
+ assert.ok(perception.validateFrame(f).some(message=>message.includes('scanModel')));
+});
