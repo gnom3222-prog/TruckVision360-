@@ -4,11 +4,25 @@ const assert=require('node:assert/strict');
 const perception=require('../sensor-perception.js');
 
 function completeCoverage(timestamp=Date.now()){
+ const sensorModels=[
+  {id:'front-lidar',source:'lidar',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:3.2,y:0,z:2.6},orientation:{yawDeg:0,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:120,verticalDeg:30},calibration:{id:'test-front',method:'synthetic-test-fixture',status:'declared'}},
+  {id:'rear-lidar',source:'lidar',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:-2.1,y:0,z:2.4},orientation:{yawDeg:180,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:120,verticalDeg:30},calibration:{id:'test-rear',method:'synthetic-test-fixture',status:'declared'}},
+  {id:'left-camera',source:'camera',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:1.2,y:1.1,z:2.8},orientation:{yawDeg:90,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:100,verticalDeg:60},calibration:{id:'test-left',method:'synthetic-test-fixture',status:'declared'}},
+  {id:'right-camera',source:'camera',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:1.2,y:-1.1,z:2.8},orientation:{yawDeg:-90,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:100,verticalDeg:60},calibration:{id:'test-right',method:'synthetic-test-fixture',status:'declared'}}
+ ];
  return {
-  coordinateFrame:'vehicle-local',rangeReferencePoint:'tractor-rear-axle',complete:true,blindZones:[],
+  coordinateFrame:'vehicle-local',rangeReferencePoint:'tractor-rear-axle',complete:true,blindZones:[],sensorModels,
   sectors:[{
    startDeg:0,endDeg:360,minRangeM:0.2,maxRangeM:60,
-   source:'fused',sensorIds:['front-lidar','rear-lidar','camera-fusion'],
+   source:'fused',sensorIds:sensorModels.map(model=>model.id),
    timestamp,health:'healthy',occluded:false
   }]
  };
@@ -34,6 +48,48 @@ test('accepts a fresh fused perception frame with declared complete 360 degree c
  assert.equal(summary.declaredMaximumRangeM,60);
  assert.equal(summary.minimumDetectionRangeM,0.2);
 });
+
+test('requires declared physical sensor extrinsics, field of view and calibration metadata',()=>{
+ const valid=frame();
+ assert.deepEqual(perception.validateFrame(valid),[]);
+ const summary=perception.coverageSummary(valid.coverage);
+ assert.equal(summary.sensorExtrinsicsDeclared,true);
+ assert.equal(summary.sensorExtrinsicsVerified,false);
+ assert.equal(summary.sensorModels.length,4);
+ assert.equal(summary.sensorModels[0].extrinsics.referencePoint,'tractor-rear-axle');
+
+ const missing=frame();
+ delete missing.coverage.sensorModels;
+ assert.ok(perception.validateFrame(missing).some(e=>e.includes('sensorModels')));
+
+ const unknown=frame();
+ unknown.coverage.sectors[0].sensorIds=['unknown-sensor'];
+ assert.ok(perception.validateFrame(unknown).some(e=>e.includes('неизвестный физический датчик')));
+});
+
+test('rejects invalid sensor origins, orientations, field of view and undeclared calibration',()=>{
+ const badOrigin=frame();
+ badOrigin.coverage.sensorModels[0].extrinsics.position.z=20;
+ assert.ok(perception.validateFrame(badOrigin).some(e=>e.includes('extrinsics.position')));
+
+ const badFov=frame();
+ badFov.coverage.sensorModels[0].fieldOfView.horizontalDeg=0;
+ assert.ok(perception.validateFrame(badFov).some(e=>e.includes('fieldOfView')));
+
+ const badCalibration=frame();
+ badCalibration.coverage.sensorModels[0].calibration.status='verified';
+ assert.ok(perception.validateFrame(badCalibration).some(e=>e.includes('status="declared"')));
+});
+
+test('requires every declared sensor model to be referenced by a coverage sector',()=>{
+ const unused=frame();
+ unused.coverage.sensorModels.push({
+  ...unused.coverage.sensorModels[0],id:'unused-sensor',
+  calibration:{id:'unused',method:'synthetic-test-fixture',status:'declared'}
+ });
+ assert.ok(perception.validateFrame(unused).some(e=>e.includes('неиспользуемый датчик')));
+});
+
 test('rejects live frames without explicit sensor coverage metadata',()=>{
  const f=frame();
  delete f.coverage;
@@ -60,7 +116,7 @@ test('accepts adjacent sensor sectors when their union covers the full azimuth',
  const base=completeCoverage(timestamp).sectors[0];
  const coverage=completeCoverage(timestamp);
  coverage.sectors=[0,90,180,270].map((startDeg,index)=>({
-  ...base,startDeg,endDeg:startDeg+90,sensorIds:['sector-'+index]
+  ...base,startDeg,endDeg:startDeg+90,sensorIds:[['front-lidar'],['rear-lidar'],['left-camera'],['right-camera']][index]
  }));
  assert.deepEqual(perception.validateCoverage(coverage,timestamp),[]);
  const summary=perception.coverageSummary(coverage);
