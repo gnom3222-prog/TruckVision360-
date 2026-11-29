@@ -274,6 +274,31 @@ test('expired live perception stays fail-closed and never falls back to demonstr
  assert.match(simulator.elements.cockpitStatus.textContent,/Датчики передали/);
 });
 
+test('the first invalid live perception frame disables demo fallback and blocks planning',async()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now,trackWorker:true});
+ const rejected=simulator.windowObject.TruckVisionSetPerceptionFrame({
+  frameId:'invalid-live-frame-001',timestamp:now,
+  coordinateFrame:'map',vehiclePose:{x:0,y:0,heading:0},objects:[]
+ });
+ assert.equal(rejected.ok,false);
+ assert.match(simulator.elements.perceptionStatus.textContent,/Кадр отклонён/);
+ assert.match(simulator.elements.perceptionStatus.textContent,/демонстрационная карта не подставляется/);
+ assert.match(simulator.elements.cockpitStatus.textContent,/устарели/);
+ await simulator.elements.planRoute.onclick();
+ assert.match(simulator.elements.routeAdvice.textContent,/данные LiDAR\/камер устарели/);
+ assert.equal(simulator.workerCreations,0,'an invalid first live frame must not allow planning against demo obstacles');
+
+ const freshNow=Date.now();
+ simulator.setNow(freshNow);
+ const recovered=simulator.windowObject.TruckVisionSetPerceptionFrame({
+  frameId:'valid-live-frame-001',timestamp:freshNow,
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0},objects:[]
+ });
+ assert.equal(recovered.ok,true);
+ assert.match(simulator.elements.cockpitStatus.textContent,/Датчики передали 0 объектов/);
+});
+
 test('simulator starts and exposes route controls',()=>{
  const {elements}=bootSimulator();
  assert.equal(typeof elements.planRoute.onclick,'function');
