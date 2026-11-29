@@ -2073,6 +2073,20 @@ test('live route range uses the direction-specific sectors around the tractor re
  assert.equal(forwardResult.verifiedHardwareVisibility,false);
  assert.equal(forwardResult.nearFieldBlindZoneChecked,false);
 
+ const weakBoundaryCoverage=completeCoverage(now+1);
+ weakBoundaryCoverage.sectors=[
+  {...weakBoundaryCoverage.sectors[0],startDeg:0,endDeg:90,maxRangeM:60,sensorIds:['front-left']},
+  {...weakBoundaryCoverage.sectors[0],startDeg:90,endDeg:270,maxRangeM:50,sensorIds:['side-and-rear']},
+  {...weakBoundaryCoverage.sectors[0],startDeg:270,endDeg:360,maxRangeM:52,sensorIds:['front-right-shorter']}
+ ];
+ simulator.advanceTime(1);
+ assert.equal(windowObject.TruckVisionSetPerceptionFrame({
+  ...frame,frameId:'directional-range-boundary-002',timestamp:now+1,coverage:weakBoundaryCoverage
+ }).ok,true);
+ const boundaryResult=windowObject.TruckVisionAssessRouteCoverage(forward);
+ assert.equal(boundaryResult.passed,false,'bearing uncertainty at 0° must include the adjacent shorter sector');
+ assert.equal(boundaryResult.sectorResults[2].passed,false);
+
  const reverse=Array.from({length:95},(_,i)=>({
   x:-i*0.5,y:0,psi:0,psiT:0,steer:0
  }));
