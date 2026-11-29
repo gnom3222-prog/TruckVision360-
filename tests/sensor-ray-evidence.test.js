@@ -142,3 +142,13 @@ test('absence of measured rays is explicitly not assessed and does not imply an 
  assert.equal(result.freeSpaceAreaVerified,false);
  assert.equal(result.routeFreeSpaceVerified,false);
 });
+
+test('full 360 by 180 degree FOV accepts wrapped horizontal boundaries but rejects a ray with no sector azimuth',()=>{
+ const wrapped=frame(ray({azimuthDeg:180}));
+ wrapped.coverage.sensorModels[0].fieldOfView={horizontalDeg:360,verticalDeg:180};
+ assert.deepEqual(perception.validateFrame(wrapped),[]);
+
+ const vertical=frame(ray({azimuthDeg:0,elevationDeg:90}));
+ vertical.coverage.sensorModels[0].fieldOfView={horizontalDeg:360,verticalDeg:180};
+ assert.ok(perception.validateFrame(vertical).some(message=>message.includes('вертикальный луч')));
+});
