@@ -1173,6 +1173,9 @@ function drawSweptCorridor(path,kind){
    return;
   }
  }
+ if(kind==='planned'&&perceptionModeActive&&routeAssessment?.perceptionRouteCoverage?.passed!==true){
+  return; // Never draw an unverified live route as a green/amber clearance corridor.
+ }
  const stride=Math.max(1,Math.ceil(path.length/240));
  const samples=[];
  for(let i=0;i<path.length;i+=stride){
