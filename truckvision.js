@@ -2155,7 +2155,7 @@ function runPlannerWorker(options,onProgress){
   };
   const cancel=reason=>finish(new Error(reason));
   try{
-   worker=new Worker('./planner-worker.js?v=20261129-9');
+   worker=new Worker('./planner-worker.js?v=20261129-10');
    plannerWorker=worker;
    plannerReject=cancel;
    timeout=setTimeout(()=>finish(new Error('Фоновый расчёт превысил 90 секунд и был остановлен. Попробуйте более близкую конечную точку.')),90000);
@@ -2333,16 +2333,32 @@ async function buildRoute(){
   };
   const fixedCandidateJointRecommendationSensitivity=result.fixedCandidateJointRecommendationSensitivity||
    jointRecommendationSensitivity;
-  const jointRecommendationNote=fixedCandidateJointRecommendationSensitivity.note?
-   ' Сравнение исходных фиксированных кандидатов: '+fixedCandidateJointRecommendationSensitivity.note:'';
+  const fixedCandidateChangedScenarios=Array.isArray(fixedCandidateJointRecommendationSensitivity.changedScenarios)?
+   fixedCandidateJointRecommendationSensitivity.changedScenarios:[];
+  const fixedCandidateAmbiguousScenarios=Array.isArray(fixedCandidateJointRecommendationSensitivity.ambiguousScenarios)?
+   fixedCandidateJointRecommendationSensitivity.ambiguousScenarios:[];
+  const describeJointScenario=item=>[item.geometryScenario,item.scenario].filter(Boolean).join('/');
+  const changedFixedScenarioNames=[...new Set(fixedCandidateChangedScenarios.map(describeJointScenario).filter(Boolean))].slice(0,5);
+  const ambiguousFixedScenarioNames=[...new Set(fixedCandidateAmbiguousScenarios.map(describeJointScenario).filter(Boolean))].slice(0,5);
+  const jointRecommendationNote=
+   (fixedCandidateJointRecommendationSensitivity.note?
+    ' Сравнение исходных фиксированных кандидатов: '+fixedCandidateJointRecommendationSensitivity.note:'')+
+   (fixedCandidateChangedScenarios.length?
+    ' В сравнении фиксированных кандидатов первое действие меняется'+
+     (changedFixedScenarioNames.length?' в сценариях '+changedFixedScenarioNames.join(', '):' в '+fixedCandidateChangedScenarios.length+' сценариях')+'.':'')+
+   (fixedCandidateAmbiguousScenarios.length?
+    ' В сравнении фиксированных кандидатов первое действие неоднозначно'+
+     (ambiguousFixedScenarioNames.length?' в сценариях '+ambiguousFixedScenarioNames.join(', '):' в '+fixedCandidateAmbiguousScenarios.length+' сценариях')+'.':'');
   const jointReplanNote=jointReplanSensitivity.note?
-   ' Повторная оптимизация каждого совместного сценария: '+jointReplanSensitivity.note:'';
+   ' Повторная оптимизация каждого совместного сценария: '+jointReplanSensitivity.note:
+   jointRecommendationRequired?
+    ' Повторная оптимизация каждого совместного сценария не подтверждена ('+jointReplanSensitivity.status+').':'';
   const jointCoverageNote=(result.reason==='uncertainty-sensitive-start'?
    ' Совместная проверка зазора выполняется отдельно для каждого консервативного кандидата; показываются только прошедшие.':
    result.reason==='ambiguous-start'?
     ' Совместная проверка зазора доступна отдельно для каждого кандидатного маршрута; единого выбранного маршрута пока нет.':
-    (jointCoverage.note?' Совместная проверка зазора: '+jointCoverage.note:''))+
-   jointRecommendationNote+jointReplanNote;
+    (jointCoverage.note?' Совместная проверка зазора: '+jointCoverage.note:'')); 
+  const jointAdviceNote=jointRecommendationNote+jointReplanNote+jointCoverageNote;
 
   const positionChange=Math.hypot(state.x-startState.x,state.y-startState.y);
   const headingChange=Math.abs(norm(state.psi-startState.psi));
@@ -2533,13 +2549,13 @@ if(result.reason==='uncertainty-sensitive-start'){
     '. Однозначная сторона и передача не выбраны.'+
     (hasPoseUnverifiedCandidate&&!alternativeRoutes.length?
      ' Ни один консервативный кандидат не прошёл сценарную проверку исходной позы; ручной выбор и виртуальный автопроезд заблокированы.':'')+
-    jointCoverageNote;
+    jointAdviceNote;
    $('difficultyAdvice').textContent=alternativeRoutes.length?
     (jointRecommendationRequired?
      'Показаны только консервативные варианты, которые совпадают с устойчивым первым действием повторной оптимизации всех проверенных совместных сценариев и прошли собственную проверку зазора/цели. После выбора траектория будет проверена ещё раз.':
      'Найден консервативный вариант с увеличенным запасом зазора. Выберите его в списке: после выбора программа отдельно проверит траекторию.')+
      ' Различие базового и резервного поиска остаётся отмеченным; это конечная проверка, а не полный анализ распределения ошибок камеры и геометрии автомобиля.'+
-     jointCoverageNote:
+     jointAdviceNote:
     hasPoseUnverifiedCandidate?
      'Консервативные кандидаты скрыты: их сценарная проверка исходной позы не завершена или не пройдена. Уточните положение тягача и полуприцепа и положительные допуски X/Y и обоих курсов; затем постройте маршрут заново.':
     (jointRecommendationRequired&&!jointReplanResolved?
@@ -2593,7 +2609,7 @@ if(result.reason==='uncertainty-sensitive-start'){
     const poseBudgetExceeded=result.recommendationPoseSensitivity?.status==='candidate-pose-screen-budget-exceeded';
     const jointNotAssessed=jointRecommendationRequired&&!jointReplanResolved;
     $('routeAdvice').textContent=jointNotAssessed?
-     'Номинальные варианты найдены, но ни один не имеет полной совместной проверки геометрии и исходной позы. Сторона и направление не рекомендуются; виртуальный автопроезд заблокирован.'+jointCoverageNote:
+     'Номинальные варианты найдены, но ни один не имеет полной совместной проверки геометрии и исходной позы. Сторона и направление не рекомендуются; виртуальный автопроезд заблокирован.'+jointAdviceNote:
      poseBudgetExceeded?
       'Номинальные варианты найдены, но сравнение исходной позы не выполнено из-за вычислительного лимита. Сторона и направление не рекомендуются; виртуальный автопроезд заблокирован.':
       'Номинально найдено несколько вариантов с разными первыми действиями, но ни один не прошёл собственную проверку зазора и достижения цели во всех 17 сценариях исходной позы. Сторона и направление не рекомендуются; виртуальный автопроезд заблокирован.';
@@ -2626,10 +2642,10 @@ if(result.reason==='uncertainty-sensitive-start'){
    const gateUncertainty=geometrySensitivity.gateGeometryUncertainty;
    const gateEnvelopeNote=gateUncertainty?.enabled&&geometrySensitivity.status==='nominal-ambiguous'?
     ' Совместная оболочка погрешности ворот не проверялась: номинальный поиск уже неоднозначен. Сначала нужно устранить неоднозначность стартовых действий; отсутствие проверки оболочки не трактуется как устойчивость.':'';
-   $('routeAdvice').textContent='Найдено несколько близких по эвристической стоимости вариантов с разными начальными действиями. Однозначная сторона и передача не выбраны. '+alternatives+'. Балл объединяет длину пути, переключения, пиковый угол и запас зазора; это не вероятность безопасности и не доказательство глобального оптимума. '+poseRecommendationNote+gateEnvelopeNote+jointCoverageNote;
+   $('routeAdvice').textContent='Найдено несколько близких по эвристической стоимости вариантов с разными начальными действиями. Однозначная сторона и передача не выбраны. '+alternatives+'. Балл объединяет длину пути, переключения, пиковый угол и запас зазора; это не вероятность безопасности и не доказательство глобального оптимума. '+poseRecommendationNote+gateEnvelopeNote+jointAdviceNote;
    const reserveNote=result.sensitivity?.status==='reserve-ambiguous'?' Повторный поиск с резервом неопределённости также дал неоднозначные варианты.':'';
-   $('difficultyAdvice').textContent='Показаны '+alternativeRoutes.length+' траекторий, прошедших собственную проверку исходной позы и совместную геометрию/позу. Выбор и автопроезд заблокированы до ручного выбора. '+reserveNote+' '+poseRecommendationNote+gateEnvelopeNote+jointCoverageNote;
-   updateRecommendationCard({status:'Несколько вариантов',level:'Не определена',start:'Сторона начала не выбрана: варианты близки по оценке',turn:alternatives||'Сравните варианты в списке',reasons:'Разные варианты требуют разных первых действий; автоматически выбирать сторону нельзя',check:'Выберите вариант вручную; после выбора программа повторно оценит маршрут.'+jointCoverageNote});
+   $('difficultyAdvice').textContent='Показаны '+alternativeRoutes.length+' траекторий, прошедших собственную проверку исходной позы и совместную геометрию/позу. Выбор и автопроезд заблокированы до ручного выбора. '+reserveNote+' '+poseRecommendationNote+gateEnvelopeNote+jointAdviceNote;
+   updateRecommendationCard({status:'Несколько вариантов',level:'Не определена',start:'Сторона начала не выбрана: варианты близки по оценке',turn:alternatives||'Сравните варианты в списке',reasons:'Разные варианты требуют разных первых действий; автоматически выбирать сторону нельзя',check:'Выберите вариант вручную; после выбора программа повторно оценит маршрут.'+jointAdviceNote});
    draw();
    return;
   }
@@ -2958,6 +2974,18 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
  parameterSensitivity.status==='not-varied'?
  ' Неопределённости физических размеров не заданы (нулевые допуски означают «не оценивалось», а не доказанную точность).':
  ' Устойчивость к диапазонам физических размеров не подтверждена.';
+const parameterAxleScrub=parameterSensitivity.axleScrubSensitivity||{};
+const parameterAxleScrubRanges=(parameterAxleScrub.perAxle||[]).map(axle=>
+ axle&&axle.status==='sampled'&&Number.isFinite(axle.minimum)&&Number.isFinite(axle.maximum)?
+  'ось '+axle.axleIndex+' '+axle.minimum.toFixed(2)+'–'+axle.maximum.toFixed(2)+' м':
+  'ось '+(axle?.axleIndex??'?')+' не оценена'
+).join('; ');
+const parameterAxleScrubNote=parameterAxleScrub.status==='sampled-envelope-complete'?
+ ' Диапазон геометрического бокового proxy по конечным сценариям физических размеров для повторно оптимизированных маршрутов с тем же первым действием: '+parameterAxleScrubRanges+'. Последующие участки маршрутов могли различаться; это не непрерывная граница и не измерение скольжения шин.':
+ parameterAxleScrub.status==='partial'?
+ ' Диапазон бокового proxy по физическим сценариям оценён частично: '+parameterAxleScrubRanges+'. Неполные сценарии не заменялись нулём.':
+ parameterAxleScrub.status==='not-assessed'?
+ ' Диапазон бокового proxy по физическим сценариям не оценён; отсутствующие результаты не считаются нулевыми.':'';
  const poseSensitivityNote=poseSensitivity.ok?
   ' Исходная поза повторно интегрирована для номинала и 16 угловых сочетаний X/Y и курсов тягача/полуприцепа; минимальная комбинированная нижняя оценка зазора '+(Number.isFinite(poseSensitivity.minimumClearanceLowerBound)?poseSensitivity.minimumClearanceLowerBound.toFixed(2)+' м':'не определена')+'; проверены контуры и колёса на расширенных геометрических границах. Это конечная проверка фиксированных команд, не непрерывная граница и не повторная оптимизация стороны.':
   ' Неопределённость исходной позы не оценена: задайте положительные допуски X/Y и курсов тягача/полуприцепа; до этого виртуальный автопроезд заблокирован.';
@@ -2979,12 +3007,12 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
    zeroDistanceAngleText+'; непрерывный максимум между точками не подтверждён';
   $('routeAdvice').textContent=
    'Начало манёвра: '+gearText+'; первое рулевое действие: '+firstTurnText+
-   '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+recommendationNote+selectionEvidenceText+axleScrubEvidenceText+sensitivityNote+parameterNote+' Маршрут до точки ('+
+   '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+jointAdviceNote+recommendationNote+selectionEvidenceText+axleScrubEvidenceText+sensitivityNote+parameterNote+parameterAxleScrubNote+' Маршрут до точки ('
    gx.toFixed(1)+', '+gy.toFixed(1)+') м; длина '+m.length.toFixed(1)+
    ' м; переключений передачи: '+m.gearChanges+'; изменений руля: '+m.steeringChanges+
    '; задний ход: '+m.reverseDistance.toFixed(1)+' м. Заданный конечный курс '+headingDegrees.toFixed(0)+
    '°; ошибка курса '+m.finalHeadingErrorDeg.toFixed(1)+'°; угол сочленения у цели '+
-   m.finalArticulationDeg.toFixed(1)+'° (допуск '+articulationLimitDegrees.toFixed(0)+'°); '+articulationPeakText+'.'+geometryNote+parameterNote+poseSensitivityNote+poseRecommendationNote+jointCoverageNote;
+   m.finalArticulationDeg.toFixed(1)+'° (допуск '+articulationLimitDegrees.toFixed(0)+'°); '+articulationPeakText+'.'+geometryNote+parameterNote+poseSensitivityNote+poseRecommendationNote+jointAdviceNote;
 
   const closestLocationText=m.clearanceDetail?
    m.clearanceDetail.vehiclePart+(m.clearanceDetail.component?' · '+m.clearanceDetail.component:'')+
@@ -3032,8 +3060,8 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
    level:m.level,
    start:startActionText,
    turn:firstTurnText,
-   reasons:m.reasons.slice(0,4).join('; ')+'. Пиковый угол сочленения '+m.maxBeta.toFixed(1)+'°. '+clearanceText+selectionEvidenceText+axleScrubEvidenceText,
-   check:confidenceText+geometryNote+parameterNote+poseRecommendationNote+jointCoverageNote+' Это учебный расчёт виртуальной модели, не гарантия безопасности.'
+   reasons:m.reasons.slice(0,4).join('; ')+'. Пиковый угол сочленения '+m.maxBeta.toFixed(1)+'°. '+clearanceText+selectionEvidenceText+axleScrubEvidenceText+parameterAxleScrubNote,
+   check:confidenceText+geometryNote+parameterNote+poseRecommendationNote+jointAdviceNote+' Это учебный расчёт виртуальной модели, не гарантия безопасности.'
   });
   const axleScrubSummaryText=m.axleScrubIntegratedExposureComplete===true&&
    Number.isFinite(m.maxAxleScrubSpeed)&&Array.isArray(m.axleScrubSpeedByAxle)&&
@@ -3061,7 +3089,7 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
    '; после резерва погрешности: '+(Number.isFinite(m.effectiveClearance)?m.effectiveClearance.toFixed(2)+' м':'не определено')+
    '; устойчивость стартового действия: '+(sensitivity.status==='stable-start-action'?'сохранилось при повторном поиске с увеличенным требуемым зазором':sensitivity.status==='zero-reserve'?'не проверялась из-за нулевого резерва':'не подтверждена')+
    '; столкновение: '+(m.collision?'да':'не выявлено')+
-   '. Курс у цели проверен относительно заданного угла и допуска; учебный расчёт, не гарантия безопасности.'+geometryNote+parameterNote+poseRecommendationNote+jointCoverageNote;
+   '. Курс у цели проверен относительно заданного угла и допуска; учебный расчёт, не гарантия безопасности.'+geometryNote+parameterNote+poseRecommendationNote+jointAdviceNote;
   draw();
  }catch(error){
   if(token!==routeBuildToken)return;

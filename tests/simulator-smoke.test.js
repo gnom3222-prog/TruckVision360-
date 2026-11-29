@@ -2001,23 +2001,32 @@ test('maneuver advice exposes spacing-bounded axle scrub intervals as a diagnost
  assert.match(source,/не фактическое скольжение шин/);
 });
 
-test('PWA v258 keeps the physics, articulated planner, app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
+test('maneuver advice exposes sampled per-axle scrub sensitivity without changing heuristic cost',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
+ const plannerSource=fs.readFileSync(path.join(__dirname,'..','articulated-planner.js'),'utf8');
+ assert.match(plannerSource,/axleScrubSensitivity:summarizeAxleScrubParameterSamples/);
+ assert.match(source,/sampled-envelope-complete/);
+ assert.match(source,/повторно оптимизированных маршрутов с тем же первым действием/);
+ assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
+});
+
+test('PWA v259 keeps the physics, articulated planner, app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
  const plannerWorker=fs.readFileSync(path.join(root,'planner-worker.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  assert.match(index,/vehicle-physics\.js\?v=20261129-18/);
- assert.match(index,/articulated-planner\.js\?v=20261129-8/);
- assert.match(plannerWorker,/articulated-planner\.js\?v=20261129-8/);
- assert.match(index,/truckvision\.js\?v=20261129-28/);
+ assert.match(index,/articulated-planner\.js\?v=20261129-9/);
+ assert.match(plannerWorker,/articulated-planner\.js\?v=20261129-9/);
+ assert.match(index,/truckvision\.js\?v=20261129-29/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
- assert.match(app,/planner-worker\.js\?v=20261129-9/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v258'/);
+ assert.match(app,/planner-worker\.js\?v=20261129-10/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v259'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261129-18/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-28/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-29/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
- assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-9/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-10/);
 });
 
 test('stale live perception withholds numeric clearance even for known manual camera obstacles',async()=>{
