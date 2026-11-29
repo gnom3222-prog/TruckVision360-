@@ -1809,8 +1809,11 @@ async function buildRoute(){
    ' Сравнение фиксированных вариантов: '+jointRecommendationSensitivity.note:'';
   const jointReplanNote=jointReplanSensitivity.note?
    ' Повторная оптимизация каждого совместного сценария: '+jointReplanSensitivity.note:'';
-  const jointCoverageNote=(jointCoverage.note?
-   ' Совместная проверка зазора: '+jointCoverage.note:'')+
+  const jointCoverageNote=(result.reason==='uncertainty-sensitive-start'?
+   ' Совместная проверка зазора выполняется отдельно для каждого консервативного кандидата; показываются только прошедшие.':
+   result.reason==='ambiguous-start'?
+    ' Совместная проверка зазора доступна отдельно для каждого кандидатного маршрута; единого выбранного маршрута пока нет.':
+    (jointCoverage.note?' Совместная проверка зазора: '+jointCoverage.note:''))+
    jointRecommendationNote+jointReplanNote;
 
   const positionChange=Math.hypot(state.x-startState.x,state.y-startState.y);
