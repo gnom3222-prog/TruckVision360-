@@ -27,6 +27,11 @@ test('articulated planner reaches a clear goal in open space',()=>{
  assert.equal(result.trajectoryClearance.parts.length,3);
  assert.equal(result.states[0].stepDistance,0);
  assert.ok(result.states.slice(1).every(state=>Number.isFinite(state.stepDistance)&&state.stepDistance>0));
+ const scrub=physics.trailerAxleScrubExposure(result.states,params,0.7);
+ assert.equal(scrub.integratedExposureComplete,true,JSON.stringify(scrub.segmentDiagnostics));
+ assert.equal(scrub.segmentsWithKinematicEstimate,result.states.length-1);
+ assert.equal(scrub.segmentsWithoutKinematicEstimate,0);
+ assert.equal(scrub.distanceMethod,'rk4-reconstructed-planner-stepDistance');
 });
 test('articulated planner satisfies the requested terminal tractor heading and trailer alignment',()=>{
  const result=planner.plan({
@@ -86,6 +91,11 @@ test('articulated planner can select reverse gear and reports progress',()=>{
  assert.ok(result.states.some((q,i)=>i>0&&q.gear===-1),'reverse motion should be represented in the route');
  assert.ok(progress.length>0,'planner should report progress');
  assert.ok(progress.every((n,i)=>i===0||n>progress[i-1]),'progress counters should increase');
+ const scrub=physics.trailerAxleScrubExposure(result.states,params,0.7);
+ assert.equal(scrub.integratedExposureComplete,true,JSON.stringify(scrub.segmentDiagnostics));
+ assert.equal(scrub.segmentsWithKinematicEstimate,result.states.length-1);
+ assert.equal(scrub.segmentsWithoutKinematicEstimate,0);
+ assert.equal(scrub.distanceMethod,'rk4-reconstructed-planner-stepDistance');
 });
  
 test('planner and simulator use exactly the same articulated collision geometry',()=>{
