@@ -1948,9 +1948,9 @@ test('PWA v237 keeps the app, perception adapter, planner worker and Service Wor
  assert.match(index,/sensor-perception\\.js\\?v=20261129-1/);
  assert.match(app,/planner-worker\\.js\\?v=20261129-6/);
  assert.match(serviceWorker,/const CACHE = 'truckvision360-v237'/);
- assert.match(serviceWorker,/\\.\\/truckvision\\.js\\?v=20261129-9/);
- assert.match(serviceWorker,/\\.\\/sensor-perception\\.js\\?v=20261129-1/);
- assert.match(serviceWorker,/\\.\\/planner-worker\\.js\\?v=20261129-6/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-9/);
+ assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-1/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-6/);
 });
 
 
