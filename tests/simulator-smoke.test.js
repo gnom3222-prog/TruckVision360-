@@ -11,7 +11,7 @@ const cameraGeometry=require('../camera-geometry.js');
 
 function completeCoverage(timestamp){
  return {
-  coordinateFrame:'vehicle-local',complete:true,blindZones:[],
+  coordinateFrame:'vehicle-local',rangeReferencePoint:'tractor-rear-axle',complete:true,blindZones:[],
   sectors:[{startDeg:0,endDeg:360,minRangeM:0.2,maxRangeM:60,
    source:'fused',sensorIds:['front-lidar','rear-lidar','camera-fusion'],
    timestamp,health:'healthy',occluded:false}]
