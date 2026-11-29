@@ -10,10 +10,24 @@ const perception=require('../sensor-perception.js');
 const cameraGeometry=require('../camera-geometry.js');
 
 function completeCoverage(timestamp){
+ const sensorModels=[
+  {id:'front-lidar',source:'lidar',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:3.2,y:0,z:2.6},orientation:{yawDeg:0,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:120,verticalDeg:30},calibration:{id:'test-front',method:'synthetic-test-fixture',status:'declared'}},
+  {id:'rear-lidar',source:'lidar',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:-2.1,y:0,z:2.4},orientation:{yawDeg:180,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:120,verticalDeg:30},calibration:{id:'test-rear',method:'synthetic-test-fixture',status:'declared'}},
+  {id:'left-camera',source:'camera',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:1.2,y:1.1,z:2.8},orientation:{yawDeg:90,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:100,verticalDeg:60},calibration:{id:'test-left',method:'synthetic-test-fixture',status:'declared'}},
+  {id:'right-camera',source:'camera',timestamp,health:'healthy',
+   extrinsics:{referencePoint:'tractor-rear-axle',position:{x:1.2,y:-1.1,z:2.8},orientation:{yawDeg:-90,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
+   fieldOfView:{horizontalDeg:100,verticalDeg:60},calibration:{id:'test-right',method:'synthetic-test-fixture',status:'declared'}}
+ ];
  return {
-  coordinateFrame:'vehicle-local',rangeReferencePoint:'tractor-rear-axle',complete:true,blindZones:[],
+  coordinateFrame:'vehicle-local',rangeReferencePoint:'tractor-rear-axle',complete:true,blindZones:[],sensorModels,
   sectors:[{startDeg:0,endDeg:360,minRangeM:0.2,maxRangeM:60,
-   source:'fused',sensorIds:['front-lidar','rear-lidar','camera-fusion'],
+   source:'fused',sensorIds:sensorModels.map(model=>model.id),
    timestamp,health:'healthy',occluded:false}]
  };
 }
@@ -2043,6 +2057,31 @@ test('live sensor frames synchronize the articulated start pose and identical re
  assert.ok(Math.abs(updated.simulatedPose.x-4.5)<1e-12);
 });
 
+test('changing a declared sensor extrinsic invalidates the previous perception scene and route',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {windowObject}=simulator;
+ const initial=completeCoverage(now);
+ const firstFrame={
+  frameId:'extrinsics-stream-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},coverage:initial,objects:[]
+ };
+ const first=windowObject.TruckVisionSetPerceptionFrame(firstFrame);
+ assert.equal(first.ok,true);
+ assert.equal(first.updateAction,'initial-live-frame-route-invalidated');
+
+ simulator.advanceTime(100);
+ const changed=completeCoverage(now+100);
+ changed.sensorModels[0].extrinsics.position.x+=0.15;
+ const second=windowObject.TruckVisionSetPerceptionFrame({
+  ...firstFrame,frameId:'extrinsics-stream-002',timestamp:now+100,coverage:changed
+ });
+ assert.equal(second.ok,true);
+ assert.equal(second.sceneUnchanged,false,'a changed sensor mounting position must alter the perception scene signature');
+ assert.equal(second.updateAction,'coverage-or-obstacle-map-changed-route-invalidated');
+});
+
 test('live route range uses the direction-specific sectors around the tractor rear axle reference',()=>{
  const now=Date.now();
  const simulator=bootSimulator({now});
@@ -2050,9 +2089,9 @@ test('live route range uses the direction-specific sectors around the tractor re
  calibrateSyntheticClearanceGeometry(elements);
  const coverage=completeCoverage(now);
  coverage.sectors=[
-  {...coverage.sectors[0],startDeg:0,endDeg:90,maxRangeM:60,sensorIds:['front-left']},
-  {...coverage.sectors[0],startDeg:90,endDeg:270,maxRangeM:50,sensorIds:['side-and-rear']},
-  {...coverage.sectors[0],startDeg:270,endDeg:360,maxRangeM:60,sensorIds:['front-right']}
+  {...coverage.sectors[0],startDeg:0,endDeg:90,maxRangeM:60,sensorIds:['front-lidar']},
+  {...coverage.sectors[0],startDeg:90,endDeg:270,maxRangeM:50,sensorIds:['rear-lidar','left-camera']},
+  {...coverage.sectors[0],startDeg:270,endDeg:360,maxRangeM:60,sensorIds:['right-camera']}
  ];
  const frame={
   frameId:'directional-range-001',timestamp:now,coordinateFrame:'vehicle-local',
@@ -2077,7 +2116,7 @@ test('live route range uses the direction-specific sectors around the tractor re
  weakBoundaryCoverage.sectors=[
   {...weakBoundaryCoverage.sectors[0],startDeg:0,endDeg:90,maxRangeM:60,sensorIds:['front-left']},
   {...weakBoundaryCoverage.sectors[0],startDeg:90,endDeg:270,maxRangeM:50,sensorIds:['side-and-rear']},
-  {...weakBoundaryCoverage.sectors[0],startDeg:270,endDeg:360,maxRangeM:52,sensorIds:['front-right-shorter']}
+  {...weakBoundaryCoverage.sectors[0],startDeg:270,endDeg:360,maxRangeM:52,sensorIds:['right-camera']}
  ];
  simulator.advanceTime(1);
  assert.equal(windowObject.TruckVisionSetPerceptionFrame({
