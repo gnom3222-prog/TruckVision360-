@@ -1770,8 +1770,15 @@ async function buildRoute(){
    status:'not-evaluated',evaluated:false,passed:false,
    note:'Worker не вернул совместную проверку геометрии и исходной позы.'
   };
-  const jointCoverageNote=jointCoverage.note?
-   ' Совместная проверка: '+jointCoverage.note:'';
+  const jointRecommendationSensitivity=result.jointRecommendationSensitivity||{
+   ok:false,status:jointCoverage.status==='not-applicable'?'not-applicable':'not-assessed',
+   stable:false,recommendation:null,
+   note:'Worker не вернул сравнение первых действий по совместным сценариям.'
+  };
+  const jointRecommendationNote=jointRecommendationSensitivity.note?
+   ' Сравнение первых действий по совместным сценариям: '+jointRecommendationSensitivity.note:'';
+  const jointCoverageNote=(jointCoverage.note?
+   ' Совместная проверка: '+jointCoverage.note:'')+jointRecommendationNote;
 
   const positionChange=Math.hypot(state.x-startState.x,state.y-startState.y);
   const headingChange=Math.abs(norm(state.psi-startState.psi));
@@ -1970,8 +1977,11 @@ if(result.reason==='uncertainty-sensitive-start'){
   if(result.reason==='ambiguous-start'){
    if(routePlayback.active)stopRoutePlayback('Виртуальный автопроезд остановлен: начальные варианты манёвра неоднозначны.');
    plannedRoute=[];
+   const jointRecommendationRequired=jointCoverage.status!=='not-applicable';
    alternativeRoutes=Array.isArray(result.candidateRoutes)?result.candidateRoutes.filter(candidate=>
-    Array.isArray(candidate.states)&&candidate.states.length>=2&&candidate.initialPoseSensitivity?.ok===true
+    Array.isArray(candidate.states)&&candidate.states.length>=2&&candidate.initialPoseSensitivity?.ok===true&&
+    (!jointRecommendationRequired||
+     (candidate.jointUncertaintyCoverage?.evaluated===true&&candidate.jointUncertaintyCoverage?.passed===true))
    ):[];
    routeAssessment=null;
    const chooser=$('alternativeRouteSelect');
@@ -1985,16 +1995,22 @@ if(result.reason==='uncertainty-sensitive-start'){
    chooser.style.display=alternativeRoutes.length?'block':'none';
    if(!alternativeRoutes.length){
     const poseBudgetExceeded=result.recommendationPoseSensitivity?.status==='candidate-pose-screen-budget-exceeded';
-    $('routeAdvice').textContent=poseBudgetExceeded?
-     'Номинальные варианты найдены, но сравнение исходной позы не выполнено из-за вычислительного лимита. Сторона и направление не рекомендуются; виртуальный автопроезд заблокирован.':
-     'Номинально найдено несколько вариантов с разными первыми действиями, но ни один не прошёл собственную проверку зазора и достижения цели во всех 17 сценариях исходной позы. Сторона и направление не рекомендуются; виртуальный автопроезд заблокирован.';
-    $('difficultyAdvice').textContent=poseBudgetExceeded?
-     (result.recommendationPoseSensitivity?.note||'Уменьшите сложность сцены или используйте более короткий маршрут; не уменьшайте резервы погрешности.'):
-     'Уточните начальное положение и независимые допуски X/Y и курсов тягача/полуприцепа, затем постройте маршрут заново. Конечная сценарная проверка не является непрерывной гарантией.';
+    const jointNotAssessed=jointRecommendationRequired&&
+     jointRecommendationSensitivity.status!=='stable-across-sampled-joint-geometry-pose-recommendations';
+    $('routeAdvice').textContent=jointNotAssessed?
+     'Номинальные варианты найдены, но ни один не имеет полной совместной проверки геометрии и исходной позы. Сторона и направление не рекомендуются; виртуальный автопроезд заблокирован.'+jointCoverageNote:
+     poseBudgetExceeded?
+      'Номинальные варианты найдены, но сравнение исходной позы не выполнено из-за вычислительного лимита. Сторона и направление не рекомендуются; виртуальный автопроезд заблокирован.':
+      'Номинально найдено несколько вариантов с разными первыми действиями, но ни один не прошёл собственную проверку зазора и достижения цели во всех 17 сценариях исходной позы. Сторона и направление не рекомендуются; виртуальный автопроезд заблокирован.';
+    $('difficultyAdvice').textContent=jointNotAssessed?
+     (jointRecommendationSensitivity.note||'Уменьшите сложность сцены или используйте более короткий маршрут; не уменьшайте резервы погрешности.'):
+     poseBudgetExceeded?
+      (result.recommendationPoseSensitivity?.note||'Уменьшите сложность сцены или используйте более короткий маршрут; не уменьшайте резервы погрешности.'):
+      'Уточните начальное положение и независимые допуски X/Y и курсов тягача/полуприцепа, затем постройте маршрут заново. Конечная сценарная проверка не является непрерывной гарантией.';
     updateRecommendationCard({
      status:'Нет устойчивого варианта',level:'Не определена',
-     start:'Сторона начала не выбрана',turn:'Ни один вариант не прошёл все сценарии',
-     reasons:result.recommendationPoseSensitivity?.note||'Начальные действия неоднозначны или сценарная проверка неполна',
+     start:'Сторона начала не выбрана',turn:'Ни один вариант не прошёл все совместные сценарии',
+     reasons:(jointRecommendationSensitivity.note||result.recommendationPoseSensitivity?.note||'Начальные действия неоднозначны или сценарная проверка неполна'),
      check:'Виртуальный автопроезд заблокирован.'
     });
     draw();
@@ -2017,7 +2033,7 @@ if(result.reason==='uncertainty-sensitive-start'){
     ' Совместная оболочка погрешности ворот не проверялась: номинальный поиск уже неоднозначен. Сначала нужно устранить неоднозначность стартовых действий; отсутствие проверки оболочки не трактуется как устойчивость.':'';
    $('routeAdvice').textContent='Найдено несколько близких по эвристической стоимости вариантов с разными начальными действиями. Однозначная сторона и передача не выбраны. '+alternatives+'. Балл объединяет длину пути, переключения, пиковый угол и запас зазора; это не вероятность безопасности и не доказательство глобального оптимума. '+poseRecommendationNote+gateEnvelopeNote+jointCoverageNote;
    const reserveNote=result.sensitivity?.status==='reserve-ambiguous'?' Повторный поиск с резервом неопределённости также дал неоднозначные варианты.':'';
-   $('difficultyAdvice').textContent='Показаны '+alternativeRoutes.length+' траекторий, прошедших собственную 17-сценарную проверку. Выбор и автопроезд заблокированы до ручного выбора. '+reserveNote+' '+poseRecommendationNote+gateEnvelopeNote+jointCoverageNote;
+   $('difficultyAdvice').textContent='Показаны '+alternativeRoutes.length+' траекторий, прошедших собственную проверку исходной позы и совместную геометрию/позу. Выбор и автопроезд заблокированы до ручного выбора. '+reserveNote+' '+poseRecommendationNote+gateEnvelopeNote+jointCoverageNote;
    updateRecommendationCard({status:'Несколько вариантов',level:'Не определена',start:'Сторона начала не выбрана: варианты близки по оценке',turn:alternatives||'Сравните варианты в списке',reasons:'Разные варианты требуют разных первых действий; автоматически выбирать сторону нельзя',check:'Выберите вариант вручную; после выбора программа повторно оценит маршрут.'+jointCoverageNote});
    draw();
    return;
@@ -2086,13 +2102,22 @@ if(result.reason==='uncertainty-sensitive-start'){
    note:'Сравнение первых действий по сценариям исходной позы не вернуло результат.'
   };
   routeAssessment.recommendationPoseSensitivity=recommendationPoseSensitivity;
+  routeAssessment.jointRecommendationSensitivity=jointRecommendationSensitivity;
+  const jointRecommendationRequired=jointCoverage.status!=='not-applicable';
+  const jointRecommendationUnstable=jointRecommendationRequired&&(
+   jointRecommendationSensitivity.ok!==true||
+   jointRecommendationSensitivity.status!=='stable-across-sampled-joint-geometry-pose-recommendations'
+  );
   const unstableRecommendation=!recommendationPoseSensitivity.ok||!poseSensitivity.ok||
-   ['changed','ambiguous','no-feasible-candidate-in-pose-scenario'].includes(recommendationPoseSensitivity.status);
+   ['changed','ambiguous','no-feasible-candidate-in-pose-scenario'].includes(recommendationPoseSensitivity.status)||
+   jointRecommendationUnstable;
   if(unstableRecommendation){
    if(routePlayback.active)stopRoutePlayback('Виртуальный автопроезд остановлен: первое действие меняется или неоднозначно при проверке исходной позы.');
    const robustCandidates=Array.isArray(result.candidateRoutes)?
     result.candidateRoutes.filter(candidate=>
-     Array.isArray(candidate?.states)&&candidate.states.length>=2&&candidate.initialPoseSensitivity?.ok===true
+     Array.isArray(candidate?.states)&&candidate.states.length>=2&&candidate.initialPoseSensitivity?.ok===true&&
+     (!jointRecommendationRequired||
+      (candidate.jointUncertaintyCoverage?.evaluated===true&&candidate.jointUncertaintyCoverage?.passed===true))
     ):[];
    alternativeRoutes=robustCandidates;
    plannedRoute=[];
@@ -2114,9 +2139,13 @@ if(result.reason==='uncertainty-sensitive-start'){
    chooser.value='';
    const changed=(recommendationPoseSensitivity.changedScenarios||[]).slice(0,5);
    const ambiguous=(recommendationPoseSensitivity.ambiguousScenarios||[]).slice(0,5);
+   const jointChanged=(jointRecommendationSensitivity.changedScenarios||[]).slice(0,5);
+   const jointAmbiguous=(jointRecommendationSensitivity.ambiguousScenarios||[]).slice(0,5);
    const scenarioNames=[...new Set([
     ...changed.map(item=>item.scenario),
-    ...ambiguous.map(item=>item.scenario)
+    ...ambiguous.map(item=>item.scenario),
+    ...jointChanged.map(item=>(item.geometryScenario||'геометрия')+'/'+(item.scenario||'поза')),
+    ...jointAmbiguous.map(item=>(item.geometryScenario||'геометрия')+'/'+(item.scenario||'поза'))
    ])];
    const scenarioText=scenarioNames.length?' Сценарии: '+scenarioNames.join(', ')+
     ((changed.length+ambiguous.length)>5?' и другие.':'.'):'';
@@ -2132,26 +2161,36 @@ if(result.reason==='uncertainty-sensitive-start'){
    };
    const nominalText=nominal?' Номинальный сценарий: '+actionText(nominal)+'.':'';
    const poseBudgetExceeded=recommendationPoseSensitivity.status==='candidate-pose-screen-budget-exceeded';
+   const jointBudgetExceeded=jointRecommendationSensitivity.reason==='joint-replay-budget-exceeded'||
+    jointCoverage.reason==='joint-replay-budget-exceeded';
    const selectedPoseFailed=!poseSensitivity.ok;
-   $('routeAdvice').textContent=robustCandidates.length?
-    (selectedPoseFailed?
+   const instabilityReason=jointRecommendationUnstable?
+    'Единая сторона и направление начала манёвра не подтверждены при совместном изменении геометрии автопоезда и исходной позы.':
+    selectedPoseFailed?
      'Номинально выбранная траектория не прошла сценарную проверку исходной позы; автоматически её не запускаю.':
-     'Единую сторону и направление начала манёвра автоматически не выбираю: сравнение фиксированных вариантов меняется или остаётся неоднозначным при изменении исходной позы.')+
-     nominalText+scenarioText+' Выберите вручную вариант, который прошёл собственную проверку зазора и цели во всех 17 сценариях.':
+     'Единую сторону и направление начала манёвра автоматически не выбираю: сравнение фиксированных вариантов меняется или остаётся неоднозначным при изменении исходной позы.';
+   $('routeAdvice').textContent=robustCandidates.length?
+    instabilityReason+nominalText+scenarioText+
+     ' Выберите вручную вариант, который прошёл собственную проверку зазора и цели во всех 17 сценариях исходной позы и совместной геометрии.':
+    jointBudgetExceeded?
+     'Маршрут и рекомендация заблокированы: совместное сравнение первых действий превысило вычислительный бюджет. Используйте более короткую траекторию/меньше альтернатив; не уменьшайте допуски.'+scenarioText:
+    jointRecommendationUnstable?
+     'Маршрут и рекомендация заблокированы: сравнение первых действий по совместным сценариям геометрии и исходной позы не завершено, изменилось или неоднозначно. Уточните измерения и повторите расчёт; не уменьшайте резервы погрешности.'+scenarioText:
     poseBudgetExceeded?
      'Маршрут и рекомендация заблокированы: сравнение кандидатов по исходной позе не выполнено из-за вычислительного лимита. Уменьшите сложность сцены или используйте более короткий маршрут; не уменьшайте резервы погрешности.'+scenarioText:
      selectedPoseFailed?
       'Номинально выбранная траектория не прошла сценарную проверку исходной позы, и ни один альтернативный вариант не прошёл все 17 сценариев. Уточните измерения или начальное положение и повторите расчёт.'+scenarioText:
       'Маршрут и рекомендация заблокированы: ни один найденный вариант не прошёл все 17 сценариев исходной позы. Уточните измерения или исходное положение и повторите расчёт.'+scenarioText;
    $('difficultyAdvice').textContent='Сравниваются только найденные фиксированные последовательности управления по эвристическому баллу длины, переключений, угла сочленения и зазора. Это не повторная оптимизация каждого сценария и не глобальный оптимум. Ручной выбор не означает доказанное преимущество стороны.'+
-    (recommendationPoseSensitivity.note?' '+recommendationPoseSensitivity.note:'');
+    (recommendationPoseSensitivity.note?' '+recommendationPoseSensitivity.note:'')+jointRecommendationNote;
    updateRecommendationCard({
-    status:!poseSensitivity.ok?'Номинальный маршрут не прошёл проверку':
+    status:jointRecommendationUnstable?'Совместная рекомендация не подтверждена':
+     !poseSensitivity.ok?'Номинальный маршрут не прошёл проверку':
      robustCandidates.length?'Рекомендация неоднозначна':'Нет подтверждённого варианта',
     level:'Не определена',
     start:'Сторона начала автоматически не выбрана',
     turn:robustCandidates.length?'Выберите вариант вручную':'Ни один вариант не прошёл все сценарии',
-    reasons:(recommendationPoseSensitivity.note||'Сравнение первых действий не подтверждено')+scenarioText,
+    reasons:(jointRecommendationSensitivity.note||recommendationPoseSensitivity.note||'Сравнение первых действий не подтверждено')+scenarioText,
     check:'Не выдаю единую рекомендацию. Даже ручной вариант остаётся только результатом ограниченной виртуальной проверки.'
    });
    draw();
