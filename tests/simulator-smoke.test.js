@@ -275,6 +275,8 @@ test('expired live perception stays fail-closed and never falls back to demonstr
  assert.match(simulator.elements.routeAdvice.textContent,/демонстрационные препятствия не подставляются/);
  assert.match(simulator.elements.difficultyAdvice.textContent,/заблокирован/);
  assert.match(simulator.elements.cockpitStatus.textContent,/устарели/);
+ assert.equal(simulator.windowObject.TruckVisionGetPerceptionCoverageDiagnostics(),null,
+  'expired sensor coverage must not remain visible as current diagnostics');
  assert.equal(simulator.elements.planRoute.disabled,false);
  assert.equal(simulator.workerCreations,0,'planner must not run without a fresh live sensor frame');
 
