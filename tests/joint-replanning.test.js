@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,candidateArticulationDegrees=8}={}){
+function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,candidateArticulationDegrees=8,baseReason=null}={}){
  const messages=[];
  let onMessage=null;
  let planCalls=0;
@@ -52,27 +52,36 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,cand
  sandbox.importScripts=()=>{};
  sandbox.TruckVisionPhysics={rk4:q=>({...q})};
  sandbox.TruckVisionPlanner={
-  planAlternativesWithVehicleParameterBounds:()=>({
-   ok:true,states:statesLeft,selectedCandidate:0,recommendation:left,
-   candidateRoutes:[
+  planAlternativesWithVehicleParameterBounds:()=>{
+   const candidates=[
     {index:0,label:'левый вариант',states:statesLeft,cost:2,
      metrics:{pathLength:2,gearChanges:0},recommendation:left,
      trajectoryClearance:{minimumClearanceLowerBound:Infinity}},
     {index:1,label:'правый вариант',states:statesRight,cost:2.1,
      metrics:{pathLength:2.1,gearChanges:0},recommendation:right,
      trajectoryClearance:{minimumClearanceLowerBound:Infinity}}
-   ],
-   parameterSensitivity:{
-    status:'stable-across-joint-endpoint-combinations',
-    coverage:'full-endpoint-combinations',
-    interiorCoverage:'one-factor-midpoints',
-    activeParameterCount:1,testedScenarioCount:1,
-    completedScenarios:[{
-     name:'wheelbase-max',kind:'endpoint-combination',
-     parameterValues:{wheelbase:3.9}
-    }]
+   ];
+   const base={
+    ok:!baseReason,reason:baseReason||undefined,
+    states:statesLeft,selectedCandidate:0,recommendation:left,
+    candidateRoutes:candidates,
+    parameterSensitivity:{
+     status:'stable-across-joint-endpoint-combinations',
+     coverage:'full-endpoint-combinations',
+     interiorCoverage:'one-factor-midpoints',
+     activeParameterCount:1,testedScenarioCount:1,
+     completedScenarios:[{
+      name:'wheelbase-max',kind:'endpoint-combination',
+      parameterValues:{wheelbase:3.9}
+     }]
+    }
+   };
+   if(baseReason==='uncertainty-sensitive-start'){
+    base.candidateRoutes=[];
+    base.conservativeCandidateRoutes=candidates.map(candidate=>({...candidate}));
    }
-  }),
+   return base;
+  },
   analyzeInitialPoseUncertainty:()=>({
    ok:true,status:'stable-across-16-corners-plus-nominal',
    scenarioCount:17,scenariosEvaluated:17,
@@ -201,4 +210,21 @@ test('planner worker excludes re-optimized candidates at the articulation stop t
  assert.equal(sensitivity.noFeasibleScenarios.length,34);
  assert.equal(sensitivity.completedScenarioCount,34);
  assert.equal(planCalls,34);
+});
+
+
+test('planner worker jointly screens conservative candidates when nominal and reserve first actions differ',()=>{
+ const {result,planCalls}=runWorker({baseReason:'uncertainty-sensitive-start'});
+ const sensitivity=result.jointReplanSensitivity;
+ assert.equal(sensitivity.status,'stable-across-sampled-joint-reoptimized-scenarios');
+ assert.equal(sensitivity.replanningComplete,true);
+ assert.equal(sensitivity.completedScenarioCount,34);
+ assert.equal(planCalls,34);
+ assert.equal(result.conservativeCandidateRoutes.length,2);
+ for(const candidate of result.conservativeCandidateRoutes){
+  assert.equal(candidate.initialPoseSensitivity.ok,true);
+  assert.equal(candidate.jointUncertaintyCoverage.evaluated,true);
+  assert.equal(candidate.jointUncertaintyCoverage.passed,true);
+  assert.equal(candidate.jointReplanSensitivity.status,'stable-across-sampled-joint-reoptimized-scenarios');
+ }
 });
