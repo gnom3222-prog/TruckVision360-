@@ -105,7 +105,7 @@ test('ray evidence must reference a LiDAR inside its declared horizontal and ver
 test('ray evidence timestamp and uncertainty-expanded range must fit the matching coverage sector',()=>{
  const stale=frame(ray({timestamp:Date.now()-300}));
  assert.ok(perception.validateFrame(stale).some(message=>message.includes('timestamp')));
- const tooFar=frame(ray({rangeM:59.99,rangeUncertaintyM:0.05}));
+ const tooFar=frame(ray({rangeM:57,rangeUncertaintyM:0.05}));
  assert.ok(perception.validateFrame(tooFar).some(message=>message.includes('интервал дальности')));
 });
 
@@ -128,7 +128,7 @@ test('overlapping sector assignments are rejected as ambiguous for a measured ra
   {startDeg:0,endDeg:200,minRangeM:0.2,maxRangeM:60,source:'lidar',sensorIds:['front-lidar'],timestamp:f.timestamp,health:'healthy',occluded:false},
   {startDeg:180,endDeg:360,minRangeM:0.2,maxRangeM:60,source:'lidar',sensorIds:['front-lidar'],timestamp:f.timestamp,health:'healthy',occluded:false}
  ];
- assert.ok(perception.validateFrame(f).some(message=>message.includes('ровно в один сектор')));
+ assert.ok(perception.validateFrame(f).some(message=>message.includes('перекрывающиеся угловые интервалы')));
 });
 
 test('a zero-degree vertical LiDAR FOV remains a scan-plane-only ray declaration',()=>{
@@ -158,4 +158,31 @@ test('full 360 by 180 degree FOV accepts wrapped horizontal boundaries but rejec
  const vertical=frame(ray({azimuthDeg:0,elevationDeg:90}));
  vertical.coverage.sensorModels[0].fieldOfView={horizontalDeg:360,verticalDeg:180};
  assert.ok(perception.validateFrame(vertical).some(message=>message.includes('вертикальный луч')));
+});
+
+test('a ray uncertainty interval crossing adjacent sectors requires both sectors to declare the LiDAR',()=>{
+ const f=frame(ray({azimuthDeg:180,rangeM:30}));
+ f.coverage.sensorModels[0].fieldOfView.horizontalDeg=360;
+ f.coverage.sectors=[
+  {startDeg:0,endDeg:180,minRangeM:0.2,maxRangeM:60,source:'lidar',sensorIds:['front-lidar'],timestamp:f.timestamp,health:'healthy',occluded:false},
+  {startDeg:180,endDeg:360,minRangeM:0.2,maxRangeM:60,source:'lidar',sensorIds:['front-lidar'],timestamp:f.timestamp,health:'healthy',occluded:false}
+ ];
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const result=perception.assessLidarRayEvidence(f);
+ assert.ok(result.rays[0].sectorAngularMarginDeg>0);
+ assert.ok(result.rays[0].rearAxleRangeIntervalM[1]<60);
+
+ const missingLink=frame(ray({azimuthDeg:180,rangeM:30}));
+ missingLink.coverage.sensorModels[0].fieldOfView.horizontalDeg=360;
+ missingLink.coverage.sensorModels.push({
+  ...missingLink.coverage.sensorModels[0],id:'rear-lidar',
+  extrinsics:{...missingLink.coverage.sensorModels[0].extrinsics,
+   position:{x:-2.1,y:0,z:2.4},orientation:{yawDeg:180,pitchDeg:0,rollDeg:0}},
+  calibration:{id:'ray-test-rear',method:'synthetic-test-fixture',status:'declared'}
+ });
+ missingLink.coverage.sectors=[
+  {startDeg:0,endDeg:180,minRangeM:0.2,maxRangeM:60,source:'lidar',sensorIds:['front-lidar'],timestamp:missingLink.timestamp,health:'healthy',occluded:false},
+  {startDeg:180,endDeg:360,minRangeM:0.2,maxRangeM:60,source:'lidar',sensorIds:['rear-lidar'],timestamp:missingLink.timestamp,health:'healthy',occluded:false}
+ ];
+ assert.ok(perception.validateFrame(missingLink).some(message=>message.includes('не связан с этим LiDAR')));
 });
