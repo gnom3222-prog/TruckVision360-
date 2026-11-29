@@ -1167,6 +1167,28 @@ test('start-action evidence compares axle scrub per axle without changing the ca
  assert.equal(result.scoreDelta,1);
 });
 
+test('scrub comparison stays not-assessed when either candidate is incomplete',()=>{
+ const base={pathLength:10,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0};
+ const selected={
+  cost:10,initialGear:1,firstTurn:'left',firstTurnGear:1,tractorYawDirection:'left',
+  scoreComponents:{...base},
+  axleScrubExposure:{status:'complete',includedInCandidateCost:false,
+   cumulativeAbsoluteLateralTravelByAxle:[1,1,1]}
+ };
+ const alternative={
+  cost:11,initialGear:-1,firstTurn:'right',firstTurnGear:-1,tractorYawDirection:'left',
+  scoreComponents:{pathLength:11,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0},
+  axleScrubExposure:{status:'incomplete',includedInCandidateCost:false}
+ };
+ const result=planner.explainStartActionComparison([selected,alternative],0);
+ assert.equal(result.ok,true);
+ assert.equal(result.axleScrubExposureComparison.status,'not-assessed');
+ assert.equal(result.axleScrubExposureComparison.selectedStatus,'complete');
+ assert.equal(result.axleScrubExposureComparison.alternativeStatus,'incomplete');
+ assert.equal(result.axleScrubExposureComparison.includedInCandidateCost,false);
+ assert.equal(result.axleScrubExposureComparison.alternativeMinusSelectedByAxle,undefined);
+});
+
 test('multi-start planner rejects an invalid per-candidate expansion budget',()=>{
  const result=planner.planAlternatives({
   start:{x:0,y:0,psi:0,psiT:0},goal:{x:2,y:0},
