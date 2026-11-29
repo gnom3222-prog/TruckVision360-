@@ -2958,6 +2958,18 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
  parameterSensitivity.status==='not-varied'?
  ' Неопределённости физических размеров не заданы (нулевые допуски означают «не оценивалось», а не доказанную точность).':
  ' Устойчивость к диапазонам физических размеров не подтверждена.';
+const parameterAxleScrub=parameterSensitivity.axleScrubSensitivity||{};
+const parameterAxleScrubRanges=(parameterAxleScrub.perAxle||[]).map(axle=>
+ axle&&axle.status==='sampled'&&Number.isFinite(axle.minimum)&&Number.isFinite(axle.maximum)?
+  'ось '+axle.axleIndex+' '+axle.minimum.toFixed(2)+'–'+axle.maximum.toFixed(2)+' м':
+  'ось '+(axle?.axleIndex??'?')+' не оценена'
+).join('; ');
+const parameterAxleScrubNote=parameterAxleScrub.status==='sampled-envelope-complete'?
+ ' Диапазон геометрического бокового proxy по конечным сценариям физических размеров для повторно оптимизированных маршрутов с тем же первым действием: '+parameterAxleScrubRanges+'. Последующие участки маршрутов могли различаться; это не непрерывная граница и не измерение скольжения шин.':
+ parameterAxleScrub.status==='partial'?
+ ' Диапазон бокового proxy по физическим сценариям оценён частично: '+parameterAxleScrubRanges+'. Неполные сценарии не заменялись нулём.':
+ parameterAxleScrub.status==='not-assessed'?
+ ' Диапазон бокового proxy по физическим сценариям не оценён; отсутствующие результаты не считаются нулевыми.':'';
  const poseSensitivityNote=poseSensitivity.ok?
   ' Исходная поза повторно интегрирована для номинала и 16 угловых сочетаний X/Y и курсов тягача/полуприцепа; минимальная комбинированная нижняя оценка зазора '+(Number.isFinite(poseSensitivity.minimumClearanceLowerBound)?poseSensitivity.minimumClearanceLowerBound.toFixed(2)+' м':'не определена')+'; проверены контуры и колёса на расширенных геометрических границах. Это конечная проверка фиксированных команд, не непрерывная граница и не повторная оптимизация стороны.':
   ' Неопределённость исходной позы не оценена: задайте положительные допуски X/Y и курсов тягача/полуприцепа; до этого виртуальный автопроезд заблокирован.';
@@ -2979,7 +2991,7 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
    zeroDistanceAngleText+'; непрерывный максимум между точками не подтверждён';
   $('routeAdvice').textContent=
    'Начало манёвра: '+gearText+'; первое рулевое действие: '+firstTurnText+
-   '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+recommendationNote+selectionEvidenceText+axleScrubEvidenceText+sensitivityNote+parameterNote+' Маршрут до точки ('+
+   '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+recommendationNote+selectionEvidenceText+axleScrubEvidenceText+sensitivityNote+parameterNote+parameterAxleScrubNote+' Маршрут до точки ('
    gx.toFixed(1)+', '+gy.toFixed(1)+') м; длина '+m.length.toFixed(1)+
    ' м; переключений передачи: '+m.gearChanges+'; изменений руля: '+m.steeringChanges+
    '; задний ход: '+m.reverseDistance.toFixed(1)+' м. Заданный конечный курс '+headingDegrees.toFixed(0)+
@@ -3032,7 +3044,7 @@ const parameterNote=stableParameterStatuses.includes(parameterSensitivity.status
    level:m.level,
    start:startActionText,
    turn:firstTurnText,
-   reasons:m.reasons.slice(0,4).join('; ')+'. Пиковый угол сочленения '+m.maxBeta.toFixed(1)+'°. '+clearanceText+selectionEvidenceText+axleScrubEvidenceText,
+   reasons:m.reasons.slice(0,4).join('; ')+'. Пиковый угол сочленения '+m.maxBeta.toFixed(1)+'°. '+clearanceText+selectionEvidenceText+axleScrubEvidenceText+parameterAxleScrubNote,
    check:confidenceText+geometryNote+parameterNote+poseRecommendationNote+jointCoverageNote+' Это учебный расчёт виртуальной модели, не гарантия безопасности.'
   });
   const axleScrubSummaryText=m.axleScrubIntegratedExposureComplete===true&&
