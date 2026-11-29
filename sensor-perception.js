@@ -159,7 +159,7 @@
          !finite(scanModel.minAngularVelocityDegPerSec)||scanModel.minAngularVelocityDegPerSec<0.01||
          !finite(scanModel.maxAngularVelocityDegPerSec)||scanModel.maxAngularVelocityDegPerSec<=scanModel.minAngularVelocityDegPerSec||scanModel.maxAngularVelocityDegPerSec>100000||
          scanModel.status!=='declared'||!['manufacturer-spec','measured'].includes(scanModel.source)){
-       errors.push(p+'.sensorId.scanModel должен объявлять горизонтальную модель, допустимые угловые промежутки, направление вращения, временные пределы скана/импульса/возраста и диапазон угловой скорости, источник и status=declared.');
+       errors.push(p+'.sensorId.scanModel должен объявлять горизонтальную модель, допустимые угловые промежутки, направление вращения, временные пределы скана/импульса/межсканового промежутка/возраста и диапазон угловой скорости, источник и status=declared.');
       }
      }
      if(!hasScanId||!hasScanPlaneId){
