@@ -600,8 +600,14 @@ self.addEventListener('message',event=>{
    result.jointUncertaintyCoverage.recommendationStability=result.jointRecommendationSensitivity;
   }
   if(Array.isArray(result.candidateRoutes)){
+   const jointRecommendationSummary={
+    status:result.jointRecommendationSensitivity?.status||'not-assessed',
+    stable:result.jointRecommendationSensitivity?.stable??false,
+    reason:result.jointRecommendationSensitivity?.reason||null,
+    note:result.jointRecommendationSensitivity?.note||'Совместное сравнение первых действий не подтверждено.'
+   };
    result.candidateRoutes=result.candidateRoutes.map(candidate=>candidate?{
-    ...candidate,jointRecommendationSensitivity:result.jointRecommendationSensitivity
+    ...candidate,jointRecommendationSensitivity:jointRecommendationSummary
    }:candidate);
   }
   const poseRecommendationResolved=result.recommendationPoseSensitivity?.ok===true&&
