@@ -666,10 +666,7 @@
    const fullCircle=fov>=359.999;
    const tolerance=model.angularDedupToleranceDeg;
    const pulses=[...scan.pulses.values()].sort((a,b)=>a.timestamp-b.timestamp);
-   let angles=pulses.map(ray=>fullCircle?
-    ((ray.azimuthDeg%360)+360)%360:
-    normalizeScanAzimuthDeg(ray.azimuthDeg)
-   ).sort((a,b)=>a-b);
+   let angles=pulses.map(ray=>normalizeScanAzimuthDeg(ray.azimuthDeg)).sort((a,b)=>a-b);
    const uniqueAngles=[];
    let duplicateAnglePulseCount=0;
    for(const angle of angles){
