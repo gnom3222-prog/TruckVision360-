@@ -1834,7 +1834,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     reason:'invalid-spacing-uncertainty-bound',
     includedInCandidateCost:false
    };
-  }else if(selectedSpacing.status==='missing'||alternativeSpacing.status==='missing'){
+  }else if(['missing','unavailable'].includes(selectedSpacing.status)||['missing','unavailable'].includes(alternativeSpacing.status)){
    spacingUncertaintyComparison={
     status:'not-assessed',
     reason:'spacing-uncertainty-bound-missing',
