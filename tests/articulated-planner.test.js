@@ -1102,6 +1102,9 @@ test('multi-start planner searches a free route and four constrained first actio
  assert.ok(result.candidateSummaries.some(candidate=>candidate.label==='вперёд, руль влево'),
   'the matching constrained forward-left route should be found');
  assert.ok(result.candidateSummaries.every(candidate=>Number.isFinite(candidate.cost)));
+ assert.ok(result.candidateSummaries.every(candidate=>
+  candidate.axleScrubExposure&&candidate.axleScrubExposure.includedInCandidateCost===false
+ ));
  assert.ok(result.candidateSummaries.every(candidate=>candidate.steeringWheelDirection===candidate.firstTurn));
  assert.ok(Array.isArray(result.candidateRoutes),'all successful or ambiguous searches must retain candidate trajectories for pose screening');
  assert.equal(result.candidateRoutes.length,result.candidatesFound);
@@ -1124,6 +1127,7 @@ test('multi-start planner searches a free route and four constrained first actio
   assert.ok(['single-candidate','preferred'].includes(result.status));
   assert.ok(result.states.length>1);
   assert.ok(result.recommendation);
+  assert.ok(result.recommendationEvidence?.axleScrubExposureComparison);
   assert.equal(result.trajectoryClearance.parts.length,3);
  }else{
   assert.equal(result.reason,'ambiguous-start');
