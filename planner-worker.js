@@ -210,7 +210,7 @@ self.addEventListener('message',event=>{
   const validJointReplayBudget=Number.isInteger(maxJointUncertaintyReplayStates)&&
    maxJointUncertaintyReplayStates>=1&&maxJointUncertaintyReplayStates<=1000000;
   const plannedCrossProductScenarioCount=geometryScenarios.length*jointPoseScenarioCount;
-  const estimatedJointReplayStates=routeEntries.reduce((sum,entry)=>
+  let estimatedJointReplayStates=routeEntries.reduce((sum,entry)=>
    sum+entry.states.length*plannedCrossProductScenarioCount,0);
   const baseJointCoverage={
    activeParameterCount,parameterScenarioCount,poseScenarioCount,
@@ -700,7 +700,7 @@ self.addEventListener('message',event=>{
    const scenarioResults=[],changedScenarios=[],ambiguousScenarios=[],noFeasibleScenarios=[],incompleteScenarios=[];
    let completedScenarioCount=0,attemptedCandidateSearches=0,completedCandidateSearches=0,totalExpanded=0;
    let feasibleCandidateCount=0,anySingleCandidate=false,nominalAction=null;
-   let nominalComparisonStatus=null,stopped=false;
+   let nominalComparisonStatus=null,nominalReplannedCandidate=null,stopped=false;
    const requiredGoalOptions={
     positionTolerance:options.positionTolerance,
     headingTolerance:options.headingTolerance,
@@ -838,9 +838,8 @@ self.addEventListener('message',event=>{
        break;
       }
       if(bodyLowerBound<requiredClearance-1e-9)continue;
-      let wheelLowerBound=Infinity;
+      let wheelLowerBound=Infinity,wheelClearance=null;
       if(poseObstacles.length){
-       let wheelClearance;
        try{
         wheelClearance=self.TruckVisionPlanner.analyzeWheelTrajectoryClearance(
          candidate.states,poseObstacles,scenarioParams,{requireMeasuredTrackBounds:true}
@@ -887,7 +886,12 @@ self.addEventListener('message',event=>{
        index:candidate.index??assessedCandidates.length,
        label:candidate.label||'вариант '+(assessedCandidates.length+1),
        cost:candidate.cost,
-       states:candidate.states
+       states:candidate.states,
+       metrics:candidate.metrics||null,
+       trajectoryClearance,
+       wheelClearance,
+       minimumBodyClearanceLowerBound:bodyLowerBound,
+       minimumWheelClearanceLowerBound:Number.isFinite(wheelLowerBound)?wheelLowerBound:null
       });
      }
      if(scenarioIncomplete){
@@ -952,6 +956,21 @@ self.addEventListener('message',event=>{
      if(geometryIndex===0&&poseIndex===0){
       nominalAction=action;
       nominalComparisonStatus=comparison.status||null;
+      const bestIndex=comparison.bestCandidate?.index;
+      const bestCandidate=Number.isInteger(bestIndex)?assessedCandidates[bestIndex]:null;
+      if(bestCandidate&&comparison.status==='preferred'&&action){
+       nominalReplannedCandidate={
+        ...bestCandidate,
+        recommendation:action,
+        comparison:{
+         ok:true,status:comparison.status,
+         candidatesCompared:comparison.candidatesCompared||assessedCandidates.length,
+         ambiguousFields:comparison.ambiguousFields||[],
+         bestCandidate:comparison.bestCandidate,
+         comparableAlternatives:comparison.comparableAlternatives||[]
+        }
+       };
+      }
      }
      if(action&&nominalAction&&!sameAction(nominalAction,action)){
       changedScenarios.push({
@@ -965,6 +984,8 @@ self.addEventListener('message',event=>{
       feasibleCandidateCount:assessedCandidates.length,
       candidatesCompared:comparison.candidatesCompared||assessedCandidates.length,
       expanded:scenarioExpanded,action,
+      bestCandidateIndex:comparison.bestCandidate?.index??null,
+      bestCandidateLabel:comparison.bestCandidate?.label||null,
       ambiguousFields:comparison.ambiguousFields||[],
       minimumBodyClearanceLowerBound:Number.isFinite(scenarioMinimumBodyClearance)?scenarioMinimumBodyClearance:null,
       minimumWheelClearanceLowerBound:Number.isFinite(scenarioMinimumWheelClearance)?scenarioMinimumWheelClearance:null,
@@ -1027,11 +1048,108 @@ self.addEventListener('message',event=>{
     replanningComplete,model:'scenario-wise-A*-candidate-search',
     continuousBoundVerified:false,globalOptimalityVerified:false,
     changedScenarios,ambiguousScenarios,noFeasibleScenarios,incompleteScenarios,
-    scenarioResults,
+    scenarioResults,nominalReplannedCandidate,
     note:note+' Бюджет ограничивает число расширений; неполный поиск не трактуется как отсутствие маршрута.'
    };
   };
   result.jointReplanSensitivity=runJointScenarioReplanning();
+  const nominalReplannedCandidate=result.jointReplanSensitivity?.nominalReplannedCandidate||null;
+  if(result.jointReplanSensitivity&&Object.prototype.hasOwnProperty.call(result.jointReplanSensitivity,'nominalReplannedCandidate')){
+   delete result.jointReplanSensitivity.nominalReplannedCandidate;
+  }
+  if(result.jointReplanSensitivity?.status==='stable-across-sampled-joint-reoptimized-scenarios'&&
+     nominalReplannedCandidate&&Array.isArray(nominalReplannedCandidate.states)&&
+     nominalReplannedCandidate.states.length>=2){
+   const nominalPoseScreen=assessPose(nominalReplannedCandidate.states);
+   const replannedCandidate={
+    ...nominalReplannedCandidate,
+    initialPoseSensitivity:nominalPoseScreen,
+    jointReplanSensitivity:{
+     status:result.jointReplanSensitivity.status,
+     stable:true,recommendation:result.jointReplanSensitivity.recommendation,
+     note:result.jointReplanSensitivity.note
+    }
+   };
+   estimatedJointReplayStates+=replannedCandidate.states.length*plannedCrossProductScenarioCount;
+   baseJointCoverage.estimatedReplayStates=estimatedJointReplayStates;
+   baseJointCoverage.routeCount=routeEntries.length+1;
+   const nominalRouteReplay=runJointReplayForRoute({
+    candidate:replannedCandidate,states:replannedCandidate.states,
+    selected:true,key:'joint-replanned-nominal-route'
+   });
+   replannedCandidate.jointUncertaintyCoverage=nominalRouteReplay;
+   const replaySummary={
+    status:nominalRouteReplay.status||'not-evaluated',
+    evaluated:nominalRouteReplay.evaluated===true,
+    passed:nominalRouteReplay.passed===true,
+    completedCrossProductScenarioCount:nominalRouteReplay.completedCrossProductScenarioCount||0,
+    plannedCrossProductScenarioCount,
+    minimumClearanceLowerBound:nominalRouteReplay.minimumClearanceLowerBound??null,
+    minimumBodyClearanceLowerBound:nominalRouteReplay.minimumBodyClearanceLowerBound??null,
+    minimumWheelClearanceLowerBound:nominalRouteReplay.minimumWheelClearanceLowerBound??null,
+    maximumArticulationDegrees:nominalRouteReplay.maximumArticulationDegrees??null
+   };
+   result.jointReplanSensitivity.nominalRouteReplay=replaySummary;
+   if(nominalPoseScreen.ok===true&&nominalRouteReplay.evaluated===true&&nominalRouteReplay.passed===true){
+    const fixedCandidateSensitivity=result.jointRecommendationSensitivity||null;
+    result.fixedCandidateJointRecommendationSensitivity=fixedCandidateSensitivity;
+    result.jointRecommendationSensitivity={
+     ok:true,status:'stable-across-sampled-joint-geometry-pose-recommendations',
+     stable:true,recommendation:nominalReplannedCandidate.recommendation,
+     geometryScenarioCount:geometryScenarios.length,
+     poseScenarioCountPerGeometry:jointPoseScenarioCount,
+     combinedScenarioCount:result.jointReplanSensitivity.completedScenarioCount||0,
+     candidatesCompared:nominalReplannedCandidate.comparison?.candidatesCompared||0,
+     geometryComparisons:[],scenarioWinners:[],changedScenarios:[],ambiguousScenarios:[],
+     note:'После отдельной повторной оптимизации каждого совместного сценария одно и то же первое действие осталось предпочтительным. Фиксированный номинальный маршрут ниже отдельно повторно интегрирован во всех сочетаниях геометрии и исходной позы. Предыдущее сравнение фиксированных кандидатов сохранено отдельно; результат остаётся конечным эвристическим screening, не глобальным оптимумом и не доказательством безопасности.'
+    };
+    result.recommendationPoseSensitivity={
+     ok:true,status:'joint-replanned',stable:true,
+     recommendation:nominalReplannedCandidate.recommendation,
+     note:'Номинальная переоптимизированная траектория отдельно проверена как фиксированная последовательность управления.'
+    };
+    result.states=replannedCandidate.states;
+    result.ok=true;
+    delete result.reason;
+    result.recommendation=nominalReplannedCandidate.recommendation;
+    result.recommendationComparison=nominalReplannedCandidate.comparison;
+    result.initialPoseSensitivity=nominalPoseScreen;
+    result.jointUncertaintyCoverage=nominalRouteReplay;
+    result.trajectoryClearance=nominalReplannedCandidate.trajectoryClearance||null;
+    result.minimumClearanceLowerBound=nominalRouteReplay.minimumClearanceLowerBound??null;
+    result.sweptClearanceDetail=nominalReplannedCandidate.trajectoryClearance?.limitingDetail||null;
+    result.length=replannedCandidate.states.slice(1).reduce((sum,state,index)=>{
+     const previous=replannedCandidate.states[index];
+     const step=Number(state.stepDistance);
+     return sum+(Number.isFinite(step)&&step>=0?step:Math.hypot(state.x-previous.x,state.y-previous.y));
+    },0);
+    result.candidatesFound=nominalReplannedCandidate.comparison?.candidatesCompared||0;
+    result.candidatesAttempted=5;
+    result.selectedCandidate=0;
+    result.candidateRoutes=[replannedCandidate];
+    result.conservativeCandidateRoutes=[];
+    result.jointReplannedRoute={
+     integrated:true,source:'nominal-geometry-nominal-pose-replan',
+     stateCount:replannedCandidate.states.length,
+     cost:replannedCandidate.cost,
+     recommendation:replannedCandidate.recommendation,
+     fixedReplay:replaySummary
+    };
+    result.jointReplanSensitivity.note+=' Номинальная переоптимизированная траектория повторно интегрирована как фиксированная последовательность во всех совместных сценариях и прошла проверку.';
+   }else{
+    result.jointUncertaintyCoverage=nominalRouteReplay;
+    result.jointReplannedRoute={
+     integrated:false,source:'nominal-geometry-nominal-pose-replan',
+     stateCount:replannedCandidate.states.length,
+     cost:replannedCandidate.cost,
+     recommendation:replannedCandidate.recommendation,
+     fixedReplay:replaySummary,
+     reason:nominalPoseScreen.ok!==true?'nominal-initial-pose-screen-failed':
+      'nominal-replanned-route-fixed-replay-not-passed'
+    };
+    result.jointReplanSensitivity.note+=' Номинальная переоптимизированная траектория не была выбрана: её фиксированное повторное воспроизведение по всем сценариям не завершилось успешно.';
+   }
+  }
   const jointReplanSummary={
    status:result.jointReplanSensitivity?.status||'not-assessed',
    stable:result.jointReplanSensitivity?.stable===true,
