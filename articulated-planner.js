@@ -9,6 +9,7 @@
  'use strict';
  const norm=a=>Math.atan2(Math.sin(a),Math.cos(a));
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ const PLANNER_NOMINAL_SPEED_MPS=0.7;
  function goalErrors(q,goal){
   return {
    position:Math.hypot(goal.x-q.x,goal.y-q.y),
@@ -1729,15 +1730,13 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   };
  }
 
- function scoreCandidateRoute(route){
+ function scoreCandidateRoute(route,params){
   const states=route.states;
   let pathLength=0,gearChanges=0;
   let previousGear=(states[1]?.gear??1)<0?-1:1;
   for(let i=1;i<states.length;i++){
-   if(i>0){
-    const previous=states[i-1],current=states[i];
-    pathLength+=routeSegmentDistance(previous,current,i,'candidate route scoring').distance;
-   }
+   const previous=states[i-1],current=states[i];
+   pathLength+=routeSegmentDistance(previous,current,i,'candidate route scoring').distance;
    if(i>1){
     const gear=(states[i].gear??previousGear)<0?-1:1;
     if(gear!==previousGear)gearChanges++;
@@ -1752,11 +1751,78 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const articulationPenalty=Math.max(0,peak.maxAngleDegrees-20)*0.02;
   const clearancePenalty=Number.isFinite(clearanceMargin)?
    0.20/Math.max(0.05,clearanceMargin+0.05):0;
+  let axleScrubExposure={status:'not-assessed',reason:'physics-diagnostic-unavailable'};
+  if(rootPhysics&&typeof rootPhysics.trailerAxleScrubExposure==='function'&&params){
+   try{
+    const diagnostic=rootPhysics.trailerAxleScrubExposure(states,params,PLANNER_NOMINAL_SPEED_MPS);
+    const byAxle=diagnostic.cumulativeAbsoluteLateralTravelByAxle;
+    const maxVelocityByAxle=diagnostic.maxAbsLateralVelocityByAxle;
+    const complete=diagnostic.integratedExposureComplete===true&&
+     Array.isArray(byAxle)&&byAxle.length===3&&byAxle.every(Number.isFinite)&&
+     Array.isArray(maxVelocityByAxle)&&maxVelocityByAxle.length===3&&maxVelocityByAxle.every(Number.isFinite);
+    axleScrubExposure=complete?{
+     status:'complete',
+     model:diagnostic.model,
+     integration:diagnostic.integration,
+     distanceMethod:diagnostic.distanceMethod,
+     totalAbsoluteLateralTravel:diagnostic.totalAbsoluteLateralTravel,
+     cumulativeAbsoluteLateralTravelByAxle:byAxle.slice(),
+     maxAbsLateralVelocityByAxle:maxVelocityByAxle.slice(),
+     cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:
+      Array.isArray(diagnostic.cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle)?
+       diagnostic.cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle.slice():null,
+     spacingUncertaintyStatus:diagnostic.spacingUncertaintyStatus,
+     uncertaintyScope:diagnostic.uncertaintyScope,
+     includedInCandidateCost:false
+    }:{
+     status:'incomplete',
+     segmentsWithKinematicEstimate:diagnostic.segmentsWithKinematicEstimate,
+     segmentsWithoutKinematicEstimate:diagnostic.segmentsWithoutKinematicEstimate,
+     distanceMethod:diagnostic.distanceMethod,
+     includedInCandidateCost:false
+    };
+   }catch(_){
+    axleScrubExposure={status:'not-assessed',reason:'physics-diagnostic-error',includedInCandidateCost:false};
+   }
+  }
   return {
    cost:pathLength+gearChangePenalty+articulationPenalty+clearancePenalty,
    pathLength,gearChanges,maxArticulationDegrees:peak.maxAngleDegrees,
    minimumClearanceLowerBound:Number.isFinite(clearance)?clearance:null,
-   components:{pathLength,gearChangePenalty,articulationPenalty,clearancePenalty}
+   components:{pathLength,gearChangePenalty,articulationPenalty,clearancePenalty},
+   axleScrubExposure
+  };
+ }
+
+ function compareAxleScrubExposure(selected,alternative){
+  const read=value=>value&&value.status==='complete'&&
+   Array.isArray(value.cumulativeAbsoluteLateralTravelByAxle)&&
+   value.cumulativeAbsoluteLateralTravelByAxle.length===3&&
+   value.cumulativeAbsoluteLateralTravelByAxle.every(Number.isFinite)?
+   value.cumulativeAbsoluteLateralTravelByAxle:null;
+  const selectedByAxle=read(selected?.axleScrubExposure);
+  const alternativeByAxle=read(alternative?.axleScrubExposure);
+  if(!selectedByAxle||!alternativeByAxle){
+   return {
+    status:'not-assessed',
+    selectedStatus:selected?.axleScrubExposure?.status||'missing',
+    alternativeStatus:alternative?.axleScrubExposure?.status||'missing',
+    includedInCandidateCost:false,
+    note:'Для обоих вариантов не подтверждён полный RK4-интеграл бокового перемещения всех трёх осей.'
+   };
+  }
+  const alternativeMinusSelectedByAxle=alternativeByAxle.map((value,index)=>value-selectedByAxle[index]);
+  return {
+   status:'diagnostic-only',
+   selectedByAxle:selectedByAxle.slice(),
+   alternativeByAxle:alternativeByAxle.slice(),
+   alternativeMinusSelectedByAxle,
+   selectedTotal:selectedByAxle.reduce((sum,value)=>sum+value,0),
+   alternativeTotal:alternativeByAxle.reduce((sum,value)=>sum+value,0),
+   alternativeMinusSelectedTotal:alternativeByAxle.reduce((sum,value)=>sum+value,0)-
+    selectedByAxle.reduce((sum,value)=>sum+value,0),
+   includedInCandidateCost:false,
+   note:'Геометрический proxy жёсткой трёхосной группы показан отдельно и не влияет на эвристический балл: вес не откалиброван по реальному прицепу, шинам и подвеске.'
   };
  }
 
@@ -1787,10 +1853,11 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    if(!sameAction(selectedAction,actionOf(candidate)))alternatives.push({index,candidate});
   }
   alternatives.sort((a,b)=>a.candidate.cost-b.candidate.cost||a.index-b.index);
-  const selectedSummary={index:selectedIndex,label:selected.label||'выбранный вариант',cost:selected.cost,action:selectedAction};
+  const selectedSummary={index:selectedIndex,label:selected.label||'выбранный вариант',cost:selected.cost,action:selectedAction,axleScrubExposure:selected.axleScrubExposure||null};
   if(!alternatives.length)return {
    ok:true,status:'no-different-action-alternative',selected:selectedSummary,alternative:null,
-   candidatesCompared:candidates.length,firstTurnDistanceTolerance
+   candidatesCompared:candidates.length,firstTurnDistanceTolerance,
+   axleScrubExposureComparison:{status:'not-compared',reason:'no-different-action-alternative',includedInCandidateCost:false}
   };
   const alternative=alternatives[0];
   if(alternative.candidate.cost<selected.cost-1e-9)return {
@@ -1798,7 +1865,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   };
   const alternativeSummary={
    index:alternative.index,label:alternative.candidate.label||'альтернатива',
-   cost:alternative.candidate.cost,action:actionOf(alternative.candidate)
+   cost:alternative.candidate.cost,action:actionOf(alternative.candidate),
+   axleScrubExposure:alternative.candidate.axleScrubExposure||null
   };
   const keys=['pathLength','gearChangePenalty','articulationPenalty','clearancePenalty'];
   const selectedComponents=selected.scoreComponents,alternativeComponents=alternative.candidate.scoreComponents;
@@ -1807,7 +1875,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    return {
     ok:true,status:'score-breakdown-unavailable',selected:selectedSummary,alternative:alternativeSummary,
     scoreDelta:alternative.candidate.cost-selected.cost,componentDeltas:null,
-    candidatesCompared:candidates.length,firstTurnDistanceTolerance
+    candidatesCompared:candidates.length,firstTurnDistanceTolerance,
+    axleScrubExposureComparison:compareAxleScrubExposure(selected,alternative.candidate)
    };
   }
   const selectedComponentSum=keys.reduce((sum,key)=>sum+selectedComponents[key],0);
@@ -1828,6 +1897,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    scoreDelta,componentDeltas,componentDeltaSum,dominantComponent,
    selectedHasLowerTotalScore:scoreDelta>0,candidatesCompared:candidates.length,
    firstTurnDistanceTolerance,
+   axleScrubExposureComparison:compareAxleScrubExposure(selected,alternative.candidate),
    note:'Разложение показывает арифметический вклад компонентов эвристического балла; оно не доказывает причинность и не является вероятностью безопасности.'
   };
  }
@@ -1886,7 +1956,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     return;
    }
    const recommendation=recommendStart(result.states);
-   const score=scoreCandidateRoute(result);
+   const score=scoreCandidateRoute(result,options.params);
    candidates.push({states:result.states,cost:score.cost,label,route:result,recommendation,score});
   }
   attempt('свободный поиск',null,1);
@@ -1912,7 +1982,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      gearChanges:candidate.score.gearChanges,
      maxArticulationDegrees:candidate.score.maxArticulationDegrees,
      minimumClearanceLowerBound:candidate.score.minimumClearanceLowerBound,
-     scoreComponents:candidate.score.components
+     scoreComponents:candidate.score.components,
+     axleScrubExposure:candidate.score.axleScrubExposure
     })),
     failures,incompleteActions,recommendation:null,
     note:'Не все четыре ограниченных начальных действия были исследованы до исчерпания поискового фронтира; рекомендация заблокирована.'
