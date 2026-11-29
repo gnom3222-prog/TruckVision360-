@@ -235,7 +235,7 @@ test('live perception frame enters the scene and triggers whole-vehicle collisio
   frameId:'smoke-perception-001',
   timestamp:Date.now(),
   coordinateFrame:'vehicle-local',
-  vehiclePose:{x:0,y:0,heading:0},
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'obstacle-at-tractor',
    type:'pallet',
@@ -261,7 +261,7 @@ test('expired live perception stays fail-closed and never falls back to demonstr
  const simulator=bootSimulator({now,trackWorker:true});
  const frame={
   frameId:'live-stale-guard-001',timestamp:now,
-  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0},
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'live-obstacle',type:'pallet',pose:{x:0,y:0,heading:0},
    dimensions:{length:2,width:2},confidence:0.99,source:'fused'
@@ -300,7 +300,7 @@ test('live perception refuses a fresh frame without explicit full sensor coverag
  const simulator=bootSimulator({now,trackWorker:true,injectCoverage:false});
  const result=simulator.windowObject.TruckVisionSetPerceptionFrame({
   frameId:'missing-coverage-001',timestamp:now,
-  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0},objects:[]
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},objects:[]
  });
  assert.equal(result.ok,false);
  assert.ok(result.errors.some(message=>message.includes('coverage')));
@@ -315,7 +315,7 @@ test('the first invalid live perception frame disables demo fallback and blocks 
  const simulator=bootSimulator({now,trackWorker:true});
  const rejected=simulator.windowObject.TruckVisionSetPerceptionFrame({
   frameId:'invalid-live-frame-001',timestamp:now,
-  coordinateFrame:'map',vehiclePose:{x:0,y:0,heading:0},objects:[]
+  coordinateFrame:'map',vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},objects:[]
  });
  assert.equal(rejected.ok,false);
  assert.match(simulator.elements.perceptionStatus.textContent,/Кадр отклонён/);
@@ -329,7 +329,7 @@ test('the first invalid live perception frame disables demo fallback and blocks 
  simulator.setNow(freshNow);
  const recovered=simulator.windowObject.TruckVisionSetPerceptionFrame({
   frameId:'valid-live-frame-001',timestamp:freshNow,
-  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0},objects:[]
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},objects:[]
  });
  assert.equal(recovered.ok,true);
  assert.match(simulator.elements.cockpitStatus.textContent,/Датчики передали 0 объектов/);
@@ -1342,7 +1342,7 @@ test('simulator applies measured mirror geometry and reports a mirror-side obsta
   frameId:'mirror-calibration-smoke',
   timestamp:Date.now(),
   coordinateFrame:'vehicle-local',
-  vehiclePose:{x:0,y:0,heading:0},
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'left-mirror-post',type:'post',
    pose:{x:3,y:1.75,heading:0},
@@ -1359,7 +1359,7 @@ test('simulator applies measured mirror geometry and reports a mirror-side obsta
   frameId:'mirror-collision-smoke',
   timestamp:Date.now(),
   coordinateFrame:'vehicle-local',
-  vehiclePose:{x:0,y:0,heading:0},
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'left-mirror-contact',type:'post',
    pose:{x:3,y:1.45,heading:0},
@@ -1444,7 +1444,7 @@ test('route assessment names the individual trailer wheel that limits the swept 
   frameId:'wheel-clearance-smoke-001',
   timestamp:Date.now(),
   coordinateFrame:'vehicle-local',
-  vehiclePose:{x:0,y:0,heading:0},
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'outer-wheel-post',type:'post',
    pose:{x:firstAxle.x,y:1.35,heading:0},
@@ -1559,7 +1559,7 @@ test('simulator collision diagnostics use the current Ackermann steering angle f
  const corner=wheel.polygon[0];
  const frame=windowObject.TruckVisionSetPerceptionFrame({
   frameId:'ackermann-front-wheel-smoke-001',timestamp:Date.now(),
-  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0},
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'steered-front-wheel-post',type:'post',
    pose:{x:corner.x,y:corner.y,heading:0},
@@ -1981,7 +1981,7 @@ test('stale live perception withholds numeric clearance even for known manual ca
 
  const frame={
   frameId:'live-clearance-stale-001',timestamp:now,
-  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0},objects:[]
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},objects:[]
  };
  assert.equal(windowObject.TruckVisionSetPerceptionFrame(frame).ok,true);
  simulator.advanceTime(perception.MAX_AGE_MS+1);
