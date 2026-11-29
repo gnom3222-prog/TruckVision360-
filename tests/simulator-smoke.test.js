@@ -2400,6 +2400,15 @@ test('live route readiness is blocked when required LiDAR sensors are not synchr
  assert.match(elements.perceptionStatus.textContent,/синхронизация LiDAR\/слоёв: inter-sensor-skew-exceeded/);
  assert.match(elements.perceptionStatus.textContent,/верхняя оценка рассогласования датчиков/);
  assert.match(elements.perceptionStatus.textContent,/оценка маршрута заблокирована/);
+ const stream=windowObject.TruckVisionGetPerceptionStreamDiagnostics();
+ assert.equal(stream.frameFresh,true);
+ assert.equal(stream.dataQualityBlocked,true);
+ const poseDiagnostics=windowObject.TruckVisionGetArticulatedPoseDiagnostics();
+ assert.equal(poseDiagnostics.dataQualityBlocked,true);
+ const clearance=windowObject.TruckVisionGetClearanceDiagnostics();
+ assert.equal(clearance.parts.perceptionDataUnavailable,true);
+ assert.equal(Number.isFinite(clearance.parts.nearest.distance),false);
+ assert.match(elements.cockpitStatus.textContent,/числовые зазоры заблокированы/);
  await elements.planRoute.onclick();
  assert.match(elements.routeAdvice.textContent,/Расчёт заблокирован/);
  assert.match(elements.difficultyAdvice.textContent,/не подтверждена/);
