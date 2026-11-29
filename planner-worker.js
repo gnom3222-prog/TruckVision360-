@@ -971,7 +971,7 @@ self.addEventListener('message',event=>{
    }else if(noFeasibleScenarios.length){
     status='no-feasible-candidate-in-joint-replan-scenario';
     reason=status;
-    note='В одном или нескольких совместных сценариях повторный поиск не нашёл кандидат, прошедший зазор, колёсную оболочку и достижение цели.';
+    note='В одном или нескольких совместных сценариях повторный поиск не нашёл кандидат, прошедший зазор, колёсную оболочку, достижение цели и порог угла сочленения ниже '+maxArticulationDegrees+'°.';
    }else if(ambiguousScenarios.length){
     status='ambiguous';
     reason='joint-replan-ambiguous';
