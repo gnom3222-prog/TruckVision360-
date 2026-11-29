@@ -335,6 +335,11 @@ window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary
 window.TruckVisionGetPerceptionStreamDiagnostics=()=>({
  lastUpdateAction:perceptionLastUpdateAction,frameFresh:!perceptionFrameStale&&!!perceptionFrameTimestamp,frameId:perceptionFrameId
 });
+window.TruckVisionGetArticulatedPoseDiagnostics=()=>({
+ simulatedPose:state?{x:state.x,y:state.y,tractorHeading:state.psi,trailerHeading:state.psiT}:null,
+ perceptionReferencePose:perceptionVehiclePose?{...perceptionVehiclePose}:null,
+ frameFresh:!perceptionFrameStale&&!!perceptionFrameTimestamp
+});
 window.TruckVisionClearPerceptionFrame=()=>{
  perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;
  perceptionFrameStale=perceptionModeActive;
