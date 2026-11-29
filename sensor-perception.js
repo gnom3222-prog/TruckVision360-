@@ -145,14 +145,15 @@
    }
    if(sensor&&sensor.source==='lidar'&&finite(ray.azimuthDeg)&&finite(ray.elevationDeg)&&
       finite(ray.angularUncertaintyDeg)&&sensor.fieldOfView){
-    const halfHorizontal=sensor.fieldOfView.horizontalDeg/2;
-    if(Math.abs(ray.azimuthDeg)+ray.angularUncertaintyDeg>halfHorizontal+1e-6){
+    const horizontalFov=sensor.fieldOfView.horizontalDeg;
+    const halfHorizontal=horizontalFov/2;
+    if(horizontalFov<360&&Math.abs(ray.azimuthDeg)+ray.angularUncertaintyDeg>halfHorizontal+1e-6){
      errors.push(p+': угловая граница луча выходит за заявленный горизонтальный FOV LiDAR.');
     }
     const verticalFov=sensor.fieldOfView.verticalDeg;
     const verticalWithin=verticalFov===0?
      Math.abs(ray.elevationDeg)<=ray.angularUncertaintyDeg+1e-6:
-     Math.abs(ray.elevationDeg)+ray.angularUncertaintyDeg<=verticalFov/2+1e-6;
+     (verticalFov===180||Math.abs(ray.elevationDeg)+ray.angularUncertaintyDeg<=verticalFov/2+1e-6);
     if(!verticalWithin){
      errors.push(p+': угловая граница луча выходит за заявленный вертикальный FOV LiDAR.');
     }
@@ -171,18 +172,22 @@
      Math.cos(elevation)*Math.sin(azimuth),
      Math.sin(elevation)
     ]);
-    const bearing=(Math.atan2(direction[1],direction[0])*180/Math.PI+360)%360;
-    const matching=(Array.isArray(coverage.sectors)?coverage.sectors:[]).filter(sector=>
-     sector&&Array.isArray(sector.sensorIds)&&sector.sensorIds.includes(ray.sensorId)&&
-     finite(sector.startDeg)&&finite(sector.endDeg)&&bearing>=sector.startDeg-1e-6&&bearing<sector.endDeg-1e-6
-    );
-    if(matching.length!==1){
-     errors.push(p+': направление луча должно попадать ровно в один сектор, связанный с этим LiDAR; найдено '+matching.length+'.');
-    }else if(finite(ray.rangeM)&&finite(ray.rangeUncertaintyM)){
-     const sector=matching[0];
-     const lower=ray.rangeM-ray.rangeUncertaintyM,upper=ray.rangeM+ray.rangeUncertaintyM;
-     if(lower<sector.minRangeM-1e-6||upper>sector.maxRangeM+1e-6){
-      errors.push(p+': интервал дальности луча выходит за заявленный диапазон сектора.');
+    if(Math.hypot(direction[0],direction[1])<1e-6){
+     errors.push(p+': вертикальный луч не имеет определённого горизонтального направления для секторной карты.');
+    }else{
+     const bearing=(Math.atan2(direction[1],direction[0])*180/Math.PI+360)%360;
+     const matching=(Array.isArray(coverage.sectors)?coverage.sectors:[]).filter(sector=>
+      sector&&Array.isArray(sector.sensorIds)&&sector.sensorIds.includes(ray.sensorId)&&
+      finite(sector.startDeg)&&finite(sector.endDeg)&&bearing>=sector.startDeg-1e-6&&bearing<sector.endDeg-1e-6
+     );
+     if(matching.length!==1){
+      errors.push(p+': направление луча должно попадать ровно в один сектор, связанный с этим LiDAR; найдено '+matching.length+'.');
+     }else if(finite(ray.rangeM)&&finite(ray.rangeUncertaintyM)){
+      const sector=matching[0];
+      const lower=ray.rangeM-ray.rangeUncertaintyM,upper=ray.rangeM+ray.rangeUncertaintyM;
+      if(lower<sector.minRangeM-1e-6||upper>sector.maxRangeM+1e-6){
+       errors.push(p+': интервал дальности луча выходит за заявленный диапазон сектора.');
+      }
      }
     }
    }
