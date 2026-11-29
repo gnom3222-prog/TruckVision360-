@@ -264,6 +264,7 @@ function perceptionScanReadinessBlocker(scanSampling){
   'scan-synchronization-required-scan-stale-or-future':'обязательный скан устарел или имеет недопустимую будущую метку времени',
   'scan-synchronization-inter-sensor-skew-exceeded':'рассогласование времени между LiDAR превышает заявленный предел',
   'scan-synchronization-inter-plane-skew-exceeded':'рассогласование между вертикальными плоскостями превышает заявленный предел',
+  'lidar-multi-sensor-synchronization-not-declared':'для нескольких scan-enabled LiDAR/плоскостей не объявлена общая политика синхронизации',
   'lidar-temporal-inconsistency-or-stale-scan':'обнаружено временное несоответствие или устаревший скан LiDAR',
   'lidar-angular-sampling-incomplete':'угловая выборка LiDAR неполная',
   'lidar-cross-scan-discontinuity':'обнаружен разрыв между последовательными сканами LiDAR'
