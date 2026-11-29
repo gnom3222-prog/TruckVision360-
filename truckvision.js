@@ -421,7 +421,10 @@ window.TruckVisionSetPerceptionFrame=frame=>{
    ' · синхронизация LiDAR/слоёв: '+scanSync.status+'; отсутствует: '+scanSync.missingRequiredPlaneCount+
    '; устарело: '+scanSync.staleRequiredScanCount+
    '; превышение рассогласования датчиков: '+scanSync.interSensorSkewIssueCount+
-   '; плоскостей: '+scanSync.interPlaneSkewIssueCount;
+   '; плоскостей: '+scanSync.interPlaneSkewIssueCount+
+   '; верхняя оценка рассогласования датчиков: '+(Number.isFinite(scanSync.maxInterSensorSkewUpperBoundMsObserved)?scanSync.maxInterSensorSkewUpperBoundMsObserved.toFixed(1)+' мс':'н/д')+
+   '; плоскостей: '+(Number.isFinite(scanSync.maxInterPlaneSkewUpperBoundMsObserved)?scanSync.maxInterPlaneSkewUpperBoundMsObserved.toFixed(1)+' мс':'н/д')+
+   '; верхняя оценка возраста: '+(Number.isFinite(scanSync.maxRequiredScanAgeMsObserved)?scanSync.maxRequiredScanAgeMsObserved.toFixed(1)+' мс':'н/д');
  const scanBlockText=nextScanBlocker?' · оценка маршрута заблокирована: '+nextScanBlocker:'';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
