@@ -152,11 +152,11 @@
          !['increasing','decreasing'].includes(scanModel.rotationDirection)||
          !finite(scanModel.maxScanDurationMs)||scanModel.maxScanDurationMs<1||scanModel.maxScanDurationMs>MAX_AGE_MS||
          !finite(scanModel.maxInterPulseGapMs)||scanModel.maxInterPulseGapMs<1||scanModel.maxInterPulseGapMs>MAX_FUTURE_MS||
-         !finite(scanModel.maxScanAgeMs)||scanModel.maxScanAgeMs<1||scanModel.maxScanAgeMs>MAX_AGE_MS||
+         !finite(scanModel.maxScanAgeMs)||scanModel.maxScanAgeMs<1||scanModel.maxScanAgeMs>MAX_FUTURE_MS||
          !finite(scanModel.minAngularVelocityDegPerSec)||scanModel.minAngularVelocityDegPerSec<0.01||
          !finite(scanModel.maxAngularVelocityDegPerSec)||scanModel.maxAngularVelocityDegPerSec<=scanModel.minAngularVelocityDegPerSec||scanModel.maxAngularVelocityDegPerSec>100000||
          scanModel.status!=='declared'||!['manufacturer-spec','measured'].includes(scanModel.source)){
-       errors.push(p+'.sensorId.scanModel должен объявлять horizontal-sweep, declared-horizontal-fov, maxAngularGapDeg 0,01–45°, minimumAngularSamples 2–8192, angularDedupToleranceDeg 0,001–5°, источник и status=declared.');
+       errors.push(p+'.sensorId.scanModel должен объявлять горизонтальную модель, допустимые угловые промежутки, направление вращения, временные пределы скана/импульса/возраста и диапазон угловой скорости, источник и status=declared.');
       }
      }
      if(!hasScanId||!hasScanPlaneId){
