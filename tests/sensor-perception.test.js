@@ -54,6 +54,19 @@ test('rejects duplicate IDs, invalid confidence and unsupported frame',()=>{
  assert.ok(errors.some(e=>e.includes('повторяется')));
  assert.ok(errors.some(e=>e.includes('confidence')));
 });
+test('accepts adjacent sensor sectors when their union covers the full azimuth',()=>{
+ const timestamp=Date.now();
+ const base=completeCoverage(timestamp).sectors[0];
+ const coverage=completeCoverage(timestamp);
+ coverage.sectors=[0,90,180,270].map((startDeg,index)=>({
+  ...base,startDeg,endDeg:startDeg+90,sensorIds:['sector-'+index]
+ }));
+ assert.deepEqual(perception.validateCoverage(coverage,timestamp),[]);
+ const summary=perception.coverageSummary(coverage);
+ assert.equal(summary.sectorCount,4);
+ assert.equal(summary.declaredMaximumRangeM,60);
+});
+
 test('rejects an angular gap and declared blind zones in sensor coverage',()=>{
  const timestamp=Date.now();
  const gap=completeCoverage(timestamp);
