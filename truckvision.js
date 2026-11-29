@@ -157,6 +157,7 @@ let perceptionFrameId=null;
 let perceptionFrameTimestamp=0;
 let perceptionModeActive=false;
 let perceptionFrameStale=false;
+let perceptionDataQualityBlocked=false,perceptionDataQualityReason='';
 let perceptionCoverageSummary=null,perceptionObjectVisibilitySummary=null;
 let perceptionVehiclePose=null,perceptionSceneSignature='',perceptionLastUpdateAction='none';
 const obstacles=[
@@ -206,6 +207,7 @@ function gateGeometryForPlanner(){
 function sceneObstacles(){
  if(perceptionFrameTimestamp&&Date.now()-perceptionFrameTimestamp>perception.MAX_AGE_MS){
   perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;perceptionFrameStale=true;
+  perceptionDataQualityBlocked=true;perceptionDataQualityReason='Данные датчиков устарели';
  perceptionCoverageSummary=null;perceptionObjectVisibilitySummary=null;perceptionVehiclePose=null;perceptionSceneSignature='';
   updatePerceptionStatus('Данные датчиков устарели. Объекты удалены из активной карты; демонстрационная карта не подставляется. Требуется новый кадр.');
   if(typeof invalidateRouteForSettingsChange==='function')invalidateRouteForSettingsChange();
@@ -329,6 +331,7 @@ function perceptionSceneSignatureFor(obstacles,summary,coverage,scanSampling){
 function rejectPerceptionFrame(errors){
  perceptionModeActive=true;
  perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;perceptionFrameStale=true;
+ perceptionDataQualityBlocked=true;perceptionDataQualityReason='Кадр датчиков отклонён';
  perceptionCoverageSummary=null;perceptionObjectVisibilitySummary=null;perceptionVehiclePose=null;perceptionSceneSignature='';
  perceptionLastUpdateAction='rejected-frame-route-invalidated';
  invalidateRouteForSettingsChange();
@@ -371,6 +374,8 @@ window.TruckVisionSetPerceptionFrame=frame=>{
  perceptionFrameTimestamp=frame.timestamp;
  perceptionModeActive=true;
  perceptionFrameStale=false;
+ perceptionDataQualityBlocked=!!nextScanBlocker;
+ perceptionDataQualityReason=nextScanBlocker||'';
  perceptionCoverageSummary=nextCoverageSummary;
  perceptionObjectVisibilitySummary=nextObjectVisibilitySummary;
  perceptionVehiclePose=nextPose;
@@ -499,16 +504,21 @@ window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary
  stream:{lastUpdateAction:perceptionLastUpdateAction,frameFresh:!perceptionFrameStale&&!!perceptionFrameTimestamp}
 }:null;
 window.TruckVisionGetPerceptionStreamDiagnostics=()=>({
- lastUpdateAction:perceptionLastUpdateAction,frameFresh:!perceptionFrameStale&&!!perceptionFrameTimestamp,frameId:perceptionFrameId
+ lastUpdateAction:perceptionLastUpdateAction,frameFresh:!perceptionFrameStale&&!!perceptionFrameTimestamp,
+ dataQualityBlocked:perceptionDataQualityBlocked,dataQualityReason:perceptionDataQualityReason,
+ frameId:perceptionFrameId
 });
 window.TruckVisionGetArticulatedPoseDiagnostics=()=>({
  simulatedPose:state?{x:state.x,y:state.y,tractorHeading:state.psi,trailerHeading:state.psiT}:null,
  perceptionReferencePose:perceptionVehiclePose?{...perceptionVehiclePose}:null,
- frameFresh:!perceptionFrameStale&&!!perceptionFrameTimestamp
+ frameFresh:!perceptionFrameStale&&!!perceptionFrameTimestamp,
+ dataQualityBlocked:perceptionDataQualityBlocked,dataQualityReason:perceptionDataQualityReason
 });
 window.TruckVisionClearPerceptionFrame=()=>{
  perceptionObstacles=[];perceptionFrameId=null;perceptionFrameTimestamp=0;
  perceptionFrameStale=perceptionModeActive;
+ perceptionDataQualityBlocked=perceptionModeActive;
+ perceptionDataQualityReason=perceptionModeActive?'Кадр датчиков очищен':'';
  perceptionCoverageSummary=null;perceptionObjectVisibilitySummary=null;perceptionVehiclePose=null;perceptionSceneSignature='';
  perceptionLastUpdateAction='explicit-clear-route-invalidated';
  invalidateRouteForSettingsChange();
@@ -999,7 +1009,7 @@ function assessScene(q=state){
   boundedParts=vehicleCollisionParts(q,cfg.vehicleFootprintUncertainty);
  }catch(error){
   calibrationErrors.push(error&&error.message?error.message:String(error));
-  const perceptionDataUnavailable=perceptionModeActive&&perceptionFrameStale;
+  const perceptionDataUnavailable=perceptionModeActive&&(perceptionFrameStale||perceptionDataQualityBlocked);
   return{
    nearest:{distance:NaN,geometryLowerBound:NaN,effectiveDistance:NaN,
     name:perceptionDataUnavailable?'карта LiDAR/камер недоступна':'геометрия колёс не откалибрована',
@@ -1012,7 +1022,7 @@ function assessScene(q=state){
   };
  }
  // A partial set of retained manual objects is not a complete live map: never publish numeric clearance after live data expires.
- const perceptionDataUnavailable=perceptionModeActive&&perceptionFrameStale;
+ const perceptionDataUnavailable=perceptionModeActive&&(perceptionFrameStale||perceptionDataQualityBlocked);
  if(perceptionDataUnavailable){
   let knownCollisionDetail=null;
   if(showObstacles){
@@ -1179,7 +1189,7 @@ function updateAssistant(){
  }
 }
 function sweptClearanceColor(pathIndex,polygons,obstaclePolygons){
- if(perceptionModeActive&&perceptionFrameStale)return 'rgba(145,165,180,0.18)';
+ if(perceptionModeActive&&(perceptionFrameStale||perceptionDataQualityBlocked))return 'rgba(145,165,180,0.18)';
  let nearest=Infinity;
  for(const body of polygons){
   for(const obstacle of obstaclePolygons){
@@ -1564,8 +1574,8 @@ function assessRouteRangeCoverage(path){
   sectorAware:false,continuousSweptVolumeVerified:false,
   note:'Демонстрационный режим не предоставляет аппаратной карты покрытия.'
  };
- if(perceptionFrameStale||!perceptionFrameTimestamp||!perceptionCoverageSummary||!perceptionVehiclePose){
-  return notAssessed('fresh-live-coverage-unavailable');
+ if(perceptionFrameStale||perceptionDataQualityBlocked||!perceptionFrameTimestamp||!perceptionCoverageSummary||!perceptionVehiclePose){
+  return notAssessed(perceptionDataQualityBlocked?'live-scan-data-quality-blocked':'fresh-live-coverage-unavailable');
  }
  const reference=perceptionVehiclePose;
  const sectors=perceptionCoverageSummary.sectors;
@@ -3319,7 +3329,9 @@ function updateReadouts(){
  }
  const cockpitStatus=$('cockpitStatus');
  if(cockpitStatus)cockpitStatus.textContent=perceptionModeActive?
-  (perceptionFrameStale?'Данные датчиков устарели · автопроезд заблокирован':'Датчики передали '+perceptionObstacles.length+' объектов'):
+  (perceptionFrameStale?'Данные датчиков устарели · автопроезд заблокирован':
+   perceptionDataQualityBlocked?'Синхронизация/качество данных датчиков не подтверждены · автопроезд и числовые зазоры заблокированы':
+   'Датчики передали '+perceptionObstacles.length+' объектов'):
   'Система готова · демонстрационный режим';
  const cockpitDifficulty=$('cockpitDifficulty');
  if(cockpitDifficulty)cockpitDifficulty.textContent=$('recommendationLevel')?.textContent||'Не рассчитана';
