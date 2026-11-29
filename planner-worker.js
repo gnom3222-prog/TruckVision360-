@@ -376,12 +376,16 @@ self.addEventListener('message',event=>{
    routeEntries.forEach(entry=>{
     if(entry.candidate)entry.candidate.jointUncertaintyCoverage=result.jointUncertaintyCoverage;
    });
-  }else if(!parameterScenariosComplete||(!result.ok&&routeEntries.length===0)){
+  }else if(!parameterScenariosComplete||
+    (!result.ok&&(result.reason!=='ambiguous-start'||routeEntries.length===0))){
    const unavailable=makeJointNotEvaluated(
-    !parameterScenariosComplete?'parameter-scenarios-incomplete':'candidate-routes-unavailable',
+    !parameterScenariosComplete?'parameter-scenarios-incomplete':
+     result.reason==='ambiguous-start'?'candidate-routes-unavailable':'base-plan-not-successful',
     !parameterScenariosComplete?
      'Совместная проверка не выполнена: набор завершённых геометрических сценариев неполон.':
-     'Совместная проверка не выполнена: нет найденных фиксированных кандидатных траекторий для повторного интегрирования.'
+     result.reason==='ambiguous-start'?
+      'Совместная проверка не выполнена: нет прошедших начальную проверку фиксированных кандидатных траекторий.':
+      'Совместная проверка не выполнена: основной поиск не завершился успешно.'
    );
    result.jointUncertaintyCoverage=unavailable;
    routeEntries.forEach(entry=>{if(entry.candidate)entry.candidate.jointUncertaintyCoverage=unavailable;});
