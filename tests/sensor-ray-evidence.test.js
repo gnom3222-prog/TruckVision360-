@@ -17,6 +17,7 @@ function frame(rayOverrides){
     positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2
    },
    fieldOfView:{horizontalDeg:120,verticalDeg:30},
+   beamModel:{id:'front-lidar-beam',shape:'elliptical-cone',divergenceConvention:'full-angle',horizontalFullAngleDeg:0.2,verticalFullAngleDeg:0.2,source:'manufacturer-spec',status:'declared'},
    calibration:{id:'ray-test',method:'synthetic-test-fixture',status:'declared'}
   }],
   sectors:[{
@@ -40,7 +41,7 @@ function frame(rayOverrides){
 function ray(overrides={}){
  const timestamp=Date.now();
  return {
-  id:'ray-001',sensorId:'front-lidar',timestamp,
+  id:'ray-001',pulseId:'pulse-001',returnIndex:0,returnCount:1,sensorId:'front-lidar',timestamp,
   azimuthDeg:10,elevationDeg:0,rangeM:45,
   rangeUncertaintyM:0.05,angularUncertaintyDeg:0.2,
   returnType:'no-return',measurementStatus:'valid',
@@ -62,6 +63,13 @@ test('valid LiDAR no-return evidence is exposed only as an uncertain centerline,
  assert.equal(result.routeFreeSpaceVerified,false);
  assert.ok(result.rays[0].reportedNoReturnCenterlineEnd.x>result.rays[0].originVehicleLocal.x);
  assert.ok(result.rays[0].angularHalfWidthAtLowerRangeM>0);
+ assert.ok(result.rays[0].beamFootprint.horizontalRadiusAtFarRangeM>0);
+ assert.ok(result.rays[0].beamFootprint.verticalRadiusAtFarRangeM>0);
+ assert.ok(result.rays[0].beamFootprint.conservativeHorizontalEnvelopeHalfWidthAtFarRangeM>result.rays[0].beamFootprint.horizontalRadiusAtFarRangeM);
+ assert.equal(result.rays[0].beamFootprint.status,'declared-not-verified');
+ assert.equal(result.beamFootprintAssessed,true);
+ assert.equal(result.beamEnvelopeVerified,false);
+ assert.equal(result.pulseCount,1);
  assert.ok(result.rays[0].rearAxleRangeIntervalM[0]>result.rays[0].rangeIntervalM[0]);
 });
 
@@ -187,4 +195,54 @@ test('a ray uncertainty interval crossing adjacent sectors requires both sectors
   {startDeg:180,endDeg:360,minRangeM:0.2,maxRangeM:60,source:'lidar',sensorIds:['rear-lidar'],timestamp:missingLink.timestamp,health:'healthy',occluded:false}
  ];
  assert.ok(perception.validateFrame(missingLink).some(message=>message.includes('не связан с этим LiDAR')));
+});
+
+test('LiDAR FOV validation includes extrinsic orientation uncertainty and half beam divergence',()=>{
+ const horizontal=frame(ray({azimuthDeg:59.7}));
+ assert.ok(perception.validateFrame(horizontal).some(message=>message.includes('горизонтальный FOV')&&message.includes('расходимости')));
+ const vertical=frame(ray({elevationDeg:14.7}));
+ assert.ok(perception.validateFrame(vertical).some(message=>message.includes('вертикальный FOV')&&message.includes('расходимости')));
+});
+
+test('multi-return pulse groups require complete ordered returns from one synchronized ray',()=>{
+ const f=frame();
+ const timestamp=f.timestamp;
+ f.coverage.rayEvidence=[
+  ray({id:'pulse-return-near',pulseId:'pulse-multi-1',timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:0,returnCount:2,rangeM:20}),
+  ray({id:'pulse-return-far',pulseId:'pulse-multi-1',timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:1,returnCount:2,rangeM:25})
+ ];
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const result=perception.assessLidarRayEvidence(f);
+ assert.equal(result.pulseCount,1);
+ assert.equal(result.multiReturnPulseCount,1);
+ assert.equal(result.hitRayCount,2);
+ assert.equal(result.noReturnRayCount,0);
+});
+
+test('incomplete, duplicate-index and mixed no-return pulse groups are rejected',()=>{
+ const incomplete=frame(ray({pulseId:'pulse-incomplete',returnIndex:0,returnCount:2}));
+ assert.ok(perception.validateFrame(incomplete).some(message=>message.includes('число записей не совпадает')));
+ const duplicate=frame();
+ const timestamp=duplicate.timestamp;
+ duplicate.coverage.rayEvidence=[
+  ray({id:'pulse-duplicate-a',pulseId:'pulse-duplicate',timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:0,returnCount:2,rangeM:20}),
+  ray({id:'pulse-duplicate-b',pulseId:'pulse-duplicate',timestamp,returnType:'hit',noReturnReason:undefined,returnIndex:0,returnCount:2,rangeM:21})
+ ];
+ assert.ok(perception.validateFrame(duplicate).some(message=>message.includes('returnIndex повторяется')));
+ const mixed=frame();
+ const mixedTimestamp=mixed.timestamp;
+ mixed.coverage.rayEvidence=[
+  ray({id:'pulse-mixed-no-return',pulseId:'pulse-mixed',timestamp:mixedTimestamp,returnType:'no-return',noReturnReason:'valid-no-return',returnIndex:0,returnCount:2}),
+  ray({id:'pulse-mixed-hit',pulseId:'pulse-mixed',timestamp:mixedTimestamp,returnType:'hit',noReturnReason:undefined,returnIndex:1,returnCount:2,rangeM:25})
+ ];
+ assert.ok(perception.validateFrame(mixed).some(message=>message.includes('no-return не может смешиваться')));
+});
+
+test('ray evidence requires an explicit declared LiDAR beam model',()=>{
+ const f=frame(ray());
+ delete f.coverage.sensorModels[0].beamModel;
+ assert.ok(perception.validateFrame(f).some(message=>message.includes('beamModel')));
+ const invalid=frame(ray());
+ invalid.coverage.sensorModels[0].beamModel.horizontalFullAngleDeg=0;
+ assert.ok(perception.validateFrame(invalid).some(message=>message.includes('beamModel')));
 });

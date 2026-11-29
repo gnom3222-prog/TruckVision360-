@@ -13,10 +13,12 @@ function completeCoverage(timestamp){
  const sensorModels=[
   {id:'front-lidar',source:'lidar',timestamp,health:'healthy',
    extrinsics:{referencePoint:'tractor-rear-axle',position:{x:3.2,y:0,z:2.6},orientation:{yawDeg:0,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
-   fieldOfView:{horizontalDeg:120,verticalDeg:30},calibration:{id:'test-front',method:'synthetic-test-fixture',status:'declared'}},
+   fieldOfView:{horizontalDeg:120,verticalDeg:30},beamModel:{id:'test-front-beam',shape:'elliptical-cone',divergenceConvention:'full-angle',horizontalFullAngleDeg:0.2,verticalFullAngleDeg:0.2,source:'manufacturer-spec',status:'declared'},
+   calibration:{id:'test-front',method:'synthetic-test-fixture',status:'declared'}},
   {id:'rear-lidar',source:'lidar',timestamp,health:'healthy',
    extrinsics:{referencePoint:'tractor-rear-axle',position:{x:-2.1,y:0,z:2.4},orientation:{yawDeg:180,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
-   fieldOfView:{horizontalDeg:120,verticalDeg:30},calibration:{id:'test-rear',method:'synthetic-test-fixture',status:'declared'}},
+   fieldOfView:{horizontalDeg:120,verticalDeg:30},beamModel:{id:'test-rear-beam',shape:'elliptical-cone',divergenceConvention:'full-angle',horizontalFullAngleDeg:0.2,verticalFullAngleDeg:0.2,source:'manufacturer-spec',status:'declared'},
+   calibration:{id:'test-rear',method:'synthetic-test-fixture',status:'declared'}},
   {id:'left-camera',source:'camera',timestamp,health:'healthy',
    extrinsics:{referencePoint:'tractor-rear-axle',position:{x:1.2,y:1.1,z:2.8},orientation:{yawDeg:90,pitchDeg:0,rollDeg:0},positionUncertaintyM:0.02,orientationUncertaintyDeg:0.2},
    fieldOfView:{horizontalDeg:100,verticalDeg:60},calibration:{id:'test-left',method:'synthetic-test-fixture',status:'declared'}},
@@ -1953,17 +1955,17 @@ test('simulator trusts stable joint re-optimization when fixed-candidate first a
 });
 
 
-test('PWA v246 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
+test('PWA v247 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(index,/truckvision\.js\?v=20261129-18/);
- assert.match(index,/sensor-perception\.js\?v=20261129-7/);
+ assert.match(index,/truckvision\.js\?v=20261129-20/);
+ assert.match(index,/sensor-perception\.js\?v=20261129-10/);
  assert.match(app,/planner-worker\.js\?v=20261129-6/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v246'/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-18/);
- assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-7/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v247'/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-20/);
+ assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-10/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-6/);
 });
 
@@ -2260,7 +2262,7 @@ test('live perception exposes measured LiDAR ray evidence only as uncertain cent
   objects:[]
  };
  frame.coverage.rayEvidence=[{
-  id:'front-ray-001',sensorId:'front-lidar',timestamp:now,
+  id:'front-ray-001',pulseId:'front-pulse-001',returnIndex:0,returnCount:1,sensorId:'front-lidar',timestamp:now,
   azimuthDeg:5,elevationDeg:0,rangeM:30,
   rangeUncertaintyM:0.05,angularUncertaintyDeg:0.2,
   returnType:'no-return',measurementStatus:'valid',noReturnReason:'valid-no-return'
@@ -2274,10 +2276,28 @@ test('live perception exposes measured LiDAR ray evidence only as uncertain cent
  assert.equal(evidence.freeSpaceAreaVerified,false);
  assert.equal(evidence.routeFreeSpaceVerified,false);
  assert.equal(evidence.rays[0].centerlineOnly,true);
+ assert.equal(evidence.beamFootprintAssessed,true);
+ assert.equal(evidence.beamEnvelopeVerified,false);
+ assert.equal(evidence.pulseCount,1);
+ assert.equal(evidence.multiReturnPulseCount,0);
+ assert.ok(evidence.rays[0].beamFootprint.horizontalRadiusAtFarRangeM>0);
  assert.ok(evidence.rays[0].rearAxleRangeIntervalM[0]>evidence.rays[0].rangeIntervalM[0]);
+ evidence.rays[0].beamFootprint.horizontalRadiusAtFarRangeM=-100;
  evidence.rays[0].rearAxleRangeIntervalM[0]=-100;
  const reread=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
  assert.ok(reread.objectVisibility.lidarRayEvidence.rays[0].rearAxleRangeIntervalM[0]>=0);
- assert.match(elements.perceptionStatus.textContent,/осевые свидетельства/);
+ assert.ok(reread.objectVisibility.lidarRayEvidence.rays[0].beamFootprint.horizontalRadiusAtFarRangeM>0);
+ assert.match(elements.perceptionStatus.textContent,/оболочка пучка рассчитана/);
  assert.match(elements.perceptionStatus.textContent,/свободная площадь не подтверждена/);
+ const model=diagnostics.sensorModels.find(item=>item.id==='front-lidar');
+ model.beamModel.horizontalFullAngleDeg=99;
+ assert.notEqual(windowObject.TruckVisionGetPerceptionCoverageDiagnostics().sensorModels.find(item=>item.id==='front-lidar').beamModel.horizontalFullAngleDeg,99);
+ const nextTimestamp=now+10;
+ const changedFrame={...frame,frameId:'lidar-ray-evidence-002',timestamp:nextTimestamp,coverage:completeCoverage(nextTimestamp)};
+ changedFrame.coverage.sensorModels[0].beamModel.horizontalFullAngleDeg=0.4;
+ changedFrame.coverage.rayEvidence=[{...frame.coverage.rayEvidence[0],timestamp:nextTimestamp}];
+ const changed=windowObject.TruckVisionSetPerceptionFrame(changedFrame);
+ assert.equal(changed.ok,true);
+ assert.equal(changed.routePreserved,false);
+ assert.equal(changed.updateAction,'coverage-or-obstacle-map-changed-route-invalidated');
 });
