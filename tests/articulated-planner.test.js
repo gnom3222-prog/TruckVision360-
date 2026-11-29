@@ -1105,6 +1105,9 @@ test('multi-start planner searches a free route and four constrained first actio
  assert.ok(result.candidateSummaries.every(candidate=>
   candidate.axleScrubExposure&&candidate.axleScrubExposure.includedInCandidateCost===false
  ));
+ assert.ok(result.candidateSummaries.every(candidate=>
+  Math.abs(candidate.cost-Object.values(candidate.scoreComponents).reduce((sum,value)=>sum+value,0))<1e-7
+ ),'the geometric axle scrub diagnostic must not change the existing heuristic cost');
  assert.ok(result.candidateSummaries.every(candidate=>candidate.steeringWheelDirection===candidate.firstTurn));
  assert.ok(Array.isArray(result.candidateRoutes),'all successful or ambiguous searches must retain candidate trajectories for pose screening');
  assert.equal(result.candidateRoutes.length,result.candidatesFound);
