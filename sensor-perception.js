@@ -317,43 +317,61 @@
  }
  function verticalPoseAvailable(vehiclePose){
   return !!vehiclePose&&vehiclePose.verticalDatum==='map-ground'&&
-   [vehiclePose.referenceHeightM,vehiclePose.referenceHeightUncertaintyM,vehiclePose.pitchDeg,
-    vehiclePose.rollDeg,vehiclePose.attitudeUncertaintyDeg].every(finite);
+   [vehiclePose.x,vehiclePose.y,vehiclePose.heading,vehiclePose.referenceHeightM,
+    vehiclePose.referenceHeightUncertaintyM,vehiclePose.pitchDeg,vehiclePose.rollDeg,
+    vehiclePose.attitudeUncertaintyDeg].every(finite);
+ }
+ function vehicleLocalPointToMap(vehiclePose,x,y,mapGroundZ){
+  const rotation=rotationMatrix(vehiclePose.heading,vehiclePose.pitchDeg*Math.PI/180,vehiclePose.rollDeg*Math.PI/180);
+  const verticalCoefficient=rotation[2][2];
+  if(Math.abs(verticalCoefficient)<1e-6)return null;
+  const localZ=(mapGroundZ-vehiclePose.referenceHeightM-rotation[2][0]*x-rotation[2][1]*y)/verticalCoefficient;
+  const offset=multiplyMatrixVector(rotation,[x,y,localZ]);
+  return {x:vehiclePose.x+offset[0],y:vehiclePose.y+offset[1],z:vehiclePose.referenceHeightM+offset[2]};
+ }
+ function sensorPositionInMap(sensor,vehiclePose){
+  const position=sensor.extrinsics.position;
+  const rotation=rotationMatrix(vehiclePose.heading,vehiclePose.pitchDeg*Math.PI/180,vehiclePose.rollDeg*Math.PI/180);
+  const offset=multiplyMatrixVector(rotation,[position.x,position.y,position.z]);
+  return {x:vehiclePose.x+offset[0],y:vehiclePose.y+offset[1],z:vehiclePose.referenceHeightM+offset[2]};
  }
  function assessVerticalFov(sensor,object,vehiclePose){
   if(!verticalPoseAvailable(vehiclePose)||!object.verticalRange) return {
    status:'not-assessed',possible:false,centerWithin:false
   };
-  const position=sensor.extrinsics.position,orientation=sensor.extrinsics.orientation;
-  const bodyRotation=rotationMatrix(0,vehiclePose.pitchDeg*Math.PI/180,vehiclePose.rollDeg*Math.PI/180);
+  const orientation=sensor.extrinsics.orientation;
+  const vehicleRotation=rotationMatrix(vehiclePose.heading,
+   vehiclePose.pitchDeg*Math.PI/180,vehiclePose.rollDeg*Math.PI/180);
   const sensorRotation=rotationMatrix(orientation.yawDeg*Math.PI/180,
    orientation.pitchDeg*Math.PI/180,orientation.rollDeg*Math.PI/180);
-  const combinedRotation=multiplyMatrices(bodyRotation,sensorRotation);
-  const sensorPosition=multiplyMatrixVector(bodyRotation,[position.x,position.y,position.z]);
-  const sensorX=sensorPosition[0],sensorY=sensorPosition[1];
-  const sensorZ=vehiclePose.referenceHeightM+sensorPosition[2];
-  const dx=object.pose.x-sensorX,dy=object.pose.y-sensorY;
-  const distance=Math.hypot(dx,dy);
+  const combinedRotation=multiplyMatrices(vehicleRotation,sensorRotation);
+  const sensorWorld=sensorPositionInMap(sensor,vehiclePose);
+  const range=object.verticalRange;
+  const centerZ=(range.zMin+range.zMax)/2;
+  const targets=[range.zMin,range.zMax].map(z=>vehicleLocalPointToMap(
+   vehiclePose,object.pose.x,object.pose.y,z));
+  const centerTarget=vehicleLocalPointToMap(vehiclePose,object.pose.x,object.pose.y,centerZ);
+  if(targets.some(target=>!target)||!centerTarget)return {
+   status:'not-assessed',possible:false,centerWithin:false
+  };
+  const vectors=targets.map(target=>[
+   target.x-sensorWorld.x,target.y-sensorWorld.y,target.z-sensorWorld.z
+  ]);
+  const angles=vectors.map(vector=>{
+   const local=transposeMultiplyMatrixVector(combinedRotation,vector);
+   return Math.atan2(local[2],Math.hypot(local[0],local[1]))*180/Math.PI;
+  });
+  const centerVector=transposeMultiplyMatrixVector(combinedRotation,[
+   centerTarget.x-sensorWorld.x,centerTarget.y-sensorWorld.y,centerTarget.z-sensorWorld.z
+  ]);
+  const centerAngle=Math.atan2(centerVector[2],Math.hypot(centerVector[0],centerVector[1]))*180/Math.PI;
+  const distance=Math.hypot(centerTarget.x-sensorWorld.x,centerTarget.y-sensorWorld.y);
   if(!Number.isFinite(distance)||distance<1e-6)return {
    status:'not-assessed',possible:false,centerWithin:false
   };
-  const range=object.verticalRange;
   const objectRadius=Math.hypot(object.dimensions.length/2,object.dimensions.width/2);
-  const nearDistance=Math.max(0.001,distance-objectRadius);
-  const farDistance=distance+objectRadius;
-  const angles=[];
-  for(const z of [range.zMin,range.zMax]){
-   for(const horizontalDistance of [nearDistance,farDistance]){
-    const local=transposeMultiplyMatrixVector(combinedRotation,[
-     dx*horizontalDistance/distance,dy*horizontalDistance/distance,z-sensorZ
-    ]);
-    angles.push(Math.atan2(local[2],Math.hypot(local[0],local[1]))*180/Math.PI);
-   }
-  }
-  angles.sort((a,b)=>a-b);
-  const centerZ=(range.zMin+range.zMax)/2;
-  const centerVector=transposeMultiplyMatrixVector(combinedRotation,[dx,dy,centerZ-sensorZ]);
-  const centerAngle=Math.atan2(centerVector[2],Math.hypot(centerVector[0],centerVector[1]))*180/Math.PI;
+  const objectAngularRadius=distance<=objectRadius?90:Math.asin(Math.min(1,objectRadius/distance))*180/Math.PI;
+  const angularRange=[Math.min(...angles)-objectAngularRadius,Math.max(...angles)+objectAngularRadius];
   const combinedPositionUncertainty=sensor.extrinsics.positionUncertaintyM+
    vehiclePose.referenceHeightUncertaintyM+range.uncertainty;
   const positionMargin=distance<=combinedPositionUncertainty?90:
@@ -361,11 +379,11 @@
   const angularMargin=sensor.extrinsics.orientationUncertaintyDeg+
    vehiclePose.attitudeUncertaintyDeg+positionMargin;
   const halfFov=sensor.fieldOfView.verticalDeg/2;
-  const possible=angles[1]>=-halfFov-angularMargin&&angles[0]<=halfFov+angularMargin;
+  const possible=angularRange[1]>=-halfFov-angularMargin&&angularRange[0]<=halfFov+angularMargin;
   const centerWithin=Math.abs(centerAngle)+angularMargin<=halfFov;
   return {
    status:possible?'possible-vertical-fov-overlap':'outside-declared-vertical-fov',
-   possible,centerWithin,verticalAngleRangeDeg:angles,centerAngleDeg:centerAngle,
+   possible,centerWithin,verticalAngleRangeDeg:angularRange,centerAngleDeg:centerAngle,
    angularMarginDeg:angularMargin,halfVerticalFovDeg:halfFov,
    scanPlaneOnly:sensor.fieldOfView.verticalDeg===0
   };
@@ -408,41 +426,42 @@
     const halfFov=sensor.fieldOfView.horizontalDeg/2;
     const possible=Math.abs(bearing)<=halfFov+objectAngularRadius+margin;
     const centerInside=Math.abs(bearing)+margin<=halfFov;
-    const bodyRotation=rotationMatrix(0,
-     verticalPoseAvailable(vehiclePose)?vehiclePose.pitchDeg*Math.PI/180:0,
-     verticalPoseAvailable(vehiclePose)?vehiclePose.rollDeg*Math.PI/180:0);
-    const sensorPosition=multiplyMatrixVector(bodyRotation,[position.x,position.y,position.z]);
-    const sensorPoint={x:sensorPosition[0],y:sensorPosition[1]};
+    const sensorPoint={x:position.x,y:position.y};
     const targetPoint={x:object.pose.x,y:object.pose.y};
     const blockers=[];
     const centerRayOccluders=[];
     const unknownHeightBlockers=[];
-    let sensorZ=null,targetCenterZ=null;
-    if(verticalPoseAvailable(vehiclePose)&&object.verticalRange){
-     sensorZ=vehiclePose.referenceHeightM+sensorPosition[2];
-     targetCenterZ=(object.verticalRange.zMin+object.verticalRange.zMax)/2;
-    }
+    const has3dDatum=verticalPoseAvailable(vehiclePose)&&!!object.verticalRange;
+    const sensorWorld=has3dDatum?sensorPositionInMap(sensor,vehiclePose):null;
+    const targetCenterZ=has3dDatum?(object.verticalRange.zMin+object.verticalRange.zMax)/2:null;
+    const targetWorld=has3dDatum?vehicleLocalPointToMap(vehiclePose,object.pose.x,object.pose.y,targetCenterZ):null;
     if(possible){
      for(const other of objects){
       if(!other||other.id===object.id)continue;
       const polygon=polygons.get(other.id);
       if(!polygon)continue;
-      const parameters=segmentPolygonIntersectionParameters(sensorPoint,targetPoint,polygon);
-      if(!parameters.length)continue;
+      const planarParameters=segmentPolygonIntersectionParameters(sensorPoint,targetPoint,polygon);
+      if(!planarParameters.length)continue;
       blockers.push(other.id);
-      if(sensorZ!==null&&targetCenterZ!==null){
-       const t=parameters[0];
-       const rayZ=sensorZ+(targetCenterZ-sensorZ)*t;
-       if(other.verticalRange){
-        const targetRange=object.verticalRange;
-        const angularUncertainty=(sensor.extrinsics.orientationUncertaintyDeg+
-         vehiclePose.attitudeUncertaintyDeg)*Math.PI/180;
-        const rayUncertainty=sensor.extrinsics.positionUncertaintyM+
-         vehiclePose.referenceHeightUncertaintyM+targetRange.uncertainty*t+
-         angularUncertainty*distance*t;
-        const uncertainty=other.verticalRange.uncertainty+rayUncertainty;
-        if(rayZ>=other.verticalRange.zMin-uncertainty&&rayZ<=other.verticalRange.zMax+uncertainty){
-         centerRayOccluders.push(other.id);
+      if(has3dDatum&&sensorWorld&&targetWorld&&other.verticalRange){
+       const blockerCenterZ=(other.verticalRange.zMin+other.verticalRange.zMax)/2;
+       const mapPolygon=polygon.map(point=>vehicleLocalPointToMap(vehiclePose,point.x,point.y,blockerCenterZ));
+       if(mapPolygon.every(Boolean)){
+        const parameters=segmentPolygonIntersectionParameters(sensorWorld,targetWorld,mapPolygon);
+        if(parameters.length){
+         const t=parameters[0];
+         const rayZ=sensorWorld.z+(targetWorld.z-sensorWorld.z)*t;
+         const targetRange=object.verticalRange;
+         const angularUncertainty=(sensor.extrinsics.orientationUncertaintyDeg+
+          vehiclePose.attitudeUncertaintyDeg)*Math.PI/180;
+         const rayDistance=Math.hypot(targetWorld.x-sensorWorld.x,targetWorld.y-sensorWorld.y);
+         const rayUncertainty=sensor.extrinsics.positionUncertaintyM+
+          vehiclePose.referenceHeightUncertaintyM+targetRange.uncertainty*t+
+          angularUncertainty*rayDistance*t;
+         const uncertainty=other.verticalRange.uncertainty+rayUncertainty;
+         if(rayZ>=other.verticalRange.zMin-uncertainty&&rayZ<=other.verticalRange.zMax+uncertainty){
+          centerRayOccluders.push(other.id);
+         }
         }
        }else{
         unknownHeightBlockers.push(other.id);
