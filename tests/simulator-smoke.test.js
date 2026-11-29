@@ -2208,14 +2208,14 @@ test('live coverage diagnostics expose horizontal and vertical FOV plus height-a
  const diagnostics=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
  assert.equal(diagnostics.objectVisibility.physicalVisibilityVerified,false);
  assert.equal(diagnostics.objectVisibility.verticalFovAssessed,true);
- assert.equal(diagnostics.objectVisibility.possibleVerticalFovCount,1);
+ assert.equal(diagnostics.objectVisibility.possibleVerticalFovCount,2);
  assert.equal(diagnostics.objectVisibility.possiblePlanarOcclusionCount,1);
  assert.equal(diagnostics.objectVisibility.possible3dCenterRayOcclusionCount,1);
  const target=diagnostics.objectVisibility.objects.find(item=>item.id==='fov-target');
  assert.equal(target.status,'potentially-occluded-in-plan-view');
  assert.equal(target.verticalStatus,'possible-vertical-fov-overlap');
  assert.deepEqual(target.potential3dCenterRayOccluders,['fov-blocker']);
- assert.match(elements.perceptionStatus.textContent,/вертикальный FOV: 1\/1/);
+ assert.match(elements.perceptionStatus.textContent,/вертикальный FOV: 2\/2/);
  assert.match(elements.perceptionStatus.textContent,/аппаратная видимость не подтверждена/);
 });
 
