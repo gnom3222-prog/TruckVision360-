@@ -1798,7 +1798,7 @@ async function buildRoute(){
    const action=candidate.recommendation||planner.recommendStart(candidate.states);
    const expected=jointReplanSensitivity.recommendation;
    if(!action||!expected)return false;
-   const fields=['initialGear','firstTurn','firstTurnGear','tractorYawDirection','firstTurnAfterGearChange'];
+   const fields=['initialGear','firstTurn','steeringWheelDirection','firstTurnGear','tractorYawDirection','firstTurnAfterGearChange'];
    if(fields.some(field=>(action[field]??null)!==(expected[field]??null)))return false;
    const actualDistance=Number.isFinite(action.firstTurnDistance)?action.firstTurnDistance:null;
    const expectedDistance=Number.isFinite(expected.firstTurnDistance)?expected.firstTurnDistance:null;
