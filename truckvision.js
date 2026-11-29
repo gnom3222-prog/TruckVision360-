@@ -350,7 +350,7 @@ window.TruckVisionSetPerceptionFrame=frame=>{
   (perceptionObjectVisibilitySummary.verticalFovAssessed?
    ' · вертикальный FOV: '+perceptionObjectVisibilitySummary.possibleVerticalFovCount+'/'+perceptionObjectVisibilitySummary.verticalFovAssessedObjectCount+
    ' объектов имеют возможное пересечение; вне заявленного вертикального FOV: '+perceptionObjectVisibilitySummary.outsideDeclaredVerticalFovCount+
-   ' · 3D-пересечения центрального луча: '+perceptionObjectVisibilitySummary.possible3dCenterRayOcclusionCount:
+   ' · возможные 3D-пересечения центрального луча: '+perceptionObjectVisibilitySummary.possible3dCenterRayOcclusionCount:
    ' · вертикальный FOV не оценён: нет общего высотного датума/измеренных высот')+' · аппаратная видимость не подтверждена':'';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
