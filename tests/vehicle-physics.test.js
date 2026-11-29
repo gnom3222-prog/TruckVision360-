@@ -164,9 +164,9 @@ test('vehicle geometry accepts a long trailer with a correspondingly rearward ax
 test('three-axle scrub exposure is zero on a straight aligned path',()=>{
  const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
  const path=[
-  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0},
-  {x:1,y:0,psi:0,psiT:0,gear:1,steer:0},
-  {x:2,y:0,psi:0,psiT:0,gear:1,steer:0}
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:1},
+  {x:2,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:1}
  ];
  const result=physics.trailerAxleScrubExposure(path,p,0.7);
  near(result.maxAbsLateralVelocity,0);
@@ -177,10 +177,10 @@ test('three-axle scrub exposure is zero on a straight aligned path',()=>{
 test('three-axle scrub exposure accumulates symmetric outer-axle geometric travel',()=>{
  const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
  let q={x:0,y:0,psi:0,psiT:0};
- const path=[{...q,gear:1,steer:0.18}];
+ const path=[{...q,gear:1,steer:0.18,stepDistance:0}];
  for(let i=0;i<30;i++){
   q=physics.rk4(q,0.7,0.18,0.1,p);
-  path.push({...q,gear:1,steer:0.18});
+  path.push({...q,gear:1,steer:0.18,stepDistance:0.07});
  }
  const result=physics.trailerAxleScrubExposure(path,p,0.7);
  assert.ok(result.maxAbsLateralVelocity>0);
@@ -192,10 +192,10 @@ test('three-axle scrub exposure accumulates symmetric outer-axle geometric trave
  near(scaled.maxAbsLateralVelocity,result.maxAbsLateralVelocity*2,1e-9);
  near(scaled.totalAbsoluteLateralTravel,result.totalAbsoluteLateralTravel,1e-9);
  let reverseState={x:0,y:0,psi:0,psiT:0};
- const reversePath=[{...reverseState,gear:-1,steer:0.18}];
+ const reversePath=[{...reverseState,gear:-1,steer:0.18,stepDistance:0}];
  for(let i=0;i<30;i++){
   reverseState=physics.rk4(reverseState,-0.7,0.18,0.1,p);
-  reversePath.push({...reverseState,gear:-1,steer:0.18});
+  reversePath.push({...reverseState,gear:-1,steer:0.18,stepDistance:0.07});
  }
  const reverse=physics.trailerAxleScrubExposure(reversePath,p,0.7);
  assert.ok(reverse.maxAbsLateralVelocity>0);
@@ -208,10 +208,10 @@ test('three-axle scrub exposure accumulates symmetric outer-axle geometric trave
 test('three-axle scrub exposure reports peak lateral speed separately for each axle',()=>{
  const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
  let q={x:0,y:0,psi:0,psiT:0};
- const path=[{...q,gear:1,steer:0.18}];
+ const path=[{...q,gear:1,steer:0.18,stepDistance:0}];
  for(let i=0;i<20;i++){
   q=physics.rk4(q,0.7,0.18,0.1,p);
-  path.push({...q,gear:1,steer:0.18});
+  path.push({...q,gear:1,steer:0.18,stepDistance:0.07});
  }
  const result=physics.trailerAxleScrubExposure(path,p,0.7);
  assert.equal(result.maxAbsLateralVelocityByAxle.length,3);
@@ -240,38 +240,49 @@ test('three-axle axle scrub diagnostic preserves asymmetric axle offsets and opp
  near(Math.abs(diagnostic.axles[2].lateralVelocity),2*Math.abs(diagnostic.axles[0].lateralVelocity));
 });
 
-test('three-axle scrub exposure uses planner stepDistance instead of endpoint chord',()=>{
+test('three-axle scrub exposure requires a planner step distance and an RK4-consistent endpoint',()=>{
  const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
- const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0.18};
- const end={x:0.5,y:0.2,psi:0.4,psiT:0.25,gear:1,steer:0.18};
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0.18,stepDistance:0};
+ const stepDistance=1.0;
+ const end=physics.rk4(start,1,0.18,stepDistance,p);
  const chord=Math.hypot(end.x-start.x,end.y-start.y);
- const fallback=physics.trailerAxleScrubExposure([start,end],p,0.7);
- const plannerPath=physics.trailerAxleScrubExposure([start,{...end,stepDistance:1.0}],p,0.7);
- assert.equal(fallback.distanceMethod,'chord-fallback');
- assert.equal(fallback.segmentsUsingChordFallback,1);
- assert.equal(plannerPath.distanceMethod,'planner-step-distance');
- assert.equal(plannerPath.segmentsUsingStepDistance,1);
- assert.equal(plannerPath.segmentsUsingChordFallback,0);
- near(plannerPath.totalAbsoluteLateralTravel,fallback.totalAbsoluteLateralTravel/chord,1e-10);
- assert.ok(plannerPath.totalAbsoluteLateralTravel>fallback.totalAbsoluteLateralTravel);
+ const missing=physics.trailerAxleScrubExposure([start,{...end,stepDistance:undefined}],p,0.7);
+ assert.equal(missing.integratedExposureComplete,false);
+ assert.equal(missing.distanceMethod,'not-assessed');
+ assert.equal(missing.segmentsUsingChordFallback,1);
+ assert.equal(missing.totalAbsoluteLateralTravel,null);
+ assert.equal(missing.partialTotalAbsoluteLateralTravel,0);
+ const plannerPath=physics.trailerAxleScrubExposure([start,{...end,stepDistance}],p,0.7);
+ assert.equal(plannerPath.integratedExposureComplete,true);
+ assert.equal(plannerPath.distanceMethod,'rk4-reconstructed-planner-stepDistance');
+ assert.equal(plannerPath.segmentsWithKinematicEstimate,1);
+ assert.equal(plannerPath.segmentsWithoutKinematicEstimate,0);
+ assert.ok(chord<stepDistance);
+ assert.ok(Number.isFinite(plannerPath.totalAbsoluteLateralTravel));
+ assert.ok(plannerPath.totalAbsoluteLateralTravel>0);
 });
 
-test('three-axle scrub exposure rejects inconsistent planner step distances',()=>{
+test('three-axle scrub exposure rejects inconsistent step distances and withholds mismatched RK4 totals',()=>{
  const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
- const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0.18};
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0.18,stepDistance:0};
  const end={x:0.5,y:0.2,psi:0.4,psiT:0.25,gear:1,steer:0.18};
  assert.throws(()=>physics.trailerAxleScrubExposure([{...start,stepDistance:0.1}],p),/stepDistance/);
  assert.throws(()=>physics.trailerAxleScrubExposure([start,{...end,stepDistance:0.5}],p),/превышает stepDistance/);
+ const mismatched=physics.trailerAxleScrubExposure([start,{...end,stepDistance:1.0}],p);
+ assert.equal(mismatched.integratedExposureComplete,false);
+ assert.equal(mismatched.segmentsWithoutKinematicEstimate,1);
+ assert.equal(mismatched.segmentDiagnostics[0].status,'kinematic-endpoint-mismatch');
+ assert.equal(mismatched.totalAbsoluteLateralTravel,null);
 });
 
 test('Simpson axle exposure converges on a coarse curved path against a fine reference',()=>{
  const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
  const makePath=dt=>{
   let q={x:0,y:0,psi:0,psiT:0};
-  const path=[{...q,gear:1,steer:0.18}];
+  const path=[{...q,gear:1,steer:0.18,stepDistance:0}];
   for(let i=0;i<Math.round(3/dt);i++){
    q=physics.rk4(q,0.7,0.18,dt,p);
-   path.push({...q,gear:1,steer:0.18});
+   path.push({...q,gear:1,steer:0.18,stepDistance:0.7*dt});
   }
   return path;
  };
