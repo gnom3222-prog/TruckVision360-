@@ -802,3 +802,28 @@ test('required sensor timestamps need an explicit positive uncertainty bound',()
  delete f.coverage.sensorModels[0].timestampUncertaintyMs;
  assert.ok(perception.validateFrame(f).some(message=>message.includes('timestampUncertaintyMs')));
 });
+
+
+test('multiple scan-enabled LiDAR sensors require an explicit synchronization policy even if one current stream is absent',()=>{
+ const f=declareScanModel(frame());
+ addSecondLidar(f);
+ f.coverage.rayEvidence=scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-current','plane-0',12,10);
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const sampling=perception.assessLidarRayEvidence(f).scanSampling;
+ assert.equal(sampling.scanSynchronization.configured,false);
+ assert.equal(sampling.routeBlocking,true);
+ assert.ok(sampling.routeBlockReasons.includes('lidar-multi-sensor-synchronization-not-declared'));
+});
+
+test('multiple vertical planes of one scan-enabled LiDAR require an explicit synchronization policy',()=>{
+ const f=declareScanModel(frame());
+ f.coverage.rayEvidence=[
+  ...scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-lower','lower',12,10),
+  ...scanRaysForSensor(f,'front-lidar',[-50,-25,0,25,50],'front-upper','upper',13,20)
+ ];
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const sampling=perception.assessLidarRayEvidence(f).scanSampling;
+ assert.equal(sampling.scanSynchronization.configured,false);
+ assert.equal(sampling.routeBlocking,true);
+ assert.ok(sampling.routeBlockReasons.includes('lidar-multi-sensor-synchronization-not-declared'));
+});
