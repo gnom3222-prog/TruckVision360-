@@ -355,7 +355,9 @@ window.TruckVisionSetPerceptionFrame=frame=>{
  const rayEvidence=perceptionObjectVisibilitySummary&&perceptionObjectVisibilitySummary.lidarRayEvidence;
  const rayEvidenceText=!rayEvidence||rayEvidence.status==='not-assessed'?
   ' · измеренные лучи LiDAR не предоставлены; свободная площадь и маршрут не подтверждены':
-  ' · лучи LiDAR: '+rayEvidence.rayCount+' (возвраты: '+rayEvidence.hitRayCount+', no-return: '+rayEvidence.noReturnRayCount+'); импульсов: '+rayEvidence.pulseCount+'; multi-return: '+rayEvidence.multiReturnPulseCount+'; оболочка пучка рассчитана по объявленной расходимости, но не подтверждена; свободная площадь не подтверждена';
+  rayEvidence.status==='invalid'?
+   ' · лучевые данные LiDAR отклонены: '+(rayEvidence.errors||[]).length+' ошибок; свободная площадь и маршрут не подтверждены':
+   ' · лучи LiDAR: '+rayEvidence.rayCount+' (возвраты: '+rayEvidence.hitRayCount+', no-return: '+rayEvidence.noReturnRayCount+'); импульсов: '+rayEvidence.pulseCount+'; multi-return: '+rayEvidence.multiReturnPulseCount+'; оболочка пучка рассчитана по объявленной расходимости, но не подтверждена; свободная площадь не подтверждена';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
   perceptionLastUpdateAction==='freshness-refreshed-no-route'?
