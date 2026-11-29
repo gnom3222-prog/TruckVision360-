@@ -1173,3 +1173,4 @@ Acceptance boundary: these checks validate the fusion metadata contract and rout
 - [ ] Provide two current `scanPlaneId` values from one LiDAR without a synchronization policy; confirm route readiness is blocked.
 - [ ] With a current frame whose required LiDAR scans are over-skewed, confirm the live obstacle map may remain visible but `TruckVisionGetClearanceDiagnostics().parts.perceptionDataUnavailable` is true and numeric clearance is not returned.
 - [ ] Confirm `TruckVisionGetPerceptionStreamDiagnostics().dataQualityBlocked` is true while the frame timestamp itself may still be fresh; the UI must distinguish freshness from data-quality readiness.
+- [ ] Remove current ray data while retaining history for two vertical planes from one LiDAR and no sync policy; confirm route readiness remains blocked and the historical planes are not treated as current measurements.
