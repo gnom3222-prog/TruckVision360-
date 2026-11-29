@@ -643,7 +643,7 @@ self.addEventListener('message',event=>{
      'Повторная оптимизация не выполнена: нет базовых кандидатных траекторий с завершённой проверкой исходной позы.');
    }
    const requiredFunctions=[
-    'planAlternatives','compareStartCandidates','goalReached','recommendStart',
+    'planAlternatives','compareStartCandidates','explainStartActionComparison','goalReached','recommendStart',
     'analyzeTrajectoryClearance','articulationExposure'
    ];
    const missingFunctions=requiredFunctions.filter(name=>
@@ -888,6 +888,7 @@ self.addEventListener('message',event=>{
        cost:candidate.cost,
        states:candidate.states,
        metrics:candidate.metrics||null,
+       recommendation:candidate.recommendation||self.TruckVisionPlanner.recommendStart(candidate.states,options),
        trajectoryClearance,
        wheelClearance,
        minimumBodyClearanceLowerBound:bodyLowerBound,
@@ -968,7 +969,21 @@ self.addEventListener('message',event=>{
          ambiguousFields:comparison.ambiguousFields||[],
          bestCandidate:comparison.bestCandidate,
          comparableAlternatives:comparison.comparableAlternatives||[]
-        }
+        },
+        recommendationEvidence:self.TruckVisionPlanner.explainStartActionComparison(
+         assessedCandidates.map(candidate=>({
+          label:candidate.label,cost:candidate.cost,
+          initialGear:candidate.recommendation?.initialGear,
+          firstTurn:candidate.recommendation?.firstTurn,
+          steeringWheelDirection:candidate.recommendation?.steeringWheelDirection??candidate.recommendation?.firstTurn,
+          firstTurnGear:candidate.recommendation?.firstTurnGear,
+          tractorYawDirection:candidate.recommendation?.tractorYawDirection,
+          firstTurnDistance:candidate.recommendation?.firstTurnDistance,
+          scoreComponents:candidate.metrics?.components||candidate.metrics?.scoreComponents||null
+         })),
+         bestIndex,
+         {firstTurnDistanceTolerance:options.firstTurnDistanceTolerance??0.25}
+        )
        };
       }
      }
@@ -1124,6 +1139,7 @@ self.addEventListener('message',event=>{
     delete result.reason;
     result.recommendation=nominalReplannedCandidate.recommendation;
     result.recommendationComparison=replannedComparison;
+    result.recommendationEvidence=nominalReplannedCandidate.recommendationEvidence||null;
     result.initialPoseSensitivity=nominalPoseScreen;
     result.jointUncertaintyCoverage=nominalRouteReplay;
     result.trajectoryClearance=nominalReplannedCandidate.trajectoryClearance||null;
