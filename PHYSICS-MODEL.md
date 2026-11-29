@@ -1219,3 +1219,17 @@ Fusion-источник может передать `coverage.scanHistory`: `com
 Cross-scan continuity no longer reports historical transitions as healthy for a `(sensorId, scanPlaneId)` group that has no scan in the current frame. Such groups increment `missingCurrentScanGroupCount` and make the overall status `inter-scan-discontinuity`; historical-only pairs are not counted as current freshness evidence. This prevents a stale or absent sensor plane from appearing healthy merely because its older summaries are mutually consistent.
 
 A missing current scan is still not evidence of a physical obstacle or of a specific hardware failure. It is a data-freshness/coverage issue and must keep the live route assessment conservative. `scanContinuityVerified`, `freeSpaceAreaVerified` and `routeFreeSpaceVerified` remain `false`. PWA v252 uses `sensor-perception.js?v=20261129-15`, `truckvision.js?v=20261129-23` and Service Worker `truckvision360-v252`; voice and camera measurement code are unchanged.
+
+## Multi-LiDAR and vertical-plane timestamp synchronization — PWA v253
+
+An optional `coverage.scanSynchronization` policy can declare the LiDAR scan planes required for a current route assessment. It must contain `status: "declared"`, a non-empty `clockDomainId`, `timestampBasis: "unix-epoch-ms"`, `maxInterSensorSkewMs`, `maxInterPlaneSkewMs`, and 2–64 unique `{sensorId, scanPlaneId}` entries. Every required entry must reference a physical LiDAR with a declared `scanModel`.
+
+All sensor and scan timestamps must first be converted by the fusion source into the same declared Unix-epoch millisecond time domain. `clockDomainId` and `timestampBasis` are producer declarations; this application cannot verify clock synchronization, offset calibration, drift, transport latency or the correctness of the fusion conversion.
+
+For each required plane, the latest current scan is selected by `scanOrdinal`. Its midpoint is compared with other required planes: scans from different sensors use `maxInterSensorSkewMs`; different planes of the same sensor use `maxInterPlaneSkewMs`. The latest scan age is checked against that sensor's own `scanModel.maxScanAgeMs`. Missing required planes, stale/future scan timestamps, inter-sensor skew and inter-plane skew are exposed in `scanSynchronization`.
+
+When a synchronization policy is declared and the required current scans do not meet the declared bounds, `scanSampling.routeBlocking` is true. Angular sampling gaps, per-scan temporal issues and reported cross-scan discontinuities also set routeBlocking. The live simulator includes these data-health fields in its scene signature, invalidates a previous route when their status changes, and refuses a new route calculation while a reported blocker remains. This is a conservative software gate on supplied metadata, not a certified fail-safe or proof that all sensors are physically available.
+
+If no synchronization policy is supplied, cross-sensor and cross-plane synchronization remains `not-assessed`; the application does not infer a successful synchronized system. `scanSynchronizationVerified`, `scanContinuityVerified`, `freeSpaceAreaVerified` and `routeFreeSpaceVerified` remain false. The policy does not establish common hardware clock truth, simultaneity of physical returns, complete 3D coverage, detection probability, absence of obstacles between rays, or collision-free swept volume.
+
+PWA v253 loads `sensor-perception.js?v=20261129-16`, `truckvision.js?v=20261129-24` and Service Worker cache `truckvision360-v253`. `voice.js` and `camera-measure.js` are unchanged.
