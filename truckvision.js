@@ -757,6 +757,7 @@ function assessScene(q=state){
    beta:Math.abs(norm(q.psi-q.psiT))*180/Math.PI
   };
  }
+ // A partial set of retained manual objects is not a complete live map: never publish numeric clearance after live data expires.
  const perceptionDataUnavailable=perceptionModeActive&&perceptionFrameStale;
  if(perceptionDataUnavailable){
   let knownCollisionDetail=null;
