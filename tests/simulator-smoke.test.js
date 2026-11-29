@@ -1953,7 +1953,7 @@ test('simulator trusts stable joint re-optimization when fixed-candidate first a
 });
 
 
-test('PWA v244 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
+test('PWA v245 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -1961,7 +1961,7 @@ test('PWA v244 keeps the articulated app, perception adapter, planner worker and
  assert.match(index,/truckvision\.js\?v=20261129-16/);
  assert.match(index,/sensor-perception\.js\?v=20261129-6/);
  assert.match(app,/planner-worker\.js\?v=20261129-6/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v244'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v245'/);
  assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-6/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-6/);
@@ -2246,4 +2246,34 @@ test('changing the map-ground height or pitch datum invalidates the previous per
  assert.equal(changed.ok,true);
  assert.equal(changed.updateAction,'pose-uncertainty-changed-route-invalidated');
  assert.equal(changed.routePreserved,false);
+});
+
+test('live perception exposes measured LiDAR ray evidence only as uncertain centerlines, not route free space',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {windowObject,elements}=simulator;
+ const frame={
+  frameId:'lidar-ray-evidence-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  coverage:completeCoverage(now),
+  objects:[]
+ };
+ frame.coverage.rayEvidence=[{
+  id:'front-ray-001',sensorId:'front-lidar',timestamp:now,
+  azimuthDeg:5,elevationDeg:0,rangeM:30,
+  rangeUncertaintyM:0.05,angularUncertaintyDeg:0.2,
+  returnType:'no-return',measurementStatus:'valid',noReturnReason:'valid-no-return'
+ }];
+ const accepted=windowObject.TruckVisionSetPerceptionFrame(frame);
+ assert.equal(accepted.ok,true);
+ const diagnostics=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
+ const evidence=diagnostics.objectVisibility.lidarRayEvidence;
+ assert.equal(evidence.status,'reported-rays-present');
+ assert.equal(evidence.noReturnRayCount,1);
+ assert.equal(evidence.freeSpaceAreaVerified,false);
+ assert.equal(evidence.routeFreeSpaceVerified,false);
+ assert.equal(evidence.rays[0].centerlineOnly,true);
+ assert.match(elements.perceptionStatus.textContent,/осевые свидетельства/);
+ assert.match(elements.perceptionStatus.textContent,/свободная площадь не подтверждена/);
 });
