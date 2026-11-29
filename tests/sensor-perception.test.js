@@ -377,3 +377,39 @@ test('treats a zero-degree vertical LiDAR FOV as a scan plane, not volumetric ve
  assert.equal(vertical.centerWithin,false);
  assert.equal(result.physicalVisibilityVerified,false);
 });
+
+
+test('does not flag a 3D center-ray occlusion when the blocker height interval misses the ray',()=>{
+ const f=frame({objects:[
+  {id:'target-above-blocker',type:'pallet',pose:{x:10,y:0,heading:0},
+   dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar'],
+   verticalRange:{zMin:1.8,zMax:2.2,uncertainty:0.05,reference:'map-ground'}},
+  {id:'low-blocker',type:'wall',pose:{x:6,y:0,heading:0},
+   dimensions:{length:1,width:2},confidence:0.99,source:'fused',
+   verticalRange:{zMin:0,zMax:1,uncertainty:0.05,reference:'map-ground'}}
+ ]});
+ f.vehiclePose={
+  ...f.vehiclePose,verticalDatum:'map-ground',referenceHeightM:1,
+  referenceHeightUncertaintyM:0.02,pitchDeg:0,rollDeg:0,attitudeUncertaintyDeg:0.2
+ };
+ assert.deepEqual(perception.validateFrame(f),[]);
+ const target=perception.assessObjectVisibility(f).objects.find(item=>item.id==='target-above-blocker');
+ assert.deepEqual(target.potentialPlanarOccluders,['low-blocker']);
+ assert.deepEqual(target.potential3dCenterRayOccluders,[]);
+});
+
+test('vehicle pitch and roll alter the map-ground vertical FOV transform',()=>{
+ const f=frame({objects:[{
+  id:'sloped-road-object',type:'pallet',pose:{x:10,y:0,heading:0},
+  dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar'],
+  verticalRange:{zMin:1.8,zMax:2.2,uncertainty:0.05,reference:'map-ground'}
+ }]});
+ f.vehiclePose={
+  ...f.vehiclePose,verticalDatum:'map-ground',referenceHeightM:1,
+  referenceHeightUncertaintyM:0.02,pitchDeg:0,rollDeg:0,attitudeUncertaintyDeg:0.2
+ };
+ const flat=perception.assessObjectVisibility(f).objects[0].sensorResults.find(item=>item.sensorId==='front-lidar').verticalFov;
+ f.vehiclePose={...f.vehiclePose,pitchDeg:8,rollDeg:3};
+ const tilted=perception.assessObjectVisibility(f).objects[0].sensorResults.find(item=>item.sensorId==='front-lidar').verticalFov;
+ assert.notDeepEqual(tilted.verticalAngleRangeDeg,flat.verticalAngleRangeDeg);
+});
