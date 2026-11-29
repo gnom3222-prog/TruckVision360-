@@ -1421,7 +1421,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      }
      if(travel<5e-3){valid=false;break;}
      const segmentStart={...q};
-     const next=options.integrate(q,gear*0.7,steer,travel/0.7,params);
+     const next=options.integrate(q,gear*PLANNER_NOMINAL_SPEED_MPS,steer,travel/PLANNER_NOMINAL_SPEED_MPS,params);
      if(next.x<bounds.minX||next.x>bounds.maxX||next.y<bounds.minY||next.y>bounds.maxY||
         Math.abs(norm(next.psi-next.psiT))>Math.PI*0.92){valid=false;break;}
      const c=checkClearance(next,steer);
@@ -1751,7 +1751,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const articulationPenalty=Math.max(0,peak.maxAngleDegrees-20)*0.02;
   const clearancePenalty=Number.isFinite(clearanceMargin)?
    0.20/Math.max(0.05,clearanceMargin+0.05):0;
-  let axleScrubExposure={status:'not-assessed',reason:'physics-diagnostic-unavailable'};
+  let axleScrubExposure={status:'not-assessed',reason:'physics-diagnostic-unavailable',includedInCandidateCost:false};
   if(rootPhysics&&typeof rootPhysics.trailerAxleScrubExposure==='function'&&params){
    try{
     const diagnostic=rootPhysics.trailerAxleScrubExposure(states,params,PLANNER_NOMINAL_SPEED_MPS);
@@ -2013,7 +2013,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    gearChanges:candidate.score.gearChanges,
    maxArticulationDegrees:candidate.score.maxArticulationDegrees,
    minimumClearanceLowerBound:candidate.score.minimumClearanceLowerBound,
-   scoreComponents:candidate.score.components
+   scoreComponents:candidate.score.components,
+   axleScrubExposure:candidate.score.axleScrubExposure
   }));
   if(comparison.status==='ambiguous'){
    return {
