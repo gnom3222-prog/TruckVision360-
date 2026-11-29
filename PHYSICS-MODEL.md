@@ -1193,3 +1193,15 @@ scanModel дополнительно объявляет rotationDirection (incre
 scanContinuityVerified, angularCoverageVerified, freeSpaceAreaVerified и routeFreeSpaceVerified остаются false. Проверка метаданных не подтверждает аппаратную синхронизацию часов, фактическую скорость ротора, непрерывность вращения между импульсами, полноту вертикальных слоёв, вероятность обнаружения или безопасность маршрута. Отсутствие возврата по лучу по-прежнему не означает свободную площадь.
 
 Для PWA v249 используются sensor-perception.js?v=20261129-12, truckvision.js?v=20261129-22 и Service Worker truckvision360-v249. voice.js и camera-measure.js не изменялись.
+
+## LiDAR cross-scan continuity screening — PWA v250
+
+Для scan-enabled LiDAR каждый импульс дополнительно содержит целый `scanOrdinal`, общий для всех импульсов одного `scanId` и `scanPlaneId`. В пределах одной пары sensor/plane номер скана должен однозначно соответствовать одному `scanId`; разные сканы в одной плоскости не могут повторно использовать ordinal. `scanSequenceIndex` остаётся локальным порядком импульсов внутри отдельного скана.
+
+Fusion-источник может передать `coverage.scanHistory`: `complete` — явное заявление источника, что переданная история содержит все предыдущие сканы в выбранном окне; `previousScans` — до 64 сводок с `sensorId`, `scanPlaneId`, `scanId`, `scanOrdinal`, `firstTimestamp`, `lastTimestamp`, `pulseCount`, `firstSequenceIndex` и `lastSequenceIndex`.
+
+Для каждой пары соседних сводок в одной плоскости сравниваются последовательность `scanOrdinal`, временной интервал между окончанием предыдущего и началом следующего скана и заявленный `scanModel.maxInterScanGapMs`. Обнаруживаются пропуски ordinal, обратный/перекрывающийся порядок времени, повторные scanId и превышение межсканового промежутка. Отсутствующая или явно неполная история возвращает `not-assessed-history-unavailable` или `not-assessed-history-incomplete`; она не считается успешной проверкой.
+
+`crossScanContinuity` и `crossScanIssueCount` доступны в диагностике. `scanContinuityVerified`, `freeSpaceAreaVerified` и `routeFreeSpaceVerified` остаются false. Поле `scanHistory.complete` — декларация источника, а не аппаратно подтверждённая полнота истории. Проверка сравнивает переданные сводки, не доказывает синхронизацию часов, непрерывное вращение ротора, отсутствие пропусков до fusion-блока, полноту вертикальных слоёв, физическую вероятность обнаружения или безопасность маршрута. Номера ordinal должны быть монотонными отдельно для каждого sensorId + scanPlaneId; межслойная синхронизация 3D LiDAR этим этапом не подтверждается.
+
+Для PWA v250 используются `sensor-perception.js?v=20261129-13`, `truckvision.js?v=20261129-23` и Service Worker `truckvision360-v250`. `voice.js` и `camera-measure.js` не изменялись.
