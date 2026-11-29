@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,maxJointUncertaintyReplayStates=1000,candidateArticulationDegrees=8,baseReason=null,candidateSearches=5,fixedReplannedRouteFails=false}={}){
+function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,maxJointUncertaintyReplayStates=1000,candidateArticulationDegrees=8,baseReason=null,candidateSearches=5,fixedReplannedRouteFails=false,missingNominalCandidate=false}={}){
  const messages=[];
  let onMessage=null;
  let planCalls=0;
@@ -108,7 +108,7 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,maxJ
   compareStartCandidates:candidates=>({
    ok:true,status:'preferred',
    recommendation:currentAction,
-   bestCandidate:{index:0,recommendation:currentAction},
+   bestCandidate:{index:missingNominalCandidate?9:0,recommendation:currentAction},
    candidatesCompared:candidates.length,
    ambiguousFields:[]
   }),
@@ -249,6 +249,15 @@ test('planner worker jointly screens conservative candidates when nominal and re
  }
 });
 
+
+test('planner worker withholds a stable label when the nominal best candidate cannot be resolved',()=>{
+ const {result}=runWorker({missingNominalCandidate:true});
+ assert.equal(result.jointReplanSensitivity.status,'not-assessed');
+ assert.equal(result.jointReplanSensitivity.reason,'nominal-replanned-route-unavailable');
+ assert.equal(result.jointReplanSensitivity.recommendation,null);
+ assert.equal(result.jointReplannedRoute,undefined);
+ assert.notEqual(result.states[1].y,0.2);
+});
 
 test('planner worker includes the extra nominal route replay in the shared state budget',()=>{
  const {result}=runWorker({maxJointUncertaintyReplayStates:150});
