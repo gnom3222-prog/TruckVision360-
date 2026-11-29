@@ -964,10 +964,13 @@
   const emptySynchronization=assessScanSynchronization(coverage,[],frameTimestamp);
   const emptyDeclaredScanSensorCount=new Set((Array.isArray(coverage&&coverage.sensorModels)?coverage.sensorModels:[])
    .filter(model=>model&&model.source==='lidar'&&model.scanModel).map(model=>model.id)).size;
+  const emptyHistoryPlaneCount=new Set((coverage&&coverage.scanHistory&&Array.isArray(coverage.scanHistory.previousScans)?
+   coverage.scanHistory.previousScans:[]).filter(scan=>scan&&scan.sensorId&&scan.scanPlaneId)
+   .map(scan=>JSON.stringify([scan.sensorId,scan.scanPlaneId]))).size;
   const emptyRouteBlockReasons=emptySynchronization.configured&&
    emptySynchronization.status!=='within-declared-synchronization-limits'?
    ['scan-synchronization-'+emptySynchronization.status]:
-   !emptySynchronization.configured&&emptyDeclaredScanSensorCount>1?
+   !emptySynchronization.configured&&(emptyDeclaredScanSensorCount>1||emptyHistoryPlaneCount>1)?
     ['lidar-multi-sensor-synchronization-not-declared']:[];
 
   const notAssessed={
@@ -1131,9 +1134,12 @@
   const declaredScanSensorCount=new Set((Array.isArray(coverage&&coverage.sensorModels)?coverage.sensorModels:[])
    .filter(model=>model&&model.source==='lidar'&&model.scanModel).map(model=>model.id)).size;
   const observedPlaneCount=new Set(scans.map(scan=>JSON.stringify([scan.sensorId,scan.scanPlaneId]))).size;
+  const historyPlaneCount=new Set((coverage&&coverage.scanHistory&&Array.isArray(coverage.scanHistory.previousScans)?
+   coverage.scanHistory.previousScans:[]).filter(scan=>scan&&scan.sensorId&&scan.scanPlaneId)
+   .map(scan=>JSON.stringify([scan.sensorId,scan.scanPlaneId]))).size;
   if(scanSynchronization.configured&&scanSynchronization.status!=='within-declared-synchronization-limits'){
    routeBlockReasons.push('scan-synchronization-'+scanSynchronization.status);
-  }else if(!scanSynchronization.configured&&(declaredScanSensorCount>1||observedPlaneCount>1)){
+  }else if(!scanSynchronization.configured&&(declaredScanSensorCount>1||observedPlaneCount>1||historyPlaneCount>1)){
    routeBlockReasons.push('lidar-multi-sensor-synchronization-not-declared');
   }
   if(temporalIssueScanCount)routeBlockReasons.push('lidar-temporal-inconsistency-or-stale-scan');
