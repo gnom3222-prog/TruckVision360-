@@ -238,9 +238,7 @@ function updatePerceptionStatus(message){
 }
 function syncSimulatorPoseFromPerception(frame){
  const q={x:frame.vehiclePose.x,y:frame.vehiclePose.y,psi:frame.vehiclePose.heading,psiT:frame.trailerPose.heading};
- state=q;speed=0;drive=0;braking=false;steer=0;distance=0;
- if($('steer'))$('steer').value='0';
- if($('steerLabel'))$('steerLabel').textContent='0°';
+ state=q;speed=0;drive=0;braking=false;distance=0;
  const axle=axlePoint(q);
  trace=[{...q,ax:axle.x,ay:axle.y}];
  camera={x:q.x,y:q.y};
