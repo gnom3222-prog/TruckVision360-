@@ -436,6 +436,7 @@ self.addEventListener('message',event=>{
     );
    }else{
     const geometryComparisons=[];
+    const comparisonResults=[];
     let comparisonFailure=null;
     for(let geometryIndex=0;geometryIndex<geometryScenarios.length;geometryIndex++){
      const candidates=candidateRouteCoverage.map(item=>{
@@ -472,6 +473,7 @@ self.addEventListener('message',event=>{
       comparisonFailure={reason:'joint-recommendation-comparison-invalid'};
       break;
      }
+     comparisonResults.push(comparison);
      geometryComparisons.push({
       geometryScenario:geometryScenarios[geometryIndex].name,
       geometryKind:geometryScenarios[geometryIndex].kind,
@@ -493,26 +495,7 @@ self.addEventListener('message',event=>{
       'Сравнение первых действий по совместным сценариям не завершено. '+(comparisonFailure.error||'Недостаточно подтверждённых данных для ранжирования.')
      );
     }else{
-     const comparisons=[];
-     for(let geometryIndex=0;geometryIndex<geometryScenarios.length;geometryIndex++){
-      const candidates=candidateRouteCoverage.map(item=>{
-       const evidence=jointRecommendationEvidenceByRoute.get(item.entry.key)?.[geometryIndex];
-       return {
-        ...item.entry.candidate,
-        initialPoseSensitivity:{
-         ...(item.entry.candidate.initialPoseSensitivity||{}),
-         scenarioResults:evidence.scenarioResults
-        }
-       };
-      });
-      const comparison=self.TruckVisionPlanner.compareCandidateRecommendationAcrossPoseScenarios(
-       candidates,{
-        costTolerance:options.costTolerance??0.25,
-        firstTurnDistanceTolerance:options.firstTurnDistanceTolerance??0.25
-       }
-      );
-      comparisons.push(comparison);
-     }
+     const comparisons=comparisonResults;
      const noFeasible=comparisons.find(item=>item.status==='no-feasible-candidate-in-pose-scenario');
      const invalidComparison=comparisons.find(item=>item.ok!==true&&item.status!=='no-feasible-candidate-in-pose-scenario');
      const scenarioWinners=[];
