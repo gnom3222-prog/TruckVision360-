@@ -14,6 +14,7 @@
    return ['coverage должен явно описывать заявленное покрытие датчиков.'];
   }
   if(coverage.coordinateFrame!=='vehicle-local')errors.push('coverage.coordinateFrame должен быть vehicle-local.');
+  if(coverage.rangeReferencePoint!=='tractor-rear-axle')errors.push('coverage.rangeReferencePoint должен быть tractor-rear-axle: дальности секторов должны быть преобразованы fusion-блоком к общей опорной точке.');
   if(coverage.complete!==true)errors.push('coverage.complete должен явно подтверждать полное заявленное покрытие.');
   if(!Array.isArray(coverage.blindZones))errors.push('coverage.blindZones должен быть массивом.');
   else if(coverage.blindZones.length)errors.push('coverage содержит необследованные или закрытые зоны.');
@@ -66,9 +67,11 @@
   const sensorIds=[...new Set(coverage.sectors.flatMap(s=>Array.isArray(s.sensorIds)?s.sensorIds:[]))];
   return {
    azimuthCoverageDeg:360,
+   rangeReferencePoint:coverage.rangeReferencePoint||null,
    sectorCount:coverage.sectors.length,
    minimumDetectionRangeM:Math.max(...coverage.sectors.map(s=>s.minRangeM)),
    declaredMaximumRangeM:Math.min(...coverage.sectors.map(s=>s.maxRangeM)),
+   sectors:coverage.sectors.map(s=>({startDeg:s.startDeg,endDeg:s.endDeg,minRangeM:s.minRangeM,maxRangeM:s.maxRangeM})),
    sources,sensorIds
   };
  }

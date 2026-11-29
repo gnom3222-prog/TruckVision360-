@@ -265,7 +265,7 @@ function perceptionSceneSignatureFor(obstacles,summary,coverage){
   health:sector.health,occluded:sector.occluded
  })).sort((a,b)=>a.startDeg-b.startDeg||a.endDeg-b.endDeg);
  return JSON.stringify({
-  coordinateFrame:coverage.coordinateFrame,complete:coverage.complete,
+  coordinateFrame:coverage.coordinateFrame,rangeReferencePoint:coverage.rangeReferencePoint||null,complete:coverage.complete,
   blindZones:coverage.blindZones,sectors,
   summary:{
    sectorCount:summary.sectorCount,
@@ -327,7 +327,7 @@ window.TruckVisionSetPerceptionFrame=frame=>{
    'freshness-refreshed-route-preserved':'freshness-refreshed-no-route';
  }
  const coverageText=perceptionCoverageSummary?
-  ' · заявлено 360° / ≥'+perceptionCoverageSummary.declaredMaximumRangeM.toFixed(1)+' м · ближняя зона от '+perceptionCoverageSummary.minimumDetectionRangeM.toFixed(2)+' м · аппаратная полнота не подтверждена':'';
+  ' · заявлено 360° / ≥'+perceptionCoverageSummary.declaredMaximumRangeM.toFixed(1)+' м от задней оси тягача · ближняя зона от '+perceptionCoverageSummary.minimumDetectionRangeM.toFixed(2)+' м · аппаратная полнота не подтверждена':'';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
   perceptionLastUpdateAction==='freshness-refreshed-no-route'?
@@ -1395,20 +1395,32 @@ function planAStar(start,goal){
  return compact;
 }
 
+function angularDistanceDegrees(a,b){
+ const delta=((a-b+540)%360)-180;
+ return Math.abs(delta);
+}
 function assessRouteRangeCoverage(path){
  const notAssessed=reason=>({
   status:'not-assessed',passed:false,reason,verifiedHardwareVisibility:false,
-  note:'Проверяется только выборочная радиальная оболочка относительно опорной точки fusion-кадра; фактическое поле зрения и окклюзии не подтверждаются.'
+  sectorAware:false,continuousSweptVolumeVerified:false,
+  note:'Проверка заявленных дальностей не подтверждает фактическую видимость, окклюзии, ближние слепые зоны или аппаратную полноту.'
  });
  if(!perceptionModeActive)return {
   status:'not-applicable',passed:true,verifiedHardwareVisibility:false,
+  sectorAware:false,continuousSweptVolumeVerified:false,
   note:'Демонстрационный режим не предоставляет аппаратной карты покрытия.'
  };
  if(perceptionFrameStale||!perceptionFrameTimestamp||!perceptionCoverageSummary||!perceptionVehiclePose){
   return notAssessed('fresh-live-coverage-unavailable');
  }
+ const reference=perceptionVehiclePose;
+ const sectors=perceptionCoverageSummary.sectors;
+ if(perceptionCoverageSummary.rangeReferencePoint!=='tractor-rear-axle'||
+    !Array.isArray(sectors)||!sectors.length){
+  return notAssessed('sector-range-reference-unavailable');
+ }
  if(!Array.isArray(path)||path.length<2)return notAssessed('route-samples-unavailable');
- const reference=perceptionVehiclePose,start=path[0];
+ const start=path[0];
  if(!start||![start.x,start.y,start.psi,start.psiT].every(Number.isFinite))return notAssessed('route-start-pose-incomplete');
  const positionError=Math.hypot(start.x-reference.x,start.y-reference.y);
  const tractorHeadingError=Math.abs(norm(start.psi-reference.heading));
@@ -1420,20 +1432,35 @@ function assessRouteRangeCoverage(path){
  }
  const footprintExpansion=Math.max(0,cfg.vehicleFootprintUncertainty)+Math.max(0,cfg.margin)+
   Math.max(0,cfg.measurementUncertainty)+Math.max(0,cfg.obstaclePositionUncertainty)+Math.max(0,cfg.obstacleSizeUncertainty)/2;
- let maximumExtentM=0,maximumVertexStepM=0,previousVertices=null;
+ const samples=[];
+ let maximumExtentM=0,maximumVertexStepM=0,previousPoints=null;
  try{
   for(const q of path){
    if(!q||![q.x,q.y,q.psi,q.psiT].every(Number.isFinite))return notAssessed('route-state-incomplete');
    const groups=vehicleCollisionParts(q,footprintExpansion);
-   const vertices=groups.flatMap(group=>(group.components||[]).flatMap(component=>component.polygon||[]));
-   if(!vertices.length||vertices.some(point=>!point||![point.x,point.y].every(Number.isFinite)))return notAssessed('vehicle-swept-envelope-unavailable');
-   for(const point of vertices)maximumExtentM=Math.max(maximumExtentM,Math.hypot(point.x-reference.x,point.y-reference.y));
-   if(previousVertices){
-    if(previousVertices.length!==vertices.length)return notAssessed('route-footprint-topology-changed');
-    for(let i=0;i<vertices.length;i++)maximumVertexStepM=Math.max(maximumVertexStepM,
-     Math.hypot(vertices[i].x-previousVertices[i].x,vertices[i].y-previousVertices[i].y));
+   const points=groups.flatMap(group=>(group.components||[]).flatMap(component=>{
+    const polygon=component.polygon;
+    if(!Array.isArray(polygon)||polygon.length<3)return [];
+    const expanded=[];
+    for(let i=0;i<polygon.length;i++){
+     const a=polygon[i],b=polygon[(i+1)%polygon.length];
+     if(!a||!b||![a.x,a.y,b.x,b.y].every(Number.isFinite))return [];
+     expanded.push({x:a.x,y:a.y});
+     expanded.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+    }
+    return expanded;
+   }));
+   if(!points.length||points.some(point=>!point||![point.x,point.y].every(Number.isFinite))){
+    return notAssessed('vehicle-swept-envelope-unavailable');
    }
-   previousVertices=vertices;
+   for(const point of points)maximumExtentM=Math.max(maximumExtentM,Math.hypot(point.x-reference.x,point.y-reference.y));
+   if(previousPoints){
+    if(previousPoints.length!==points.length)return notAssessed('route-footprint-topology-changed');
+    for(let i=0;i<points.length;i++)maximumVertexStepM=Math.max(maximumVertexStepM,
+     Math.hypot(points[i].x-previousPoints[i].x,points[i].y-previousPoints[i].y));
+   }
+   samples.push(points);
+   previousPoints=points;
   }
  }catch(error){
   return notAssessed('route-footprint-error: '+(error&&error.message?error.message:String(error)));
@@ -1441,24 +1468,79 @@ function assessRouteRangeCoverage(path){
  if(maximumVertexStepM>1.0)return notAssessed('route-sampling-too-coarse');
  const headingUncertaintyDeg=Math.max(reference.headingUncertaintyDeg,reference.trailerHeadingUncertaintyDeg);
  const headingReserveM=2*maximumExtentM*Math.sin(headingUncertaintyDeg*Math.PI/360);
- const rangeUpperBoundM=maximumExtentM+maximumVertexStepM+reference.positionUncertaintyM+headingReserveM;
- const declaredMaximumRangeM=perceptionCoverageSummary.declaredMaximumRangeM;
- const passed=Number.isFinite(declaredMaximumRangeM)&&rangeUpperBoundM<=declaredMaximumRangeM;
+ const cos=Math.cos(reference.heading),sin=Math.sin(reference.heading);
+ const requiredBySector=sectors.map(()=>0);
+ let maximumRequiredRangeM=0,maximumAngularMarginDeg=0,pointSampleCount=0;
+ let uncoveredPoint=null;
+ for(let sampleIndex=0;sampleIndex<samples.length;sampleIndex++){
+  for(const point of samples[sampleIndex]){
+   const dx=point.x-reference.x,dy=point.y-reference.y;
+   const localX=dx*cos+dy*sin;
+   const localY=-dx*sin+dy*cos;
+   const distance=Math.hypot(localX,localY);
+   let bearingDeg=(Math.atan2(localY,localX)*180/Math.PI+360)%360;
+   if(bearingDeg>=360-1e-9)bearingDeg=0;
+   const originAngularUncertaintyDeg=distance<=reference.positionUncertaintyM+1e-9?180:
+    Math.asin(Math.min(1,reference.positionUncertaintyM/distance))*180/Math.PI;
+   const stepAngularUncertaintyDeg=distance<=maximumVertexStepM+1e-9?90:
+    Math.atan2(maximumVertexStepM,Math.max(distance-reference.positionUncertaintyM,1e-6))*180/Math.PI;
+   const angularMarginDeg=Math.min(180,headingUncertaintyDeg+originAngularUncertaintyDeg+stepAngularUncertaintyDeg);
+   maximumAngularMarginDeg=Math.max(maximumAngularMarginDeg,angularMarginDeg);
+   const plausibleSectors=[];
+   for(let i=0;i<sectors.length;i++){
+    const sector=sectors[i];
+    const center=(sector.startDeg+sector.endDeg)/2;
+    const halfWidth=(sector.endDeg-sector.startDeg)/2;
+    if(angularDistanceDegrees(bearingDeg,center)<=halfWidth+angularMarginDeg+1e-9){
+     plausibleSectors.push(i);
+    }
+   }
+   if(!plausibleSectors.length){
+    uncoveredPoint={sampleIndex,bearingDeg,distanceM:distance,angularMarginDeg};
+    break;
+   }
+   const rangeUpperBoundM=distance+maximumVertexStepM+reference.positionUncertaintyM+headingReserveM;
+   maximumRequiredRangeM=Math.max(maximumRequiredRangeM,rangeUpperBoundM);
+   for(const index of plausibleSectors)requiredBySector[index]=Math.max(requiredBySector[index],rangeUpperBoundM);
+   pointSampleCount++;
+  }
+  if(uncoveredPoint)break;
+ }
+ if(uncoveredPoint)return {
+  ...notAssessed('route-point-not-covered-by-declared-sector'),
+  uncoveredPoint,maximumSampledExtentM:maximumExtentM,maximumVertexStepM,
+  pointSampleCount,maximumAngularMarginDeg
+ };
+ const sectorResults=sectors.map((sector,index)=>({
+  index,startDeg:sector.startDeg,endDeg:sector.endDeg,
+  requiredRangeUpperBoundM:requiredBySector[index],
+  declaredMaximumRangeM:sector.maxRangeM,
+  marginM:sector.maxRangeM-requiredBySector[index],
+  passed:requiredBySector[index]<=sector.maxRangeM
+ }));
+ const limitingSector=sectorResults.reduce((best,item)=>
+  !best||item.marginM<best.marginM?item:best,null);
+ const passed=sectorResults.every(item=>item.passed);
  return {
-  status:passed?'within-declared-range-envelope':'exceeds-declared-range-envelope',
-  passed,verifiedHardwareVisibility:false,referencePoint:'tractor-rear-axle',
+  status:passed?'within-declared-sector-ranges':'exceeds-declared-sector-range',
+  passed,verifiedHardwareVisibility:false,sectorAware:true,
+  rangeReferencePoint:'tractor-rear-axle',
   maximumSampledExtentM:maximumExtentM,maximumVertexStepM,
   positionUncertaintyM:reference.positionUncertaintyM,headingReserveM,
-  rangeUpperBoundM,declaredMaximumRangeM,
+  rangeUpperBoundM:maximumRequiredRangeM,
+  declaredMaximumRangeM:perceptionCoverageSummary.declaredMaximumRangeM,
   minimumDetectionRangeM:perceptionCoverageSummary.minimumDetectionRangeM,
-  sampleCount:path.length,
-  note:'Выборочная радиальная оболочка полного контура проверена относительно tractor-rear-axle с резервом шага и позы. Это не проверка физической видимости, окклюзий, ближних слепых зон или будущих кадров датчиков.'
+  maximumAngularMarginDeg,pointSampleCount,sampleCount:path.length,
+  sectorResults,limitingSector,
+  nearFieldBlindZoneChecked:false,
+  continuousSweptVolumeVerified:false,
+  note:'Выборочные точки вершин и середин рёбер контуров проверены по дальности соответствующих угловых секторов относительно tractor-rear-axle fusion reference. Учитываются границы позы и межкадровый шаг; ближняя слепая зона, физические позиции отдельных датчиков, окклюзии, будущие кадры и непрерывный swept volume не подтверждаются.'
  };
 }
 window.TruckVisionAssessRouteCoverage=path=>assessRouteRangeCoverage(path);
 
-// Route states are sampled by the planner; this check is a range-envelope screen,
-// not a claim that every point is physically visible to a sensor.
+// Route states are sampled by the planner; this check screens declared sector ranges
+// from one fusion reference and does not claim physical sensor visibility.
 function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDetail=null,trajectoryClearance=null){
  let length=0,gearChanges=0,steeringChanges=0,initialSteeringActions=0,reverseDistance=0,reverseSegments=0;
  let minClearance=Infinity,minClearanceDetail=null,maxBeta=0,collision=false,clearanceError=null;
@@ -1675,7 +1757,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   (articulationPeak.zeroDistanceAngleChangeCount>0?
    '; обнаружено изменений угла без перемещения: '+articulationPeak.zeroDistanceAngleChangeCount:'')+
   '; непрерывный максимум между точками не подтверждён');
- if(perceptionRouteCoverageIncomplete)reasons.push('маршрут не подтверждён по заявленному радиальному диапазону датчиков: '+(perceptionRouteCoverage.reason||perceptionRouteCoverage.note||perceptionRouteCoverage.status)+'; виртуальный автопроезд заблокирован');
+ if(perceptionRouteCoverageIncomplete)reasons.push('маршрут не подтверждён по заявленным дальностям угловых секторов датчиков: '+(perceptionRouteCoverage.reason||perceptionRouteCoverage.note||perceptionRouteCoverage.status)+'; виртуальный автопроезд заблокирован');
  if(clearanceInsufficient)reasons.push('недостаточный зазор или неполная проверка после резерва погрешности');
  if(wheelClearanceIncomplete)reasons.push('промежуточная кинематическая проверка колёс не завершена для '+wheelClearance.segmentsWithoutIntermediateKinematicSamples+' сегментов; виртуальный автопроезд заблокирован');
  if(wheelClearanceSpacingUncertaintyIncomplete)reasons.push('нижняя оценка зазора по колёсам условна: отсутствует положительная погрешность расстояния между осями 1–2 и/или 2–3; для препятствий виртуальный автопроезд заблокирован до ввода обеих границ');
