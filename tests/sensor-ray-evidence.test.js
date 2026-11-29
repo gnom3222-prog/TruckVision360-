@@ -93,7 +93,13 @@ test('ray evidence must reference a LiDAR inside its declared horizontal and ver
  const outsideVertical=frame(ray({elevationDeg:16}));
  assert.ok(perception.validateFrame(outsideVertical).some(message=>message.includes('вертикальный FOV')));
  const camera=frame(ray({sensorId:'left-camera'}));
- assert.ok(perception.validateFrame(camera).some(message=>message.includes('неизвестный физический датчик')));
+ camera.coverage.sensorModels.push({
+  ...camera.coverage.sensorModels[0],id:'left-camera',source:'camera',
+  calibration:{id:'ray-test-camera',method:'synthetic-test-fixture',status:'declared'}
+ });
+ camera.coverage.sectors[0].source='fused';
+ camera.coverage.sectors[0].sensorIds.push('left-camera');
+ assert.ok(perception.validateFrame(camera).some(message=>message.includes('должен ссылаться на LiDAR')));
 });
 
 test('ray evidence timestamp and uncertainty-expanded range must fit the matching coverage sector',()=>{
