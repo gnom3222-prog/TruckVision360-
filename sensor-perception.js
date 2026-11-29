@@ -689,7 +689,7 @@
    multiReturnPulseCount:[...pulseGroups.values()].filter(group=>group.length>1).length,
    hitRayCount:summaries.filter(ray=>ray.returnType==='hit').length,
    noReturnRayCount:summaries.filter(ray=>ray.returnType==='no-return').length,
-   sensorIds:[...new Set(summaries.map(ray=>ray.sensorId)).sort(),
+   sensorIds:[...new Set(summaries.map(ray=>ray.sensorId))].sort(),
    rays:summaries,centerlineOnlyEvidence:true,beamFootprintAssessed:true,beamEnvelopeVerified:false,
    freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
    note:'Для каждого импульса показана объявленная геометрическая оболочка пучка и возвраты; no-return не доказывает свободную площадь из-за неопределённой вероятности обнаружения, отражательной способности, пропусков и непроверенной калибровки.'
