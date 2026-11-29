@@ -57,10 +57,11 @@
    if(!finite(extrinsics.orientationUncertaintyDeg)||extrinsics.orientationUncertaintyDeg<0.001||extrinsics.orientationUncertaintyDeg>15){
     errors.push(p+'.extrinsics.orientationUncertaintyDeg должен находиться в диапазоне 0,001–15°.');
    }
+   const minimumVerticalFov=source==='lidar'?0:1;
    if(!fieldOfView||typeof fieldOfView!=='object'||Array.isArray(fieldOfView)||
       !finite(fieldOfView.horizontalDeg)||fieldOfView.horizontalDeg<1||fieldOfView.horizontalDeg>360||
-      !finite(fieldOfView.verticalDeg)||fieldOfView.verticalDeg<1||fieldOfView.verticalDeg>180){
-    errors.push(p+'.fieldOfView должен задавать горизонтальный угол 1–360° и вертикальный 1–180°.');
+      !finite(fieldOfView.verticalDeg)||fieldOfView.verticalDeg<minimumVerticalFov||fieldOfView.verticalDeg>180){
+    errors.push(p+'.fieldOfView должен задавать горизонтальный угол 1–360° и вертикальный '+minimumVerticalFov+'–180° для источника '+String(source)+'.');
    }
    if(!calibration||typeof calibration!=='object'||Array.isArray(calibration)||
       calibration.status!=='declared'||
