@@ -2003,7 +2003,7 @@ test('stale live perception withholds numeric clearance even for known manual ca
  assert.match(elements.cockpitStatus.textContent,/Данные датчиков устарели/);
 });
 
-test('live sensor frames synchronize the articulated start pose and identical refreshes preserve the route state',()=>{
+test('live sensor frames synchronize the articulated start pose and identical refreshes avoid false route-preservation claims',()=>{
  const now=Date.now();
  const simulator=bootSimulator({now});
  const {windowObject}=simulator;
@@ -2027,8 +2027,9 @@ test('live sensor frames synchronize the articulated start pose and identical re
   ...firstFrame,frameId:'pose-stream-002',timestamp:now+100,coverage:completeCoverage(now+100)
  });
  assert.equal(refreshed.ok,true);
- assert.equal(refreshed.routePreserved,true);
- assert.equal(refreshed.updateAction,'freshness-refreshed-route-preserved');
+ assert.equal(refreshed.routePreserved,false,'no route exists in this test, so the diagnostic must not claim one was preserved');
+ assert.equal(refreshed.sceneUnchanged,true);
+ assert.equal(refreshed.updateAction,'freshness-refreshed-no-route');
 
  const changedPose=windowObject.TruckVisionSetPerceptionFrame({
   ...firstFrame,frameId:'pose-stream-003',timestamp:now+200,
