@@ -2002,3 +2002,78 @@ test('stale live perception withholds numeric clearance even for known manual ca
  assert.match(elements.assistantAdvice.textContent,/Свежая карта LiDAR\/камер недоступна/);
  assert.match(elements.cockpitStatus.textContent,/Данные датчиков устарели/);
 });
+
+test('live sensor frames synchronize the articulated start pose and identical refreshes preserve the route state',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {windowObject}=simulator;
+ const firstFrame={
+  frameId:'pose-stream-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:4,y:-3,heading:0.2,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0.1,headingUncertaintyDeg:0.3},
+  coverage:completeCoverage(now),objects:[]
+ };
+ const first=windowObject.TruckVisionSetPerceptionFrame(firstFrame);
+ assert.equal(first.ok,true);
+ assert.equal(first.updateAction,'initial-live-frame-route-invalidated');
+ const pose=windowObject.TruckVisionGetArticulatedPoseDiagnostics();
+ assert.ok(Math.abs(pose.simulatedPose.x-4)<1e-12);
+ assert.ok(Math.abs(pose.simulatedPose.y+3)<1e-12);
+ assert.ok(Math.abs(pose.simulatedPose.tractorHeading-0.2)<1e-12);
+ assert.ok(Math.abs(pose.simulatedPose.trailerHeading-0.1)<1e-12);
+
+ simulator.advanceTime(100);
+ const refreshed=windowObject.TruckVisionSetPerceptionFrame({
+  ...firstFrame,frameId:'pose-stream-002',timestamp:now+100,coverage:completeCoverage(now+100)
+ });
+ assert.equal(refreshed.ok,true);
+ assert.equal(refreshed.routePreserved,true);
+ assert.equal(refreshed.updateAction,'freshness-refreshed-route-preserved');
+
+ const changedPose=windowObject.TruckVisionSetPerceptionFrame({
+  ...firstFrame,frameId:'pose-stream-003',timestamp:now+200,
+  vehiclePose:{...firstFrame.vehiclePose,x:4.5},
+  coverage:completeCoverage(now+200)
+ });
+ assert.equal(changedPose.ok,true);
+ assert.equal(changedPose.routePreserved,false);
+ assert.equal(changedPose.updateAction,'vehicle-or-trailer-pose-changed-route-invalidated');
+ const updated=windowObject.TruckVisionGetArticulatedPoseDiagnostics();
+ assert.ok(Math.abs(updated.simulatedPose.x-4.5)<1e-12);
+});
+
+test('live route swept envelope is screened against the weakest declared radial range',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {elements,windowObject}=simulator;
+ calibrateSyntheticClearanceGeometry(elements);
+ const frame={
+  frameId:'route-range-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  coverage:completeCoverage(now),objects:[]
+ };
+ assert.equal(windowObject.TruckVisionSetPerceptionFrame(frame).ok,true);
+ const routeToTen=Array.from({length:21},(_,i)=>({
+  x:i*0.5,y:0,psi:0,psiT:0,steer:0
+ }));
+ const within=windowObject.TruckVisionAssessRouteCoverage(routeToTen);
+ assert.equal(within.passed,true);
+ assert.equal(within.status,'within-declared-range-envelope');
+ assert.equal(within.verifiedHardwareVisibility,false);
+ assert.ok(within.rangeUpperBoundM<=within.declaredMaximumRangeM);
+
+ const routeToSixty=Array.from({length:121},(_,i)=>({
+  x:i*0.5,y:0,psi:0,psiT:0,steer:0
+ }));
+ const outside=windowObject.TruckVisionAssessRouteCoverage(routeToSixty);
+ assert.equal(outside.passed,false);
+ assert.equal(outside.status,'exceeds-declared-range-envelope');
+ assert.ok(outside.rangeUpperBoundM>outside.declaredMaximumRangeM);
+
+ const mismatchedStart=windowObject.TruckVisionAssessRouteCoverage(
+  routeToTen.map(q=>({...q,x:q.x+1}))
+ );
+ assert.equal(mismatchedStart.status,'not-assessed');
+ assert.equal(mismatchedStart.passed,false);
+});
