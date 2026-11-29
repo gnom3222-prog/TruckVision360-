@@ -82,7 +82,25 @@
   if(frame.coordinateFrame!=='vehicle-local')errors.push('Поддерживается только coordinateFrame="vehicle-local".');
   errors.push(...validateCoverage(frame.coverage,frame.timestamp));
   const vp=frame.vehiclePose;
-  if(!vp||![vp.x,vp.y,vp.heading].every(finite))errors.push('vehiclePose должен содержать синхронизированные x, y и heading в системе карты (метры, радианы).');
+  if(!vp||![vp.x,vp.y,vp.heading].every(finite)){
+   errors.push('vehiclePose должен содержать синхронизированные x, y и heading в системе карты (метры, радианы).');
+  }else{
+   if(vp.referencePoint!=='tractor-rear-axle'){
+    errors.push('vehiclePose.referencePoint должен быть tractor-rear-axle: это опорная точка кинематической модели тягача.');
+   }
+   if(!finite(vp.positionUncertaintyM)||vp.positionUncertaintyM<0.001||vp.positionUncertaintyM>2){
+    errors.push('vehiclePose.positionUncertaintyM должен задавать положительную радиальную границу 0,001–2 м.');
+   }
+   if(!finite(vp.headingUncertaintyDeg)||vp.headingUncertaintyDeg<0.001||vp.headingUncertaintyDeg>15){
+    errors.push('vehiclePose.headingUncertaintyDeg должен задавать положительную границу 0,001–15°.');
+   }
+  }
+  const tp=frame.trailerPose;
+  if(!tp||!finite(tp.heading)){
+   errors.push('trailerPose.heading обязателен: без курса полуприцепа начальное состояние сочленённого автопоезда неполно.');
+  }else if(!finite(tp.headingUncertaintyDeg)||tp.headingUncertaintyDeg<0.001||tp.headingUncertaintyDeg>15){
+   errors.push('trailerPose.headingUncertaintyDeg должен задавать положительную границу 0,001–15°.');
+  }
   if(!Array.isArray(frame.objects))errors.push('objects должен быть массивом.');
   else{
    if(frame.objects.length>MAX_OBJECTS)errors.push('В одном кадре допускается не более 300 объектов.');
