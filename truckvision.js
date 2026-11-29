@@ -372,7 +372,7 @@ window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary
   potentialPlanarOccluders:[...item.potentialPlanarOccluders],
   potential3dCenterRayOccluders:[...item.potential3dCenterRayOccluders],
   unknownHeightPlanarOccluders:[...item.unknownHeightPlanarOccluders],
-  sensorResults:item.sensorResults.map(result=>({...result,
+  sensorResults:(item.sensorResults||[]).map(result=>({...result,
    potentialPlanarOccluders:[...result.potentialPlanarOccluders],
    potential3dCenterRayOccluders:[...result.potential3dCenterRayOccluders],
    unknownHeightPlanarOccluders:[...result.unknownHeightPlanarOccluders],
