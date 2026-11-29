@@ -1497,7 +1497,7 @@ test('route assessment withholds axle scrub totals when RK4 reconstruction is in
    partialCumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[null,0,null],
    spacingUncertaintyStatus:'complete',uncertaintyScope:'test-only spacing bound',
    distanceMethod:'not-assessed',segmentsUsingStepDistance:0,segmentsUsingChordFallback:1,
-   segmentsMissingStepDistance:1,segmentsWithoutKinematicEstimate:1,segmentsWithKinematicEstimate:0,
+   segmentsMissingStepDistance:1,segmentsMissingControlMetadata:0,segmentsWithoutKinematicEstimate:1,segmentsWithKinematicEstimate:0,
    segmentDiagnostics:[{segmentIndex:0,status:'missing-step-distance'}]
   })
  };
