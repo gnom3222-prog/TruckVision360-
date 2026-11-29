@@ -1152,7 +1152,10 @@ test('start-action evidence compares axle scrub per axle without changing the ca
  const result=planner.explainStartActionComparison([selected,alternative],0);
  assert.equal(result.ok,true);
  assert.equal(result.axleScrubExposureComparison.status,'diagnostic-only');
- assert.deepEqual(result.axleScrubExposureComparison.alternativeMinusSelectedByAxle,[-0.2,0.1,-0.2999999999999998]);
+ const deltas=result.axleScrubExposureComparison.alternativeMinusSelectedByAxle;
+ assert.ok(Math.abs(deltas[0]+0.2)<1e-12);
+ assert.ok(Math.abs(deltas[1]-0.1)<1e-12);
+ assert.ok(Math.abs(deltas[2]+0.3)<1e-12);
  assert.equal(result.axleScrubExposureComparison.includedInCandidateCost,false);
  assert.equal(result.scoreDelta,1);
 });
