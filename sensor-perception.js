@@ -6,7 +6,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const MAX_OBJECTS=300,MAX_AGE_MS=1500,MAX_FUTURE_MS=250,MAX_RANGE_M=60;
- const MAX_COVERAGE_SECTORS=32,MAX_SENSOR_MODELS=16,MAX_RAY_EVIDENCE=8192,MAX_RAY_RETURNS_PER_PULSE=8,MIN_COVERAGE_RANGE_M=50,MAX_NEAR_FIELD_RANGE_M=0.5;
+ const MAX_COVERAGE_SECTORS=32,MAX_SENSOR_MODELS=16,MAX_RAY_EVIDENCE=8192,MAX_RAY_SCANS=256,MAX_RAY_RETURNS_PER_PULSE=8,MIN_COVERAGE_RANGE_M=50,MAX_NEAR_FIELD_RANGE_M=0.5;
  const finite=n=>typeof n==='number'&&Number.isFinite(n);
  function validateSensorModels(coverage,frameTimestamp,referencedSensorIds){
   const errors=[];
@@ -97,6 +97,8 @@
   const models=new Map((Array.isArray(coverage.sensorModels)?coverage.sensorModels:[]).map(model=>[model&&model.id,model]));
   const ids=new Set();
   const pulseGroups=new Map();
+  const scanModelValidationIds=new Set();
+  const scanKeys=new Set();
   rays.forEach((ray,index)=>{
    const p='coverage.rayEvidence['+index+']';
    if(!ray||typeof ray!=='object'||Array.isArray(ray)){
@@ -124,6 +126,44 @@
     errors.push(p+'.returnIndex должен быть меньше returnCount.');
    }
    const sensor=models.get(ray.sensorId);
+   const hasScanId=ray.scanId!==undefined;
+   const hasScanPlaneId=ray.scanPlaneId!==undefined;
+   if(hasScanId!==hasScanPlaneId){
+    errors.push(p+': scanId и scanPlaneId должны задаваться вместе.');
+   }
+   if(hasScanId&&
+      (typeof ray.scanId!=='string'||!ray.scanId.trim()||ray.scanId.length>128||
+       typeof ray.scanPlaneId!=='string'||!ray.scanPlaneId.trim()||ray.scanPlaneId.length>128)){
+    errors.push(p+'.scanId/scanPlaneId должны быть непустыми строками до 128 символов.');
+   }
+   if(sensor&&sensor.source==='lidar'){
+    const scanModel=sensor.scanModel;
+    if(scanModel!==undefined){
+     if(!scanModelValidationIds.has(sensor.id)){
+      scanModelValidationIds.add(sensor.id);
+      if(!scanModel||typeof scanModel!=='object'||Array.isArray(scanModel)||
+         typeof scanModel.id!=='string'||!scanModel.id.trim()||scanModel.id.length>128||
+         scanModel.mode!=='horizontal-sweep'||
+         scanModel.coverageReference!=='declared-horizontal-fov'||
+         !finite(scanModel.maxAngularGapDeg)||scanModel.maxAngularGapDeg<0.01||scanModel.maxAngularGapDeg>45||
+         !Number.isInteger(scanModel.minimumAngularSamples)||scanModel.minimumAngularSamples<2||scanModel.minimumAngularSamples>MAX_RAY_EVIDENCE||
+         !finite(scanModel.angularDedupToleranceDeg)||scanModel.angularDedupToleranceDeg<0.001||scanModel.angularDedupToleranceDeg>5||
+         scanModel.status!=='declared'||!['manufacturer-spec','measured'].includes(scanModel.source)){
+       errors.push(p+'.sensorId.scanModel должен объявлять horizontal-sweep, declared-horizontal-fov, maxAngularGapDeg 0,01–45°, minimumAngularSamples 2–8192, angularDedupToleranceDeg 0,001–5°, источник и status=declared.');
+      }
+     }
+     if(!hasScanId||!hasScanPlaneId){
+      errors.push(p+': датчик с scanModel требует scanId и scanPlaneId для каждого луча.');
+     }
+    }else if(hasScanId||hasScanPlaneId){
+     errors.push(p+': scanId/scanPlaneId заданы без объявленной sensor.scanModel.');
+    }
+   }
+   if(hasScanId&&typeof ray.scanId==='string'&&ray.scanId.trim()&&
+      hasScanPlaneId&&typeof ray.scanPlaneId==='string'&&ray.scanPlaneId.trim()&&
+      typeof ray.sensorId==='string'){
+    scanKeys.add(JSON.stringify([ray.sensorId,ray.scanId,ray.scanPlaneId]));
+   }
    if(!sensor){
     errors.push(p+'.sensorId ссылается на неизвестный физический датчик.');
    }else if(sensor.source!=='lidar'){
@@ -255,6 +295,7 @@
    const indices=new Set();
    for(const ray of group){
     if(ray.sensorId!==first.sensorId||ray.returnCount!==first.returnCount||
+       ray.scanId!==first.scanId||ray.scanPlaneId!==first.scanPlaneId||
        !finite(ray.timestamp)||Math.abs(ray.timestamp-first.timestamp)>1e-3||
        !finite(ray.azimuthDeg)||Math.abs(ray.azimuthDeg-first.azimuthDeg)>1e-6||
        !finite(ray.elevationDeg)||Math.abs(ray.elevationDeg-first.elevationDeg)>1e-6||
@@ -282,6 +323,9 @@
      }
     }
    }
+  }
+  if(scanKeys.size>MAX_RAY_SCANS){
+   errors.push('coverage.rayEvidence содержит больше '+MAX_RAY_SCANS+' отдельных сканов/плоскостей.');
   }
   return errors;
  }
@@ -373,6 +417,7 @@
     },
     fieldOfView:{horizontalDeg:model.fieldOfView.horizontalDeg,verticalDeg:model.fieldOfView.verticalDeg},
     beamModel:model.beamModel?{...model.beamModel}:null,
+    scanModel:model.scanModel?{...model.scanModel}:null,
     calibration:{id:model.calibration.id,method:model.calibration.method,status:model.calibration.status}
    })).sort((a,b)=>a.id.localeCompare(b.id)),
    sensorExtrinsicsDeclared:true,sensorExtrinsicsVerified:false,
@@ -592,18 +637,123 @@
    scanPlaneOnly:sensor.fieldOfView.verticalDeg===0
   };
  }
- function assessLidarRayEvidence(frame){
+ function normalizeScanAzimuthDeg(angle){
+  return ((angle+180)%360+360)%360-180;
+ }
+ function assessLidarScanSampling(coverage,rays){
+  const notAssessed={
+   status:'not-assessed',scanCount:0,scans:[],angularSamplingAssessed:false,
+   angularCoverageVerified:false,scanContinuityVerified:false,
+   freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
+   note:'Угловая выборка не оценена: нет явных scanId/scanPlaneId и объявленной модели сканирования.'
+  };
+  if(!Array.isArray(rays)||!rays.length)return notAssessed;
+  const models=new Map((Array.isArray(coverage&&coverage.sensorModels)?coverage.sensorModels:[]).map(model=>[model&&model.id,model]));
+  const scansByKey=new Map();
+  rays.forEach(ray=>{
+   if(!ray||typeof ray!=='object'||typeof ray.scanId!=='string'||typeof ray.scanPlaneId!=='string')return;
+   const key=JSON.stringify([ray.sensorId,ray.scanId,ray.scanPlaneId]);
+   if(!scansByKey.has(key))scansByKey.set(key,{sensorId:ray.sensorId,scanId:ray.scanId,scanPlaneId:ray.scanPlaneId,pulses:new Map()});
+   const scan=scansByKey.get(key);
+   if(!scan.pulses.has(ray.pulseId))scan.pulses.set(ray.pulseId,ray);
+  });
+  if(!scansByKey.size)return notAssessed;
+  const scans=[];
+  for(const scan of scansByKey.values()){
+   const sensor=models.get(scan.sensorId),model=sensor&&sensor.scanModel;
+   if(!sensor||!model)continue;
+   const fov=sensor.fieldOfView.horizontalDeg;
+   const fullCircle=fov>=359.999;
+   const tolerance=model.angularDedupToleranceDeg;
+   const pulses=[...scan.pulses.values()].sort((a,b)=>a.timestamp-b.timestamp);
+   let angles=pulses.map(ray=>fullCircle?
+    ((ray.azimuthDeg%360)+360)%360:
+    normalizeScanAzimuthDeg(ray.azimuthDeg)
+   ).sort((a,b)=>a-b);
+   const uniqueAngles=[];
+   let duplicateAnglePulseCount=0;
+   for(const angle of angles){
+    if(!uniqueAngles.length||angle-uniqueAngles[uniqueAngles.length-1]>tolerance){
+     uniqueAngles.push(angle);
+    }else{
+     duplicateAnglePulseCount++;
+    }
+   }
+   if(fullCircle&&uniqueAngles.length>1&&uniqueAngles[0]+360-uniqueAngles[uniqueAngles.length-1]<=tolerance){
+    uniqueAngles.shift();
+    duplicateAnglePulseCount++;
+   }
+   const gaps=[];
+   if(fullCircle){
+    if(uniqueAngles.length===1){
+     gaps.push({fromAzimuthDeg:uniqueAngles[0],toAzimuthDeg:uniqueAngles[0],gapDeg:360,wraps:true,boundary:'full-circle'});
+    }else{
+     for(let index=0;index<uniqueAngles.length;index++){
+      const from=uniqueAngles[index];
+      const rawTo=uniqueAngles[(index+1)%uniqueAngles.length];
+      const wraps=index===uniqueAngles.length-1;
+      const to=wraps?rawTo+360:rawTo;
+      gaps.push({fromAzimuthDeg:from,toAzimuthDeg:rawTo,gapDeg:to-from,wraps,boundary:null});
+     }
+    }
+   }else{
+    const halfFov=fov/2;
+    if(uniqueAngles.length){
+     gaps.push({fromAzimuthDeg:-halfFov,toAzimuthDeg:uniqueAngles[0],gapDeg:Math.max(0,uniqueAngles[0]+halfFov),wraps:false,boundary:'start'});
+     for(let index=0;index<uniqueAngles.length-1;index++){
+      gaps.push({fromAzimuthDeg:uniqueAngles[index],toAzimuthDeg:uniqueAngles[index+1],gapDeg:uniqueAngles[index+1]-uniqueAngles[index],wraps:false,boundary:null});
+     }
+     gaps.push({fromAzimuthDeg:uniqueAngles[uniqueAngles.length-1],toAzimuthDeg:halfFov,gapDeg:Math.max(0,halfFov-uniqueAngles[uniqueAngles.length-1]),wraps:false,boundary:'end'});
+    }
+   }
+   gaps.sort((a,b)=>b.gapDeg-a.gapDeg);
+   const largestGap=gaps[0]||{fromAzimuthDeg:null,toAzimuthDeg:null,gapDeg:fov,wraps:false,boundary:'no-samples'};
+   const pulseCount=pulses.length;
+   const uniqueAngularSampleCount=uniqueAngles.length;
+   const insufficient=uniqueAngularSampleCount<model.minimumAngularSamples;
+   const excessive=largestGap.gapDeg>model.maxAngularGapDeg+1e-9;
+   const samplingStatus=insufficient?'insufficient-angular-samples':
+    excessive?'angular-gap-exceeds-declared-limit':'within-declared-angular-spacing';
+   scans.push({
+    sensorId:scan.sensorId,scanId:scan.scanId,scanPlaneId:scan.scanPlaneId,
+    status:samplingStatus,pulseCount,uniqueAngularSampleCount,duplicateAnglePulseCount,
+    expectedHorizontalFovDeg:fov,fullCircle,
+    declaredMaxAngularGapDeg:model.maxAngularGapDeg,
+    minimumAngularSamples:model.minimumAngularSamples,
+    maxAngularGapDegObserved:largestGap.gapDeg,
+    largestGap:{...largestGap},
+    firstTimestamp:pulses.length?Math.min(...pulses.map(ray=>ray.timestamp)):null,
+    lastTimestamp:pulses.length?Math.max(...pulses.map(ray=>ray.timestamp)):null,
+    angularSamplingAssessed:true,angularCoverageVerified:false,
+    note:'Оценивается только плотность центров импульсов в объявленном горизонтальном FOV. Порядок/скорость вращения, вертикальные слои, реальная диаграмма чувствительности и обнаружение препятствий не подтверждены.'
+   });
+  }
+  if(!scans.length)return notAssessed;
+  const insufficientSampleScanCount=scans.filter(scan=>scan.status==='insufficient-angular-samples').length;
+  const excessiveGapScanCount=scans.filter(scan=>scan.status==='angular-gap-exceeds-declared-limit').length;
+  return {
+   status:insufficientSampleScanCount||excessiveGapScanCount?'sampling-gaps-or-insufficient-data':'within-declared-angular-spacing',
+   scanCount:scans.length,scans,insufficientSampleScanCount,excessiveGapScanCount,
+   maximumObservedAngularGapDeg:Math.max(...scans.map(scan=>scan.maxAngularGapDegObserved)),
+   angularSamplingAssessed:true,angularCoverageVerified:false,scanContinuityVerified:false,
+   freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
+   note:'Проверена только угловая плотность центров валидированных импульсов относительно объявленного предела. Это не подтверждает полный скан, физическую видимость или свободную площадь.'
+  };
+ }
+  function assessLidarRayEvidence(frame){
   const coverage=frame&&frame.coverage;
   const rays=coverage&&coverage.rayEvidence;
   if(!Array.isArray(rays)||!rays.length)return {
    status:'not-assessed',rayCount:0,hitRayCount:0,noReturnRayCount:0,sensorIds:[],rays:[],
+   scanSampling:assessLidarScanSampling(coverage,rays),
    centerlineOnlyEvidence:true,freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
    note:'Измеренные лучи LiDAR не переданы; свободная площадь и свободный маршрут не подтверждены.'
   };
   const errors=validateCoverage(coverage,frame.timestamp);
   if(errors.length)return {
    status:'invalid',rayCount:rays.length,hitRayCount:0,noReturnRayCount:0,sensorIds:[],rays:[],
-   errors,centerlineOnlyEvidence:true,freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
+   errors,scanSampling:{status:'not-assessed',scanCount:0,scans:[],angularSamplingAssessed:false,angularCoverageVerified:false,scanContinuityVerified:false,freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,note:'Скан не анализируется из-за ошибок валидации лучевых данных.'},
+   centerlineOnlyEvidence:true,freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
    note:'Лучевые данные не используются из-за ошибок валидации.'
   };
   const models=new Map(coverage.sensorModels.map(model=>[model.id,model]));
@@ -691,7 +841,8 @@
    hitRayCount:summaries.filter(ray=>ray.returnType==='hit').length,
    noReturnRayCount:summaries.filter(ray=>ray.returnType==='no-return').length,
    sensorIds:[...new Set(summaries.map(ray=>ray.sensorId))].sort(),
-   rays:summaries,centerlineOnlyEvidence:true,beamFootprintAssessed:true,beamEnvelopeVerified:false,
+   rays:summaries,scanSampling:assessLidarScanSampling(coverage,rays),
+   centerlineOnlyEvidence:true,beamFootprintAssessed:true,beamEnvelopeVerified:false,
    freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
    note:'Для каждого импульса показана объявленная геометрическая оболочка пучка и возвраты; no-return не доказывает свободную площадь из-за неопределённой вероятности обнаружения, отражательной способности, пропусков и непроверенной калибровки.'
   };
@@ -867,5 +1018,5 @@
     ...(vertical?{zMin:vertical.zMin,zMax:vertical.zMax,zUncertainty:vertical.uncertainty}: {})};
   });
  }
- return Object.freeze({validateFrame,validateCoverage,validateSensorModels,validateRayEvidence,coverageSummary,assessLidarRayEvidence,assessObjectVisibility,toObstacles,MAX_AGE_MS,MAX_OBJECTS,MAX_RANGE_M,MAX_SENSOR_MODELS,MAX_RAY_EVIDENCE});
+ return Object.freeze({validateFrame,validateCoverage,validateSensorModels,validateRayEvidence,coverageSummary,assessLidarRayEvidence,assessLidarScanSampling,assessObjectVisibility,toObstacles,MAX_AGE_MS,MAX_OBJECTS,MAX_RANGE_M,MAX_SENSOR_MODELS,MAX_RAY_EVIDENCE,MAX_RAY_SCANS});
 });
