@@ -1233,3 +1233,7 @@ When a synchronization policy is declared and the required current scans do not 
 If no synchronization policy is supplied, cross-sensor and cross-plane synchronization remains `not-assessed`; the application does not infer a successful synchronized system. `scanSynchronizationVerified`, `scanContinuityVerified`, `freeSpaceAreaVerified` and `routeFreeSpaceVerified` remain false. The policy does not establish common hardware clock truth, simultaneity of physical returns, complete 3D coverage, detection probability, absence of obstacles between rays, or collision-free swept volume.
 
 PWA v253 loads `sensor-perception.js?v=20261129-16`, `truckvision.js?v=20261129-24` and Service Worker cache `truckvision360-v253`. `voice.js` and `camera-measure.js` are unchanged.
+
+### Timestamp uncertainty bounds
+
+Each required sensor model must also declare a positive `timestampUncertaintyMs`, and the synchronization policy must declare `frameTimestampUncertaintyMs`. Pairwise synchronization compares a conservative upper bound `abs(midpointA - midpointB) + uncertaintyA + uncertaintyB` against the applicable skew limit. Required-scan age is screened using `frameTimestamp - lastTimestamp + sensorTimestampUncertainty + frameTimestampUncertainty`; a scan is stale when this upper age bound exceeds its sensor's `maxScanAgeMs`. These are producer-supplied uncertainty bounds, not independently measured clock-error estimates.
