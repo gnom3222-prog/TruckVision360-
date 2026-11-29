@@ -1169,3 +1169,5 @@
 Acceptance boundary: these checks validate the fusion metadata contract and route gating only. They do not prove hardware clock accuracy, optical/LiDAR detection completeness, obstacle-free space, or physical route safety.
 - [ ] Increase declared timestamp uncertainty while keeping raw midpoint skew unchanged; confirm the conservative skew upper bound can trigger a blocker.
 - [ ] Set raw scan age just below `maxScanAgeMs` but make the uncertainty-expanded upper age exceed it; confirm the required plane is marked stale.
+- [ ] Declare two scan-enabled LiDAR models but provide no `scanSynchronization` policy; confirm route readiness is blocked rather than treating cross-sensor timing as passed.
+- [ ] Provide two current `scanPlaneId` values from one LiDAR without a synchronization policy; confirm route readiness is blocked.
