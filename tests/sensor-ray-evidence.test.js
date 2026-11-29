@@ -612,7 +612,7 @@ function scanRaysForSensor(f,sensorId,angles,scanId,scanPlaneId,scanOrdinal,time
 function declareScanSynchronization(f,requiredPlanes,overrides={}){
  f.coverage.scanSynchronization={
   status:'declared',clockDomainId:'fusion-clock-test',
-  timestampBasis:'fusion-monotonic-ms',
+  timestampBasis:'unix-epoch-ms',
   maxInterSensorSkewMs:25,maxInterPlaneSkewMs:15,
   requiredPlanes:requiredPlanes.map(plane=>({...plane})),
   ...overrides
@@ -730,7 +730,7 @@ test('scan synchronization declaration rejects independent clock bases and dupli
   {sensorId:'front-lidar',scanPlaneId:'plane-0'},
   {sensorId:'front-lidar',scanPlaneId:'plane-1'}
  ],{timestampBasis:'device-local-clocks'});
- assert.ok(perception.validateFrame(badClock).some(message=>message.includes('fusion-monotonic-ms')));
+ assert.ok(perception.validateFrame(badClock).some(message=>message.includes('unix-epoch-ms')));
 
  const duplicate=declareScanModel(frame());
  duplicate.coverage.rayEvidence=scanRays(duplicate,[-50,-25,0,25,50]);
