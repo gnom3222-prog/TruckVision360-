@@ -1253,3 +1253,14 @@ A segment without `stepDistance`, without explicit `gear`/`steer`, or with an RK
 For accepted segments, the lateral-velocity proxy is sampled on nine points of the reconstructed RK4 path and integrated with composite Simpson quadrature over eight equal subintervals. The endpoint tolerance is a consistency screen, not a certified integration-error bound. The uncertainty still covers only the declared adjacent trailer-axle spacing bounds; it excludes yaw-rate, initial pose, hitch/kingpin, steering-linkage, tire, suspension and integration uncertainty. The result remains a rigid-axle-group geometric incompatibility proxy, not a tire-slip, tire-force, wear or thermal model.
 
 PWA v256 loads `vehicle-physics.js?v=20261129-18`, `truckvision.js?v=20261129-26`, planner worker `planner-worker.js?v=20261129-7` and Service Worker cache `truckvision360-v256`. The route-advice layer withholds scrub speed and travel formatting when the physics diagnostic marks the full route incomplete. `voice.js` and `camera-measure.js` are unchanged.
+
+
+## Сравнение бокового перемещения осей между стартовыми вариантами — PWA v257
+
+`planAlternatives()` теперь рассчитывает для каждого найденного кандидата отдельную диагностику `trailerAxleScrubExposure()` на той же траектории и при той же фиксированной номинальной скорости планировщика 0,7 м/с. Константа скорости общая для интеграции планировщика и этой диагностики; время сегмента выводится из `stepDistance / nominalSpeed`, где расстояние задаётся в метрах, а время — в секундах.
+
+В `candidateSummaries` и `candidateRoutes[].metrics` добавляется `axleScrubExposure` с отдельными накопленными геометрическими proxy по первой, средней и задней осям. Сравнение выбранного кандидата с ближайшей найденной альтернативой другого первого действия возвращает `axleScrubExposureComparison`: значения по каждой оси, разницу «альтернатива минус выбранный» и общий диагностический итог. Если хотя бы один из двух кандидатов не имеет полного RK4-интеграла всех трёх осей, статус сравнения — `not-assessed`, а отсутствующие значения не заменяются нулями.
+
+**Этот показатель намеренно не включён в эвристическую стоимость и не меняет выбор стороны/передачи.** Вес не откалиброван на конкретном полуприцепе, шинах, подвеске и реальных нагрузках. Он показывается как дополнительный геометрический компромисс, а не как физический износ, фактическое скольжение шин или доказательство безопасности.
+
+Для PWA v257 используются `articulated-planner.js?v=20261129-7`, `truckvision.js?v=20261129-27`, `planner-worker.js?v=20261129-8` и Service Worker cache `truckvision360-v257`. `voice.js` и `camera-measure.js` не изменялись.
