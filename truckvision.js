@@ -1654,7 +1654,7 @@ function runPlannerWorker(options,onProgress){
   };
   const cancel=reason=>finish(new Error(reason));
   try{
-   worker=new Worker('./planner-worker.js?v=20261129-3');
+   worker=new Worker('./planner-worker.js?v=20261129-6');
    plannerWorker=worker;
    plannerReject=cancel;
    timeout=setTimeout(()=>finish(new Error('Фоновый расчёт превысил 90 секунд и был остановлен. Попробуйте более близкую конечную точку.')),90000);
@@ -1806,8 +1806,10 @@ async function buildRoute(){
     actualDistance===expectedDistance:
     Math.abs(actualDistance-expectedDistance)<=0.25+1e-9;
   };
-  const jointRecommendationNote=jointRecommendationSensitivity.note?
-   ' Сравнение фиксированных вариантов: '+jointRecommendationSensitivity.note:'';
+  const fixedCandidateJointRecommendationSensitivity=result.fixedCandidateJointRecommendationSensitivity||
+   jointRecommendationSensitivity;
+  const jointRecommendationNote=fixedCandidateJointRecommendationSensitivity.note?
+   ' Сравнение исходных фиксированных кандидатов: '+fixedCandidateJointRecommendationSensitivity.note:'';
   const jointReplanNote=jointReplanSensitivity.note?
    ' Повторная оптимизация каждого совместного сценария: '+jointReplanSensitivity.note:'';
   const jointCoverageNote=(result.reason==='uncertainty-sensitive-start'?
@@ -2171,7 +2173,36 @@ if(result.reason==='uncertainty-sensitive-start'){
   };
   routeAssessment.recommendationPoseSensitivity=recommendationPoseSensitivity;
   routeAssessment.jointRecommendationSensitivity=jointRecommendationSensitivity;
+  routeAssessment.fixedCandidateJointRecommendationSensitivity=fixedCandidateJointRecommendationSensitivity;
   routeAssessment.jointReplanSensitivity=jointReplanSensitivity;
+  routeAssessment.jointReplannedRoute=result.jointReplannedRoute||null;
+  const summarizeFixedCandidate=candidate=>({
+   index:candidate?.index??null,label:candidate?.label||null,
+   cost:Number.isFinite(candidate?.cost)?candidate.cost:null,
+   recommendation:candidate?.recommendation||null,
+   initialPoseSensitivity:candidate?.initialPoseSensitivity?{
+    ok:candidate.initialPoseSensitivity.ok===true,
+    status:candidate.initialPoseSensitivity.status||'not-assessed',
+    scenarioCount:candidate.initialPoseSensitivity.scenarioCount??null,
+    scenariosEvaluated:candidate.initialPoseSensitivity.scenariosEvaluated??null
+   }:null,
+   jointUncertaintyCoverage:candidate?.jointUncertaintyCoverage?{
+    evaluated:candidate.jointUncertaintyCoverage.evaluated===true,
+    passed:candidate.jointUncertaintyCoverage.passed===true,
+    status:candidate.jointUncertaintyCoverage.status||'not-assessed',
+    minimumClearanceLowerBound:candidate.jointUncertaintyCoverage.minimumClearanceLowerBound??null,
+    completedCrossProductScenarioCount:candidate.jointUncertaintyCoverage.completedCrossProductScenarioCount??0
+   }:null,
+   jointReplanSensitivity:candidate?.jointReplanSensitivity?{
+    stable:candidate.jointReplanSensitivity.stable===true,
+    status:candidate.jointReplanSensitivity.status||'not-assessed',
+    reason:candidate.jointReplanSensitivity.reason||null
+   }:null
+  });
+  routeAssessment.fixedCandidateRoutes=Array.isArray(result.fixedCandidateRoutes)?
+   result.fixedCandidateRoutes.map(summarizeFixedCandidate):[];
+  routeAssessment.fixedConservativeCandidateRoutes=Array.isArray(result.fixedConservativeCandidateRoutes)?
+   result.fixedConservativeCandidateRoutes.map(summarizeFixedCandidate):[];
   const jointRecommendationUnstable=jointRecommendationRequired&&!jointReplanResolved;
   const jointRouteCoverageUnverified=jointRecommendationRequired&&
    !(jointCoverage.evaluated===true&&jointCoverage.passed===true);
