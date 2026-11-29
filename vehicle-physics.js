@@ -1757,8 +1757,11 @@
    segmentsUsingStepDistance++;
    // Reconstruct the same constant-control RK4 segment used by the planner.
    // A supplied stepDistance is not trusted until its endpoint matches the route state.
+   // stepDistance is metres; RK4's fourth argument is elapsed seconds.
+   const segmentDuration=distance/nominalSpeed;
+   const signedSpeed=nominalSpeed*current.gear;
    const reconstructed=sampleFractions.map(fraction=>
-    rk4(previous.q,current.gear,current.steer,distance*fraction,params)
+    rk4(previous.q,signedSpeed,current.steer,segmentDuration*fraction,params)
    );
    const predictedEnd=reconstructed[reconstructed.length-1];
    const endpointResidual={
