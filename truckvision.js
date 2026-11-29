@@ -2176,6 +2176,9 @@ if(result.reason==='uncertainty-sensitive-start'){
   routeAssessment.fixedCandidateJointRecommendationSensitivity=fixedCandidateJointRecommendationSensitivity;
   routeAssessment.jointReplanSensitivity=jointReplanSensitivity;
   routeAssessment.jointReplannedRoute=result.jointReplannedRoute||null;
+  routeAssessment.fixedCandidateRoutes=Array.isArray(result.fixedCandidateRoutes)?result.fixedCandidateRoutes:[];
+  routeAssessment.fixedConservativeCandidateRoutes=Array.isArray(result.fixedConservativeCandidateRoutes)?
+   result.fixedConservativeCandidateRoutes:[];
   const jointRecommendationUnstable=jointRecommendationRequired&&!jointReplanResolved;
   const jointRouteCoverageUnverified=jointRecommendationRequired&&
    !(jointCoverage.evaluated===true&&jointCoverage.passed===true);
