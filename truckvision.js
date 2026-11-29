@@ -748,12 +748,15 @@ function assessScene(q=state){
   boundedParts=vehicleCollisionParts(q,cfg.vehicleFootprintUncertainty);
  }catch(error){
   calibrationErrors.push(error&&error.message?error.message:String(error));
+  const perceptionDataUnavailable=perceptionModeActive&&perceptionFrameStale;
   return{
    nearest:{distance:NaN,geometryLowerBound:NaN,effectiveDistance:NaN,
-    name:'геометрия колёс не откалибрована',vehiclePart:null,bodyIndex:null,component:null},
+    name:perceptionDataUnavailable?'карта LiDAR/камер недоступна':'геометрия колёс не откалибрована',
+    vehiclePart:null,bodyIndex:null,component:null},
    collision:false,collisionDetail:null,obstacleChecksEnabled:showObstacles,
    clearanceGeometryCalibration:{...clearanceGeometryCalibration,status:'incomplete',errors:calibrationErrors},
    clearanceGeometryCalibrationIncomplete:true,
+   perceptionDataUnavailable,
    beta:Math.abs(norm(q.psi-q.psiT))*180/Math.PI
   };
  }
@@ -925,6 +928,7 @@ function updateAssistant(){
  }
 }
 function sweptClearanceColor(pathIndex,polygons,obstaclePolygons){
+ if(perceptionModeActive&&perceptionFrameStale)return 'rgba(145,165,180,0.18)';
  let nearest=Infinity;
  for(const body of polygons){
   for(const obstacle of obstaclePolygons){
