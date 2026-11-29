@@ -45,7 +45,7 @@ function makeHarness(options={}){
  Object.assign(elements.gateHeadingUncertaintyDeg,{value:'1'});
  Object.assign(elements.gatePostWidthUncertainty,{value:'0.02'});
  Object.assign(elements.gateDepthUncertainty,{value:'0.03'});
- let permissionCalls=0,registrationCalls=0,obstacleCalls=0,trackStops=0;
+ let permissionCalls=0,registrationCalls=0,obstacleCalls=0,trackStops=0,requestedConstraints=null;
  const obstacleArguments=[];
  const tracks=[];
  function createStream(){
@@ -55,7 +55,7 @@ function makeHarness(options={}){
    label:'Back Camera',
    readyState:'live',
    muted:false,
-   getSettings(){return {facingMode:'environment',width:640,height:480,frameRate:30};},
+   getSettings(){return {facingMode:options.reportedFacingMode??'environment',width:640,height:480,frameRate:30};},
    addEventListener(type,handler){(listeners[type]||(listeners[type]=[])).push(handler);},
    fire(type){
     if(type==='ended')this.readyState='ended';
@@ -87,9 +87,10 @@ function makeHarness(options={}){
  const window={TruckVisionCameraGeometry:geometry,TruckVisionApplyGateRegistration(){registrationCalls++;return true;},TruckVisionAddCameraObstacle(...args){obstacleCalls++;obstacleArguments.push(args);return true;},addEventListener(){}};
  const documentListeners={};
  const document={visibilityState:'visible',getElementById(id){return elements[id]||null;},addEventListener(type,fn){(documentListeners[type]||(documentListeners[type]=[])).push(fn);}};
- const navigator={mediaDevices:{getSupportedConstraints(){return options.facingModeSupported===false?{}:{facingMode:true};},async getUserMedia(){
+ const navigator={mediaDevices:{getSupportedConstraints(){return options.facingModeSupported===false?{}:{facingMode:true};},async getUserMedia(constraints){
   permissionCalls++;
-  if(options.getUserMedia)return options.getUserMedia({createStream});
+  requestedConstraints=constraints;
+  if(options.getUserMedia)return options.getUserMedia({createStream,constraints});
   return createStream();
  }}};
  const source=fs.readFileSync(require.resolve('../camera-measure.js'),'utf8');
@@ -102,15 +103,36 @@ function makeHarness(options={}){
  const tapQuad=()=>{
   for(const [clientX,clientY] of [[10,10],[630,10],[630,470],[10,470]])canvas.fire('pointerdown',{clientX,clientY});
  };
- return {elements,video,tapQuad,tracks,obstacleArguments,setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;}};
+ return {elements,video,tapQuad,tracks,obstacleArguments,setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get requestedConstraints(){return requestedConstraints;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;}};
 }
 
-test('camera permission is requested only after an explicit user action',async()=>{
+test('camera permission is requested only after an explicit user action and targets the rear camera',async()=>{
  const app=makeHarness();
  assert.equal(app.permissionCalls,0);
  await app.elements.cameraStart.fire('click');
  assert.equal(app.permissionCalls,1);
+ assert.equal(app.requestedConstraints.audio,false);
+ assert.equal(app.requestedConstraints.video.facingMode.exact,'environment');
+ assert.equal(app.requestedConstraints.video.width.ideal,1920);
+ assert.equal(app.requestedConstraints.video.height.ideal,1080);
  assert.equal(app.video.paused,false);
+});
+
+test('camera permission is not requested when the browser cannot confirm facingMode support',async()=>{
+ const app=makeHarness({facingModeSupported:false});
+ await app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,0);
+ assert.equal(app.video.srcObject,null);
+ assert.match(app.elements.cameraStatus.textContent,/не подтверждает поддержку выбора задней камеры/);
+});
+
+test('a front-facing stream is stopped and rejected for measurement',async()=>{
+ const app=makeHarness({reportedFacingMode:'user'});
+ await app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,1);
+ assert.equal(app.video.srcObject,null);
+ assert.equal(app.trackStops,1);
+ assert.match(app.elements.cameraStatus.textContent,/не заднее направление камеры/);
 });
 
 test('calibration and gate points use three separately frozen frames before map registration',async()=>{
