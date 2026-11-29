@@ -352,12 +352,16 @@ window.TruckVisionSetPerceptionFrame=frame=>{
    ' объектов имеют возможное пересечение; вне заявленного вертикального FOV: '+perceptionObjectVisibilitySummary.outsideDeclaredVerticalFovCount+
    ' · возможные 3D-пересечения центрального луча: '+perceptionObjectVisibilitySummary.possible3dCenterRayOcclusionCount:
    ' · вертикальный FOV не оценён: нет общего высотного датума/измеренных высот')+' · аппаратная видимость не подтверждена':'';
+ const rayEvidence=perceptionObjectVisibilitySummary&&perceptionObjectVisibilitySummary.lidarRayEvidence;
+ const rayEvidenceText=!rayEvidence||rayEvidence.status==='not-assessed'?
+  ' · измеренные лучи LiDAR не предоставлены; свободная площадь и маршрут не подтверждены':
+  ' · лучи LiDAR: '+rayEvidence.rayCount+' (возвраты: '+rayEvidence.hitRayCount+', no-return: '+rayEvidence.noReturnRayCount+'); только осевые свидетельства, свободная площадь не подтверждена';
  const streamText=perceptionLastUpdateAction==='freshness-refreshed-route-preserved'?
   ' · поток обновлён без изменения карты; прежний маршрут сохранён':
   perceptionLastUpdateAction==='freshness-refreshed-no-route'?
    ' · поток обновлён без изменения карты; маршрут ещё не построен':
    ' · поза или карта изменились; прежний маршрут аннулирован';
- updatePerceptionStatus('Датчики передали '+converted.length+' объектов · кадр '+frame.frameId+' · '+frame.objects.map(o=>o.source).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+coverageText+visibilityText+streamText);
+ updatePerceptionStatus('Датчики передали '+converted.length+' объектов · кадр '+frame.frameId+' · '+frame.objects.map(o=>o.source).filter((v,i,a)=>a.indexOf(v)===i).join(', ')+coverageText+visibilityText+rayEvidenceText+streamText);
  draw();
  return {ok:true,accepted:converted.length,frameId:perceptionFrameId,
   routePreserved:hadRouteBeforeRefresh&&perceptionLastUpdateAction==='freshness-refreshed-route-preserved',
@@ -365,7 +369,20 @@ window.TruckVisionSetPerceptionFrame=frame=>{
 };
 window.TruckVisionGetPerceptionCoverageDiagnostics=()=>perceptionCoverageSummary?{
  ...perceptionCoverageSummary,sources:[...perceptionCoverageSummary.sources],sensorIds:[...perceptionCoverageSummary.sensorIds],
- objectVisibility:perceptionObjectVisibilitySummary?{...perceptionObjectVisibilitySummary,objects:perceptionObjectVisibilitySummary.objects.map(item=>({...item,
+ objectVisibility:perceptionObjectVisibilitySummary?{...perceptionObjectVisibilitySummary,
+  lidarRayEvidence:perceptionObjectVisibilitySummary.lidarRayEvidence?{
+   ...perceptionObjectVisibilitySummary.lidarRayEvidence,
+   sensorIds:[...perceptionObjectVisibilitySummary.lidarRayEvidence.sensorIds],
+   errors:[...(perceptionObjectVisibilitySummary.lidarRayEvidence.errors||[])],
+   rays:perceptionObjectVisibilitySummary.lidarRayEvidence.rays.map(ray=>({...ray,
+    rangeIntervalM:[...ray.rangeIntervalM],
+    directionVehicle:{...ray.directionVehicle},
+    originVehicleLocal:{...ray.originVehicleLocal},
+    reportedNoReturnCenterlineEnd:ray.reportedNoReturnCenterlineEnd?{...ray.reportedNoReturnCenterlineEnd}:null,
+    hitPointVehicleLocal:ray.hitPointVehicleLocal?{...ray.hitPointVehicleLocal}:null
+   }))
+  }:null,
+  objects:perceptionObjectVisibilitySummary.objects.map(item=>({...item,
   candidateSensorIds:[...item.candidateSensorIds],
   sensorsWithPossibleHorizontalFov:[...item.sensorsWithPossibleHorizontalFov],
   centerWithinHorizontalFov:[...item.centerWithinHorizontalFov],
