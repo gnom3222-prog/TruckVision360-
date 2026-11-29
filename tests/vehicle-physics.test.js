@@ -244,7 +244,7 @@ test('three-axle scrub exposure requires a planner step distance and an RK4-cons
  const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
  const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0.18,stepDistance:0};
  const stepDistance=1.0;
- const end=physics.rk4(start,1,0.18,stepDistance,p);
+ const end=physics.rk4(start,0.7,0.18,stepDistance/0.7,p);
  const chord=Math.hypot(end.x-start.x,end.y-start.y);
  const missing=physics.trailerAxleScrubExposure([start,{...end,stepDistance:undefined}],p,0.7);
  assert.equal(missing.integratedExposureComplete,false);
@@ -263,15 +263,30 @@ test('three-axle scrub exposure requires a planner step distance and an RK4-cons
  assert.ok(plannerPath.totalAbsoluteLateralTravel>0);
 });
 
+test('three-axle scrub exposure converts planner distance to RK4 elapsed time for non-default speed',()=>{
+ const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
+ const nominalSpeed=0.5,stepDistance=0.8,steer=0.12;
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer,stepDistance:0};
+ const end=physics.rk4(start,nominalSpeed,steer,stepDistance/nominalSpeed,p);
+ const result=physics.trailerAxleScrubExposure([start,{...end,gear:1,steer,stepDistance}],p,nominalSpeed);
+ assert.equal(result.integratedExposureComplete,true);
+ assert.equal(result.segmentsWithKinematicEstimate,1);
+ assert.equal(result.segmentsWithoutKinematicEstimate,0);
+ const wrongEnd=physics.rk4(start,nominalSpeed,steer,stepDistance,p);
+ const wrong=physics.trailerAxleScrubExposure([start,{...wrongEnd,gear:1,steer,stepDistance}],p,nominalSpeed);
+ assert.equal(wrong.integratedExposureComplete,false);
+ assert.equal(wrong.segmentDiagnostics[0].status,'kinematic-endpoint-mismatch');
+});
+
 test('three-axle scrub exposure uses signed reverse speed for axle lateral velocity',()=>{
  const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
  const start={x:0,y:0,psi:0,psiT:0,gear:-1,steer:0.18,stepDistance:0};
  const stepDistance=0.5;
- const end=physics.rk4(start,-1,0.18,stepDistance,p);
+ const end=physics.rk4(start,-0.7,0.18,stepDistance/0.7,p);
  const result=physics.trailerAxleScrubExposure([start,{...end,gear:-1,steer:0.18,stepDistance}],p,0.7);
  const expectedFractions=[0,0.125,0.25,0.375,0.5,0.625,0.75,0.875,1];
  const expectedMax=Math.max(...expectedFractions.map(fraction=>{
-  const state=physics.rk4(start,-1,0.18,stepDistance*fraction,p);
+  const state=physics.rk4(start,-0.7,0.18,stepDistance*fraction/0.7,p);
   const diagnostic=physics.trailerAxleDiagnostics(state,-0.7,0.18,p);
   return Math.max(...diagnostic.axles.map(axle=>Math.abs(axle.lateralVelocity)));
  }));
