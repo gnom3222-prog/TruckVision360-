@@ -1076,7 +1076,7 @@ self.addEventListener('message',event=>{
     ...nominalReplannedCandidate.comparison,
     bestCandidate:{
      ...nominalReplannedCandidate.comparison.bestCandidate,
-     sourceIndex:nominalReplannedCandidate.comparison.bestCandidate?.index??null,
+     sourceIndex:replannedCandidate.sourceCandidateIndex??null,
      index:0
     }
    };
