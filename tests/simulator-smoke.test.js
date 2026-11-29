@@ -2181,3 +2181,29 @@ test('live route swept envelope is screened against the weakest declared radial 
  assert.equal(mismatchedStart.status,'not-assessed');
  assert.equal(mismatchedStart.passed,false);
 });
+
+
+test('live coverage diagnostics expose horizontal FOV and possible plan-view occlusion without claiming physical visibility',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {windowObject,elements}=simulator;
+ const frame={
+  frameId:'sensor-fov-occlusion-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  coverage:completeCoverage(now),
+  objects:[
+   {id:'fov-target',type:'pallet',pose:{x:10,y:0,heading:0},dimensions:{length:1,width:1},confidence:0.98,source:'lidar',sensorIds:['front-lidar']},
+   {id:'fov-blocker',type:'wall',pose:{x:6,y:0,heading:0},dimensions:{length:1,width:2},confidence:0.99,source:'fused'}
+  ]
+ };
+ const accepted=windowObject.TruckVisionSetPerceptionFrame(frame);
+ assert.equal(accepted.ok,true);
+ const diagnostics=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
+ assert.equal(diagnostics.objectVisibility.physicalVisibilityVerified,false);
+ assert.equal(diagnostics.objectVisibility.verticalFovAssessed,false);
+ assert.equal(diagnostics.objectVisibility.possiblePlanarOcclusionCount,1);
+ assert.equal(diagnostics.objectVisibility.objects.find(item=>item.id==='fov-target').status,'potentially-occluded-in-plan-view');
+ assert.match(elements.perceptionStatus.textContent,/горизонтальный FOV/);
+ assert.match(elements.perceptionStatus.textContent,/вертикальная видимость не оценена/);
+});
