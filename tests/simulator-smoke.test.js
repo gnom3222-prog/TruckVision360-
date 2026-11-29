@@ -2406,8 +2406,8 @@ test('live route readiness is blocked when required LiDAR sensors are not synchr
  const poseDiagnostics=windowObject.TruckVisionGetArticulatedPoseDiagnostics();
  assert.equal(poseDiagnostics.dataQualityBlocked,true);
  const clearance=windowObject.TruckVisionGetClearanceDiagnostics();
- assert.equal(clearance.parts.perceptionDataUnavailable,true);
- assert.equal(Number.isFinite(clearance.parts.nearest.distance),false);
+ assert.equal(clearance.scene.perceptionDataUnavailable,true);
+ assert.equal(Number.isFinite(clearance.scene.nearest.distance),false);
  assert.match(elements.cockpitStatus.textContent,/числовые зазоры заблокированы/);
  await elements.planRoute.onclick();
  assert.match(elements.routeAdvice.textContent,/Расчёт заблокирован/);
