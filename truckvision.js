@@ -3725,6 +3725,7 @@ $('alternativeRouteSelect').onchange=()=>{
   note:'Для выбранной альтернативы отсутствует совместная проверка геометрии и исходной позы.'
  };
  routeAssessment.jointUncertaintyCoverage=candidateJointCoverage;
+ routeAssessment.jointRecommendationSensitivity=candidate.jointRecommendationSensitivity||null;
  const candidateJointRawClearance=candidateJointCoverage.minimumClearanceLowerBound;
  if(Number.isFinite(candidateJointRawClearance)){
   const candidateJointEffectiveClearance=candidateJointRawClearance-2*cfg.measurementUncertainty;
@@ -3745,6 +3746,9 @@ $('alternativeRouteSelect').onchange=()=>{
  routeAssessment.recommendationManuallySelected=true;
  routeAssessment.recommendationSelectionRequired=false;
  routeAssessment.reasons.push('вариант траектории выбран вручную после неоднозначного сравнения первых действий; это не доказательство оптимальности');
+ if(candidate.jointRecommendationSensitivity?.note){
+  routeAssessment.reasons.push('совместная устойчивость первого действия: '+candidate.jointRecommendationSensitivity.note);
+ }
  const candidatePoseRawClearance=Number(candidatePoseSensitivity.minimumClearanceLowerBound);
  if(Number.isFinite(candidatePoseRawClearance)){
   const candidatePoseEffectiveClearance=candidatePoseRawClearance-2*cfg.measurementUncertainty;
