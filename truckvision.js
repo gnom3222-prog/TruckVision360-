@@ -757,6 +757,41 @@ function assessScene(q=state){
    beta:Math.abs(norm(q.psi-q.psiT))*180/Math.PI
   };
  }
+ const perceptionDataUnavailable=perceptionModeActive&&perceptionFrameStale;
+ if(perceptionDataUnavailable){
+  let knownCollisionDetail=null;
+  if(showObstacles){
+   for(const obstacle of activeObstacles){
+    const nominalObstacle=obstaclePolygon(obstacle);
+    for(let bodyIndex=0;bodyIndex<nominalParts.length&&!knownCollisionDetail;bodyIndex++){
+     for(const component of nominalParts[bodyIndex].components){
+      if(polygonDistance(component.polygon,nominalObstacle)===0){
+       knownCollisionDetail={
+        distance:0,geometryLowerBound:NaN,effectiveDistance:NaN,
+        name:obstacle.name,vehiclePart:nominalParts[bodyIndex].vehiclePart,
+        bodyIndex:nominalParts[bodyIndex].bodyIndex,component:component.name
+       };
+       break;
+      }
+     }
+    }
+    if(knownCollisionDetail)break;
+   }
+  }
+  return{
+   nearest:{distance:NaN,geometryLowerBound:NaN,effectiveDistance:NaN,
+    name:'карта LiDAR/камер недоступна',vehiclePart:null,bodyIndex:null,component:null},
+   collision:!!knownCollisionDetail,collisionDetail:knownCollisionDetail,
+   obstacleChecksEnabled:showObstacles,
+   clearanceGeometryCalibration:{
+    ...clearanceGeometryCalibration,status:'incomplete',
+    errors:[...calibrationErrors,'Свежая live-карта LiDAR/камер недоступна; числовой зазор по неполной карте не рассчитывается.']
+   },
+   clearanceGeometryCalibrationIncomplete:true,
+   perceptionDataUnavailable:true,
+   beta:Math.abs(norm(q.psi-q.psiT))*180/Math.PI
+  };
+ }
  const clearanceGeometryCalibrationIncomplete=activeObstacles.length>0&&calibrationErrors.length>0;
  let nearest={
   distance:Infinity,geometryLowerBound:Infinity,effectiveDistance:Infinity,
@@ -821,8 +856,17 @@ function updateAssistant(){
    message='Стоп! Номинальные расчётные контуры '+(hit.vehiclePart||'автопоезда')+
     (hit.component?' · '+hit.component:'')+
     ' пересекаются с препятствием '+hit.name+'. Остановитесь и измените траекторию.';
-   if(a.clearanceGeometryCalibrationIncomplete)message+=' Геометрия автопоезда не откалибрована; расчёт не подтверждает фактический зазор.';
+   if(a.perceptionDataUnavailable)message+=' Свежая карта LiDAR/камер недоступна; числовой зазор не рассчитывается даже по отдельным известным объектам.';
+   else if(a.clearanceGeometryCalibrationIncomplete)message+=' Геометрия автопоезда не откалибрована; расчёт не подтверждает фактический зазор.';
    color='#ff8585';
+  }else if(a.perceptionDataUnavailable){
+   message='Нет свежей карты LiDAR/камер. Числовой зазор и свободный путь не рассчитываются; отдельные вручную зарегистрированные объекты не заменяют полную карту окружающей среды.';
+   if(a.beta>=ARTICULATION_STOP_DEMO_DEG){
+    message+=' Дополнительно: большой угол сочленения '+a.beta.toFixed(0)+'°; не продолжайте резкий задний ход.';
+   }else if(a.beta>=ARTICULATION_WARNING_DEG){
+    message+=' Дополнительно: угол сочленения '+a.beta.toFixed(0)+'° требует внимания.';
+   }
+   color='#ffd18b';
   }else if(a.clearanceGeometryCalibrationIncomplete){
    const trackReasons=a.clearanceGeometryCalibration.errors.slice(0,3).join(' ');
    message='Зазор до препятствий не подтверждён: геометрия автопоезда не откалибрована. '+
@@ -913,11 +957,11 @@ function clearanceForVehicleParts(q=state){
   {bodyIndex:1,vehiclePart:'кабина'},
   {bodyIndex:2,vehiclePart:'полуприцеп'}
  ];
- const unavailable=(groups,reason)=>{
+ const unavailable=(groups,reason,nameOverride)=>{
   const source=Array.isArray(groups)&&groups.length?groups:fallbackGroups;
   const errors=Array.isArray(reason)?reason.filter(Boolean):[];
-  const name=calibration.status==='incomplete'||calibration.status==='diagnostic-unavailable'
-   ?'геометрия не откалибрована':'геометрия не рассчитана';
+  const name=nameOverride||(calibration.status==='incomplete'||calibration.status==='diagnostic-unavailable'
+   ?'геометрия не откалибрована':'геометрия не рассчитана');
   return source.map((group,index)=>({
    index,
    bodyIndex:Number.isFinite(group.bodyIndex)?group.bodyIndex:index,
@@ -929,6 +973,11 @@ function clearanceForVehicleParts(q=state){
    calibrationErrors:errors
   }));
  };
+ if(perceptionModeActive&&perceptionFrameStale){
+  calibration={status:'live-perception-unavailable',
+   errors:['Свежая live-карта LiDAR/камер недоступна; числовой зазор не рассчитывается.']};
+  return unavailable(null,calibration.errors,'карта LiDAR/камер недоступна');
+ }
  let nominalParts,boundedParts;
  try{
   nominalParts=vehicleCollisionParts(q,0);
@@ -2832,6 +2881,10 @@ function updateReadouts(){
    cockpitClearance.textContent='—';
    cockpitClearance.style.color='#9bb2c3';
    if(nearestLabel)nearestLabel.textContent='Проверка препятствий отключена';
+  }else if(assessment.perceptionDataUnavailable){
+   cockpitClearance.textContent='—';
+   cockpitClearance.style.color=assessment.collision?'#ff6262':'#ffc45f';
+   if(nearestLabel)nearestLabel.textContent='Свежая карта LiDAR/камер недоступна; зазор не рассчитывается'+(assessment.collision?' · пересечение с известным объектом':'');
   }else if(assessment.clearanceGeometryCalibrationIncomplete){
    cockpitClearance.textContent='—';
    cockpitClearance.style.color=assessment.collision?'#ff6262':'#ffc45f';
