@@ -1073,4 +1073,4 @@ coverageSummary() сохраняет для каждого сектора startD
 
 **Ограничения:** это не вычисление физического поля зрения отдельных датчиков. Не моделируются индивидуальные положения и ориентации камер/LiDAR, перспективная проекция камеры, лучи, окклюзии, отражающие/поглощающие поверхности, ближняя слепая зона, движение препятствий и будущие кадры. Середины рёбер и межсостоянийный резерв не доказывают непрерывный swept volume. Поле rangeReferencePoint — контракт fusion-блока, а не независимое доказательство корректности его измерений. verifiedHardwareVisibility, nearFieldBlindZoneChecked и continuousSweptVolumeVerified остаются false.
 
-Для PWA v240 обновлены sensor-perception.js?v=20261129-3, truckvision.js?v=20261129-12 и Service Worker truckvision360-v240. voice.js не изменялся.
+Для PWA v241 используются sensor-perception.js?v=20261129-3, truckvision.js?v=20261129-13 и Service Worker truckvision360-v241. Статус в интерфейсе явно указывает, что секторные дальности отсчитываются от задней оси тягача. voice.js не изменялся.
