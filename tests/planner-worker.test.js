@@ -454,3 +454,92 @@ test('planner worker withholds a first-action recommendation when joint geometry
  assert.equal(comparisonCalls,4,
   'one pose-only comparison plus one comparison for each of the three geometry samples');
 });
+
+
+test('planner worker jointly screens manual candidates when the nominal first action is ambiguous',()=>{
+ const messages=[];
+ let onMessage=null;
+ const sandbox={};
+ sandbox.self=sandbox;
+ sandbox.postMessage=message=>messages.push(message);
+ sandbox.addEventListener=(type,handler)=>{if(type==='message')onMessage=handler;};
+ sandbox.importScripts=()=>{};
+ sandbox.TruckVisionPhysics={rk4:q=>({...q})};
+ const states=[
+  [{x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+   {x:1,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:1}],
+  [{x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+   {x:0,y:1,psi:0.1,psiT:0.05,gear:1,steer:0.1,stepDistance:1}]
+ ];
+ const actions=[
+  {initialGear:1,firstTurn:'left',steeringWheelDirection:'left',firstTurnGear:1,tractorYawDirection:'left'},
+  {initialGear:1,firstTurn:'right',steeringWheelDirection:'right',firstTurnGear:1,tractorYawDirection:'right'}
+ ];
+ const scenarioResults=()=>Array.from({length:17},(_,index)=>({
+  name:index===0?'nominal':'corner-'+String(index).padStart(2,'0'),
+  clearancePassed:true,goalReached:true,wheelClearanceStatus:'complete',
+  minimumClearanceLowerBound:0.6,maximumArticulationDegrees:8
+ }));
+ sandbox.TruckVisionPlanner={
+  planAlternativesWithVehicleParameterBounds:()=>({
+   ok:false,reason:'ambiguous-start',
+   candidateRoutes:states.map((route,index)=>({
+    index,label:'candidate-'+index,cost:2+index*0.1,states:route,
+    metrics:{pathLength:2+index*0.1,gearChanges:0},recommendation:actions[index]
+   })),
+   parameterSensitivity:{
+    status:'stable-across-joint-endpoint-combinations',
+    activeParameterCount:1,testedScenarioCount:2,
+    completedScenarios:[
+     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
+     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
+    ]
+   }
+  }),
+  analyzeInitialPoseUncertainty:()=>({
+   ok:true,status:'stable-across-16-corners-plus-nominal',
+   scenarioCount:17,scenariosEvaluated:17,requiredClearance:0.3,
+   scenarioResults:scenarioResults(),minimumClearanceLowerBound:0.6,
+   minimumBodyClearanceLowerBound:0.6,minimumWheelClearanceLowerBound:0.6,
+   clearanceFailures:0,goalFailures:0,wheelClearanceIncompleteScenarios:0,
+   maximumArticulationDegrees:8
+  }),
+  compareCandidateRecommendationAcrossPoseScenarios:()=>({
+   ok:true,status:'stable',stable:true,scenarioCount:17,candidatesCompared:2,
+   recommendation:actions[0],nominalAction:actions[0],
+   scenarioWinners:scenarioResults().map((scenario,index)=>({
+    scenario:scenario.name,candidateIndex:0,action:actions[0],cost:2,
+    minimumClearanceLowerBound:0.6,maximumArticulationDegrees:8
+   })),
+   changedScenarios:[],ambiguousScenarios:[]
+  }),
+  createGateObstacles:()=>[],
+  inflateConvexPolygon:polygon=>polygon
+ };
+ const context=vm.createContext(sandbox);
+ const workerSource=fs.readFileSync(path.join(__dirname,'..','planner-worker.js'),'utf8');
+ vm.runInContext(workerSource,context,{filename:'planner-worker.js'});
+ onMessage({data:{
+  id:66,
+  options:{
+   start:{x:0,y:0,psi:0,psiT:0},goal:{x:1,y:0},
+   params:{wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,footprintUncertainty:0},
+   obstacles:[],
+   vehicleParameterBounds:{wheelbase:{min:3.7,max:3.9}},
+   initialPoseUncertainty:{positionX:0.1,positionY:0.1,tractorHeadingDeg:1,trailerHeadingDeg:1},
+   maxCandidatePoseReplayStates:1000,maxJointUncertaintyReplayStates:1000
+  }
+ }});
+ const message=messages.find(item=>item.id===66&&item.type==='result');
+ assert.ok(message,'worker should return a result');
+ const result=message.result;
+ assert.equal(result.reason,'ambiguous-start');
+ assert.equal(result.jointUncertaintyCoverage.status,'not-evaluated',
+  'there is no single selected route for the top-level joint clearance summary');
+ assert.equal(result.candidateRoutes.length,2);
+ assert.ok(result.candidateRoutes.every(candidate=>
+  candidate.jointUncertaintyCoverage?.evaluated===true&&candidate.jointUncertaintyCoverage?.passed===true
+ ),'each manually selectable candidate must receive its own complete joint geometry-pose screen');
+ assert.equal(result.jointRecommendationSensitivity.status,'not-assessed',
+  'an ambiguous base search must not be turned into a single joint recommendation');
+});
