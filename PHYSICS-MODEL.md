@@ -1237,3 +1237,5 @@ PWA v253 loads `sensor-perception.js?v=20261129-16`, `truckvision.js?v=20261129-
 ### Timestamp uncertainty bounds
 
 Each required sensor model must also declare a positive `timestampUncertaintyMs`, and the synchronization policy must declare `frameTimestampUncertaintyMs`. Pairwise synchronization compares a conservative upper bound `abs(midpointA - midpointB) + uncertaintyA + uncertaintyB` against the applicable skew limit. Required-scan age is screened using `frameTimestamp - lastTimestamp + sensorTimestampUncertainty + frameTimestampUncertainty`; a scan is stale when this upper age bound exceeds its sensor's `maxScanAgeMs`. These are producer-supplied uncertainty bounds, not independently measured clock-error estimates.
+
+If more than one scan-enabled LiDAR sensor is declared, or current scan evidence contains more than one sensor/scan-plane pair, omitting `coverage.scanSynchronization` sets a route-readiness blocker. A single scan-enabled sensor with one observed plane may remain `not-assessed` for cross-sensor synchronization without this additional blocker; this does not mean its physical coverage or free space is verified.
