@@ -379,5 +379,5 @@
     ...(vertical?{zMin:vertical.zMin,zMax:vertical.zMax,zUncertainty:vertical.uncertainty??0}: {})};
   });
  }
- return Object.freeze({validateFrame,validateCoverage,validateSensorModels,coverageSummary,toObstacles,MAX_AGE_MS,MAX_OBJECTS,MAX_RANGE_M,MAX_SENSOR_MODELS});
+ return Object.freeze({validateFrame,validateCoverage,validateSensorModels,coverageSummary,assessObjectVisibility,toObstacles,MAX_AGE_MS,MAX_OBJECTS,MAX_RANGE_M,MAX_SENSOR_MODELS});
 });
