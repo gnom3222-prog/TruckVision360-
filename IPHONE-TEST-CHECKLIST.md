@@ -1171,3 +1171,5 @@ Acceptance boundary: these checks validate the fusion metadata contract and rout
 - [ ] Set raw scan age just below `maxScanAgeMs` but make the uncertainty-expanded upper age exceed it; confirm the required plane is marked stale.
 - [ ] Declare two scan-enabled LiDAR models but provide no `scanSynchronization` policy; confirm route readiness is blocked rather than treating cross-sensor timing as passed.
 - [ ] Provide two current `scanPlaneId` values from one LiDAR without a synchronization policy; confirm route readiness is blocked.
+- [ ] With a current frame whose required LiDAR scans are over-skewed, confirm the live obstacle map may remain visible but `TruckVisionGetClearanceDiagnostics().parts.perceptionDataUnavailable` is true and numeric clearance is not returned.
+- [ ] Confirm `TruckVisionGetPerceptionStreamDiagnostics().dataQualityBlocked` is true while the frame timestamp itself may still be fresh; the UI must distinguish freshness from data-quality readiness.
