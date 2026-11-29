@@ -264,7 +264,7 @@ test('live perception frame enters the scene and triggers whole-vehicle collisio
  const coverage=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
  assert.equal(coverage.azimuthCoverageDeg,360);
  assert.equal(coverage.declaredMaximumRangeM,60);
- assert.match(elements.perceptionStatus.textContent,/аппаратная полнота не подтверждена/);
+ assert.match(elements.perceptionStatus.textContent,/физическая видимость не подтверждены/);
  assert.match(elements.perceptionStatus.textContent,/smoke-perception-001/);
  assert.match(elements.assistantAdvice.textContent,/пересекаются с препятствием/);
  assert.match(elements.assistantAdvice.textContent,/pallet · obstacle-at-tractor/);
@@ -2125,8 +2125,8 @@ test('live route range uses the direction-specific sectors around the tractor re
 
  const weakBoundaryCoverage=completeCoverage(now+1);
  weakBoundaryCoverage.sectors=[
-  {...weakBoundaryCoverage.sectors[0],startDeg:0,endDeg:90,maxRangeM:60,sensorIds:['front-left']},
-  {...weakBoundaryCoverage.sectors[0],startDeg:90,endDeg:270,maxRangeM:50,sensorIds:['side-and-rear']},
+  {...weakBoundaryCoverage.sectors[0],startDeg:0,endDeg:90,maxRangeM:60,sensorIds:['front-lidar']},
+  {...weakBoundaryCoverage.sectors[0],startDeg:90,endDeg:270,maxRangeM:50,sensorIds:['rear-lidar','left-camera']},
   {...weakBoundaryCoverage.sectors[0],startDeg:270,endDeg:360,maxRangeM:52,sensorIds:['right-camera']}
  ];
  simulator.advanceTime(1);
