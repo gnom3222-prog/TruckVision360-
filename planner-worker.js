@@ -1126,6 +1126,9 @@ self.addEventListener('message',event=>{
     result.candidatesFound=nominalReplannedCandidate.comparison?.candidatesCompared||0;
     result.candidatesAttempted=5;
     result.selectedCandidate=0;
+    result.fixedCandidateRoutes=Array.isArray(result.candidateRoutes)?result.candidateRoutes.slice():[];
+    result.fixedConservativeCandidateRoutes=Array.isArray(result.conservativeCandidateRoutes)?
+     result.conservativeCandidateRoutes.slice():[];
     result.candidateRoutes=[replannedCandidate];
     result.conservativeCandidateRoutes=[];
     result.jointReplannedRoute={
@@ -1157,7 +1160,7 @@ self.addEventListener('message',event=>{
    recommendation:result.jointReplanSensitivity?.recommendation||null,
    note:result.jointReplanSensitivity?.note||'Повторная оптимизация совместных сценариев не подтверждена.'
   };
-  for(const key of ['candidateRoutes','conservativeCandidateRoutes']){
+  for(const key of ['candidateRoutes','conservativeCandidateRoutes','fixedCandidateRoutes','fixedConservativeCandidateRoutes']){
    if(Array.isArray(result[key])){
     result[key]=result[key].map(candidate=>candidate?{
      ...candidate,jointReplanSensitivity:jointReplanSummary
@@ -1168,16 +1171,18 @@ self.addEventListener('message',event=>{
   if(result.jointUncertaintyCoverage&&typeof result.jointUncertaintyCoverage==='object'){
    result.jointUncertaintyCoverage.recommendationStability=result.jointRecommendationSensitivity;
   }
-  if(Array.isArray(result.candidateRoutes)){
-   const jointRecommendationSummary={
+  for(const key of ['candidateRoutes','fixedCandidateRoutes','fixedConservativeCandidateRoutes']){
+   if(Array.isArray(result[key])){
+    const jointRecommendationSummary={
     status:result.jointRecommendationSensitivity?.status||'not-assessed',
     stable:result.jointRecommendationSensitivity?.stable??false,
     reason:result.jointRecommendationSensitivity?.reason||null,
     note:result.jointRecommendationSensitivity?.note||'Совместное сравнение первых действий не подтверждено.'
    };
-   result.candidateRoutes=result.candidateRoutes.map(candidate=>candidate?{
-    ...candidate,jointRecommendationSensitivity:jointRecommendationSummary
-   }:candidate);
+    result[key]=result[key].map(candidate=>candidate?{
+     ...candidate,jointRecommendationSensitivity:jointRecommendationSummary
+    }:candidate);
+   }
   }
   const poseRecommendationResolved=result.recommendationPoseSensitivity?.ok===true&&
    ['stable','single-candidate-unverified'].includes(result.recommendationPoseSensitivity.status);
