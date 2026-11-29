@@ -1961,7 +1961,15 @@ if(result.reason==='uncertainty-sensitive-start'){
    if(routePlayback.active)stopRoutePlayback('Виртуальный автопроезд остановлен: рекомендация меняется при учёте погрешности измерений.');
    plannedRoute=[];
    routeAssessment=null;
-   alternativeRoutes=Array.isArray(result.conservativeCandidateRoutes)?result.conservativeCandidateRoutes:[];
+   const conservativeCandidates=Array.isArray(result.conservativeCandidateRoutes)?result.conservativeCandidateRoutes:[];
+   alternativeRoutes=conservativeCandidates.filter(candidate=>
+    Array.isArray(candidate?.states)&&candidate.states.length>=2&&
+    candidate.initialPoseSensitivity?.ok===true&&
+    (!jointRecommendationRequired||
+     (jointReplanResolved&&matchesJointReplanAction(candidate)&&
+      candidate.jointUncertaintyCoverage?.evaluated===true&&
+      candidate.jointUncertaintyCoverage?.passed===true))
+   );
    const chooser=$('alternativeRouteSelect');
    chooser.innerHTML='<option value="">Выберите консервативный вариант…</option>';
    alternativeRoutes.forEach((candidate,index)=>{
@@ -1987,10 +1995,17 @@ if(result.reason==='uncertainty-sensitive-start'){
     ', а повторный поиск с резервом '+Number(sensitivity.measurementUncertainty||0).toFixed(2)+
     ' м на каждую сторону ('+Number(sensitivity.reserveRequiredClearance||0).toFixed(2)+
     ' м требуемого зазора) дал '+describeAction(sensitivity.comparison?.reserveAction)+
-    '. Однозначная сторона и передача не выбраны.';
+    '. Однозначная сторона и передача не выбраны.'+jointCoverageNote;
    $('difficultyAdvice').textContent=alternativeRoutes.length?
-    'Найден консервативный вариант с увеличенным запасом зазора. Выберите его в списке: после выбора программа отдельно проверит траекторию. Различие базового и резервного поиска останется отмеченным; это ограниченная проверка погрешности, а не полный анализ распределения ошибок камеры и геометрии автомобиля.':
-    'Маршрут не подтверждён даже консервативным поиском. Уточните размеры ворот и препятствий и повторите расчёт. Это проверка резерва зазора, а не полный анализ распределения ошибок камеры и геометрии автомобиля.';
+    (jointRecommendationRequired?
+     'Показаны только консервативные варианты, которые совпадают с устойчивым первым действием повторной оптимизации всех проверенных совместных сценариев и прошли собственную проверку зазора/цели. После выбора траектория будет проверена ещё раз.':
+     'Найден консервативный вариант с увеличенным запасом зазора. Выберите его в списке: после выбора программа отдельно проверит траекторию.')+
+     ' Различие базового и резервного поиска остаётся отмеченным; это конечная проверка, а не полный анализ распределения ошибок камеры и геометрии автомобиля.'+
+     jointCoverageNote:
+    (jointRecommendationRequired&&!jointReplanResolved?
+     'Консервативные кандидаты скрыты: совместная повторная оптимизация не подтвердила одно и то же первое действие. '+(jointReplanSensitivity.note||''):
+     'Маршрут не подтверждён даже консервативным поиском. Уточните размеры ворот и препятствий и повторите расчёт.')+
+     ' Это ограниченная проверка погрешности, а не полный анализ распределения ошибок камеры и геометрии автомобиля.';
    draw();
    return;
   }
