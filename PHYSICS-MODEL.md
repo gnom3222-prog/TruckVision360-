@@ -1212,3 +1212,10 @@ Fusion-источник может передать `coverage.scanHistory`: `com
 `coverage.scanHistory.previousScans` дополнительно сверяется с текущими `rayEvidence` по составному ключу `(sensorId, scanPlaneId, scanOrdinal)`. Один `scanOrdinal` в одной плоскости физического LiDAR не может обозначать разные `scanId` ни среди исторических сводок, ни между историей и текущим кадром. Если история повторно использует текущий ordinal с другим ID, весь кадр отклоняется; он не допускается к обновлению карты или сохранению маршрута.
 
 Эта проверка дополняет, но не заменяет монотонность ordinal и временные проверки. Она валидирует только переданные метаданные и не доказывает полноту истории на уровне драйвера или аппаратную синхронизацию. `scanContinuityVerified`, `freeSpaceAreaVerified` и `routeFreeSpaceVerified` остаются `false`. Для PWA v251 используется `sensor-perception.js?v=20261129-14`, `truckvision.js?v=20261129-23` и Service Worker `truckvision360-v251`; `voice.js` и `camera-measure.js` не изменялись.
+
+
+## Current-frame sensor presence in cross-scan diagnostics — PWA v252
+
+Cross-scan continuity no longer reports historical transitions as healthy for a `(sensorId, scanPlaneId)` group that has no scan in the current frame. Such groups increment `missingCurrentScanGroupCount` and make the overall status `inter-scan-discontinuity`; historical-only pairs are not counted as current freshness evidence. This prevents a stale or absent sensor plane from appearing healthy merely because its older summaries are mutually consistent.
+
+A missing current scan is still not evidence of a physical obstacle or of a specific hardware failure. It is a data-freshness/coverage issue and must keep the live route assessment conservative. `scanContinuityVerified`, `freeSpaceAreaVerified` and `routeFreeSpaceVerified` remain `false`. PWA v252 uses `sensor-perception.js?v=20261129-15`, `truckvision.js?v=20261129-23` and Service Worker `truckvision360-v252`; voice and camera measurement code are unchanged.
