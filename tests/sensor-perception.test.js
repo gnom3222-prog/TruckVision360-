@@ -172,6 +172,25 @@ test('rejects unsynchronized coverage timestamps and unconfirmed occlusion state
  assert.ok(errors.some(e=>e.includes('250 мс')));
  assert.ok(errors.some(e=>e.includes('occluded')));
 });
+test('checks sensor timestamp, duplicate IDs, source consistency and planar LiDAR FOV',()=>{
+ const staleSensor=frame();
+ staleSensor.coverage.sensorModels[0].timestamp+=1000;
+ assert.ok(perception.validateFrame(staleSensor).some(e=>e.includes('sensorModels[0].timestamp')));
+
+ const duplicate=frame();
+ duplicate.coverage.sensorModels[1].id=duplicate.coverage.sensorModels[0].id;
+ assert.ok(perception.validateFrame(duplicate).some(e=>e.includes('id повторяется')));
+
+ const sourceMismatch=frame();
+ sourceMismatch.coverage.sectors[0].source='camera';
+ assert.ok(perception.validateFrame(sourceMismatch).some(e=>e.includes('source не совпадает')));
+
+ const planarLidar=frame();
+ planarLidar.coverage.sensorModels[0].fieldOfView.verticalDeg=0;
+ assert.deepEqual(perception.validateFrame(planarLidar),[],
+  'a 2D LiDAR may declare a zero-degree vertical scan plane; that does not prove 3D coverage');
+});
+
 test('converts vehicle-local oriented boxes into map polygons',()=>{
  const result=perception.toObstacles(frame());
  assert.equal(result.length,1);
