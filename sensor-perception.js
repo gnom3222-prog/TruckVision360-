@@ -441,8 +441,7 @@
       const polygon=polygons.get(other.id);
       if(!polygon)continue;
       const planarParameters=segmentPolygonIntersectionParameters(sensorPoint,targetPoint,polygon);
-      if(!planarParameters.length)continue;
-      blockers.push(other.id);
+      if(planarParameters.length)blockers.push(other.id);
       if(has3dDatum&&sensorWorld&&targetWorld&&other.verticalRange){
        const blockerCenterZ=(other.verticalRange.zMin+other.verticalRange.zMax)/2;
        const mapPolygon=polygon.map(point=>vehicleLocalPointToMap(vehiclePose,point.x,point.y,blockerCenterZ));
@@ -466,10 +465,10 @@
           centerRayOccluders.push(other.id);
          }
         }
-       }else{
+       }else if(planarParameters.length){
         unknownHeightBlockers.push(other.id);
        }
-      }else{
+      }else if(planarParameters.length){
        unknownHeightBlockers.push(other.id);
       }
      }
