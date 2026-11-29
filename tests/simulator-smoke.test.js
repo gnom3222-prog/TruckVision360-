@@ -1754,7 +1754,7 @@ test('manual alternative is not offered when its joint geometry and pose screen 
 });
 
 
-test('simulator withholds automatic first-action advice when the joint geometry-pose winner changes',async()=>{
+test('simulator trusts stable joint re-optimization when fixed-candidate first actions differ',async()=>{
  const workerResult=perPartClearanceWorkerResult();
  const states=workerResult.candidateRoutes[0].states;
  const recommendation=workerResult.candidateRoutes[0].recommendation;
@@ -1805,7 +1805,10 @@ test('simulator withholds automatic first-action advice when the joint geometry-
  };
  workerResult.candidateRoutes=[
   candidate(0,'левый вариант',states,recommendation),
-  candidate(1,'альтернативная траектория с тем же проверенным первым действием',alternativeStates,{...recommendation})
+  candidate(1,'правый вариант фиксированного сравнения',alternativeStates,{
+   ...recommendation,firstTurn:'right',steeringWheelDirection:'right',
+   tractorYawDirection:'right'
+  })
  ];
  const simulator=bootSimulator({workerResult});
  const {elements}=simulator;
@@ -1814,13 +1817,14 @@ test('simulator withholds automatic first-action advice when the joint geometry-
  elements.goalY.value='0';
  elements.goalHeading.value='0';
  await elements.planRoute.onclick();
- assert.equal(elements.alternativeRouteSelect.children.length,2,
-  'both joint-passing candidates should be available only for explicit manual selection');
- assert.equal(elements.alternativeRouteSelect.style.display,'block');
- assert.match(elements.routeAdvice.textContent,/Совместная проверка зазора доступна отдельно для каждого кандидатного маршрута/);
- assert.match(elements.difficultyAdvice.textContent,/первое действие меняется/);
- elements.routeStart.onclick();
- assert.doesNotMatch(elements.routeAdvice.textContent,/Виртуальный автопроезд начат/);
+ assert.equal(elements.alternativeRouteSelect.children.length,0,
+  'a stable joint re-optimization should supply one nominal first action instead of exposing fixed-candidate alternatives');
+ assert.equal(elements.alternativeRouteSelect.style.display,'none');
+ assert.match(elements.routeAdvice.textContent,/Начало манёвра:/);
+ assert.match(elements.routeAdvice.textContent,/руль влево/);
+ assert.match(elements.routeAdvice.textContent,/Повторная оптимизация каждого совместного сценария/);
+ assert.match(elements.routeAdvice.textContent,/первое действие меняется/);
+ assert.match(elements.difficultyAdvice.textContent,/Сложность:/);
 });
 
 
