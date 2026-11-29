@@ -1726,14 +1726,14 @@
   states.forEach(state=>evaluate(state.q,state.steer));
   const sampleFractions=[0,0.125,0.25,0.375,0.5,0.625,0.75,0.875,1];
   const endpointTolerance={position:1e-5,heading:1e-6};
-  let segmentsUsingStepDistance=0,segmentsUsingChordFallback=0;
+  let segmentsUsingStepDistance=0,segmentsMissingStepDistance=0;
   let segmentsWithKinematicEstimate=0,segmentsWithoutKinematicEstimate=0;
   const segmentDiagnostics=[];
   for(let i=1;i<states.length;i++){
    const previous=states[i-1],current=states[i];
    const chord=Math.hypot(current.q.x-previous.q.x,current.q.y-previous.q.y);
    if(current.q.stepDistance===undefined){
-    segmentsUsingChordFallback++;
+    segmentsMissingStepDistance++;
     segmentsWithoutKinematicEstimate++;
     segmentDiagnostics.push({
      segmentIndex:i-1,status:'missing-step-distance',
@@ -1832,8 +1832,7 @@
     (segmentsWithKinematicEstimate?'rk4-reconstructed-composite-simpson-8-subintervals':'no-segments'):
     'incomplete-no-total-exposure',
    distanceMethod,
-   segmentsUsingStepDistance,segmentsUsingChordFallback,
-   segmentsMissingStepDistance:segmentsUsingChordFallback,
+   segmentsUsingStepDistance,segmentsUsingChordFallback:0,segmentsMissingStepDistance,
    segmentsWithKinematicEstimate,segmentsWithoutKinematicEstimate,
    segmentDiagnostics,
    endpointTolerance,
