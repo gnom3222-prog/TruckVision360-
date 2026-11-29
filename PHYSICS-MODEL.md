@@ -1246,7 +1246,7 @@ The same fail-closed requirement also applies when the current ray array is empt
 
 ## RK4-consistent trailer axle scrub exposure — PWA v255
 
-`trailerAxleScrubExposure()` no longer integrates a route segment merely because its endpoint chord or a caller-supplied `stepDistance` is available. For every segment it requires a positive planner `stepDistance` and explicit `gear` and `steer` metadata, reconstructs the segment with the shared RK4 model using those controls, and compares the reconstructed endpoint with the supplied route state (position tolerance 1e-5 m; tractor/trailer heading tolerance 1e-6 rad).
+`trailerAxleScrubExposure()` no longer integrates a route segment merely because its endpoint chord or a caller-supplied `stepDistance` is available. For every segment it requires a positive planner `stepDistance` and explicit `gear` and `steer` metadata, reconstructs the segment with the shared RK4 model using those controls (including the signed reverse speed for `gear: -1`), and compares the reconstructed endpoint with the supplied route state (position tolerance 1e-5 m; tractor/trailer heading tolerance 1e-6 rad).
 
 A segment without `stepDistance`, without explicit `gear`/`steer`, or with an RK4 endpoint mismatch is marked `missing-step-distance`, `missing-control-metadata`, or `kinematic-endpoint-mismatch`. If any segment is not reconstructed, the full-route fields `totalAbsoluteLateralTravel`, `cumulativeAbsoluteLateralTravelByAxle` and the route-wide lateral-velocity maxima are `null`; partial accumulated values and sampled peaks are exposed only under explicitly named `partial*` fields. The diagnostic does not silently integrate an endpoint chord as if it were a verified planner path.
 
