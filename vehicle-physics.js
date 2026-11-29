@@ -1694,7 +1694,7 @@
    )){
     throw new Error('stepDistance в состоянии '+(index+1)+' должен быть конечным; для начального состояния — 0, для следующих — положительным.');
    }
-   return {q,gear,steer};
+   return {q,gear,steer,gearDeclared:q.gear!==undefined,steerDeclared:q.steer!==undefined};
   };
   const offsets=trailerAxleOffsets(params);
   const spacingUncertainty=trailerAxleSpacingUncertaintyInfo(params);
@@ -1726,18 +1726,28 @@
   states.forEach(state=>evaluate(state.q,state.steer));
   const sampleFractions=[0,0.125,0.25,0.375,0.5,0.625,0.75,0.875,1];
   const endpointTolerance={position:1e-5,heading:1e-6};
-  let segmentsUsingStepDistance=0,segmentsMissingStepDistance=0;
+  let segmentsUsingStepDistance=0,segmentsMissingStepDistance=0,segmentsMissingControlMetadata=0;
   let segmentsWithKinematicEstimate=0,segmentsWithoutKinematicEstimate=0;
   const segmentDiagnostics=[];
   for(let i=1;i<states.length;i++){
    const previous=states[i-1],current=states[i];
    const chord=Math.hypot(current.q.x-previous.q.x,current.q.y-previous.q.y);
-   if(current.q.stepDistance===undefined){
-    segmentsMissingStepDistance++;
+   const missingStepDistance=current.q.stepDistance===undefined;
+   const missingControlFields=[
+    ...(!current.gearDeclared?['gear']:[]),
+    ...(!current.steerDeclared?['steer']:[])
+   ];
+   if(missingStepDistance)segmentsMissingStepDistance++;
+   if(missingControlFields.length)segmentsMissingControlMetadata++;
+   if(missingStepDistance||missingControlFields.length){
     segmentsWithoutKinematicEstimate++;
     segmentDiagnostics.push({
-     segmentIndex:i-1,status:'missing-step-distance',
-     chordDistance:chord,stepDistance:null,endpointResidual:null
+     segmentIndex:i-1,
+     status:missingStepDistance&&missingControlFields.length?'missing-step-distance-and-controls':
+      missingStepDistance?'missing-step-distance':'missing-control-metadata',
+     missingControlFields,
+     chordDistance:chord,stepDistance:missingStepDistance?null:current.q.stepDistance,
+     endpointResidual:null
     });
     continue;
    }
@@ -1832,7 +1842,7 @@
     (segmentsWithKinematicEstimate?'rk4-reconstructed-composite-simpson-8-subintervals':'no-segments'):
     'incomplete-no-total-exposure',
    distanceMethod,
-   segmentsUsingStepDistance,segmentsUsingChordFallback:0,segmentsMissingStepDistance,
+   segmentsUsingStepDistance,segmentsUsingChordFallback:0,segmentsMissingStepDistance,segmentsMissingControlMetadata,
    segmentsWithKinematicEstimate,segmentsWithoutKinematicEstimate,
    segmentDiagnostics,
    endpointTolerance,
