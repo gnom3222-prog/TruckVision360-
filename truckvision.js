@@ -1468,7 +1468,6 @@ function assessRouteRangeCoverage(path){
  if(maximumVertexStepM>1.0)return notAssessed('route-sampling-too-coarse');
  const headingUncertaintyDeg=Math.max(reference.headingUncertaintyDeg,reference.trailerHeadingUncertaintyDeg);
  const headingReserveM=2*maximumExtentM*Math.sin(headingUncertaintyDeg*Math.PI/360);
- const heading=reference.heading*Math.PI/180;
  const cos=Math.cos(reference.heading),sin=Math.sin(reference.heading);
  const requiredBySector=sectors.map(()=>0);
  let maximumRequiredRangeM=0,maximumAngularMarginDeg=0,pointSampleCount=0;
