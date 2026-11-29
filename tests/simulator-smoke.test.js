@@ -2214,7 +2214,7 @@ test('live coverage diagnostics expose horizontal and vertical FOV plus height-a
  const target=diagnostics.objectVisibility.objects.find(item=>item.id==='fov-target');
  assert.equal(target.status,'potentially-occluded-in-plan-view');
  assert.equal(target.verticalStatus,'possible-vertical-fov-overlap');
- assert.deepEqual(target.potential3dCenterRayOccluders,['fov-blocker']);
+ assert.deepEqual(Array.from(target.potential3dCenterRayOccluders),['fov-blocker']);
  assert.match(elements.perceptionStatus.textContent,/вертикальный FOV: 2\/2/);
  assert.match(elements.perceptionStatus.textContent,/аппаратная видимость не подтверждена/);
 });
