@@ -778,6 +778,15 @@ self.addEventListener('message',event=>{
       stopped=true;
       break;
      }
+     if(scenarioCandidateSearches!==5){
+      incompleteScenarios.push({
+       geometryScenario:geometryScenario.name,poseScenario:poseScenario.name,
+       reason:'candidate-search-count-mismatch',
+       attemptedCandidateSearches:scenarioCandidateSearches,expectedCandidateSearches:5
+      });
+      stopped=true;
+      break;
+     }
      completedCandidateSearches+=scenarioCandidateSearches;
      const rawCandidates=Array.isArray(planned?.candidateRoutes)?planned.candidateRoutes:[];
      if(!rawCandidates.length){
