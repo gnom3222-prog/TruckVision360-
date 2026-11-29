@@ -1744,8 +1744,8 @@ test('manual alternative is not offered when its joint geometry and pose screen 
  elements.goalY.value='0';
  elements.goalHeading.value='0';
  await elements.planRoute.onclick();
- assert.equal(elements.alternativeRouteSelect.children.length,1,
-  'only the placeholder should remain when no candidate has completed joint evidence');
+ assert.equal(elements.alternativeRouteSelect.children.length,0,
+  'no candidate option should be added when joint evidence is incomplete');
  assert.equal(elements.alternativeRouteSelect.style.display,'none');
  assert.match(elements.routeAdvice.textContent,/ни один не имеет полной совместной проверки геометрии и исходной позы/);
  elements.routeStart.onclick();
@@ -1810,7 +1810,7 @@ test('simulator withholds automatic first-action advice when the joint geometry-
  elements.goalY.value='0';
  elements.goalHeading.value='0';
  await elements.planRoute.onclick();
- assert.equal(elements.alternativeRouteSelect.children.length,3,
+ assert.equal(elements.alternativeRouteSelect.children.length,2,
   'both joint-passing candidates should be available only for explicit manual selection');
  assert.equal(elements.alternativeRouteSelect.style.display,'block');
  assert.match(elements.routeAdvice.textContent,/совместная проверка геометрии, исходной позы/);
