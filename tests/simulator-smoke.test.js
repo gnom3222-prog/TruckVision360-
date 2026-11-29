@@ -9,6 +9,15 @@ const planner=require('../articulated-planner.js');
 const perception=require('../sensor-perception.js');
 const cameraGeometry=require('../camera-geometry.js');
 
+function completeCoverage(timestamp){
+ return {
+  coordinateFrame:'vehicle-local',complete:true,blindZones:[],
+  sectors:[{startDeg:0,endDeg:360,minRangeM:0.2,maxRangeM:60,
+   source:'fused',sensorIds:['front-lidar','rear-lidar','camera-fusion'],
+   timestamp,health:'healthy',occluded:false}]
+ };
+}
+
 function bootSimulator(options={}){
  const root=path.join(__dirname,'..');
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
@@ -75,6 +84,12 @@ function bootSimulator(options={}){
   };
  }
  vm.runInNewContext(source,sandbox,{filename:'truckvision.js'});
+ if(options.injectCoverage!==false){
+  const setFrame=windowObject.TruckVisionSetPerceptionFrame;
+  windowObject.TruckVisionSetPerceptionFrame=frame=>setFrame({
+   ...frame,coverage:frame.coverage||completeCoverage(frame.timestamp)
+  });
+ }
  return {
   elements,frames,windowObject,
   advanceTime(ms){clock+=ms;},
@@ -272,6 +287,21 @@ test('expired live perception stays fail-closed and never falls back to demonstr
  assert.equal(recovered.ok,true,'a fresh valid frame should restore live-scene planning eligibility');
  assert.doesNotMatch(simulator.elements.perceptionStatus.textContent,/устарели/);
  assert.match(simulator.elements.cockpitStatus.textContent,/Датчики передали/);
+});
+
+test('live perception refuses a fresh frame without explicit full sensor coverage',async()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now,trackWorker:true,injectCoverage:false});
+ const result=simulator.windowObject.TruckVisionSetPerceptionFrame({
+  frameId:'missing-coverage-001',timestamp:now,
+  coordinateFrame:'vehicle-local',vehiclePose:{x:0,y:0,heading:0},objects:[]
+ });
+ assert.equal(result.ok,false);
+ assert.ok(result.errors.some(message=>message.includes('coverage')));
+ assert.match(simulator.elements.perceptionStatus.textContent,/Кадр отклонён/);
+ assert.match(simulator.elements.cockpitStatus.textContent,/устарели/);
+ await simulator.elements.planRoute.onclick();
+ assert.equal(simulator.workerCreations,0,'a frame without declared full coverage must not start the planner');
 });
 
 test('the first invalid live perception frame disables demo fallback and blocks planning',async()=>{
