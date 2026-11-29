@@ -75,7 +75,7 @@ function bootSimulator(options={}){
  canvas.width=1000;
  canvas.height=650;
  canvas.getContext=()=>ctx;
- const windowObject={TruckVisionPhysics:physics,TruckVisionPlanner:planner,TruckVisionPerception:perception,addEventListener:()=>{}};
+ const windowObject={TruckVisionPhysics:options.physics||physics,TruckVisionPlanner:planner,TruckVisionPerception:perception,addEventListener:()=>{}};
  const sandbox={
   window:windowObject,
   document:{getElementById,createElement:tag=>makeElement(tag,'')},
@@ -1481,6 +1481,40 @@ test('route assessment names the individual trailer wheel that limits the swept 
  assert.match(elements.difficultyAdvice.textContent,/границы вклада погрешности шагов осей/);
 });
 
+
+test('route assessment withholds axle scrub totals when RK4 reconstruction is incomplete',async()=>{
+ const incompletePhysics={
+  ...physics,
+  trailerAxleScrubExposure:()=>({
+   integratedExposureComplete:false,
+   maxAbsLateralVelocity:null,maxAbsLateralVelocityByAxle:null,
+   maxAbsLateralVelocityUncertaintyBoundByAxle:null,
+   cumulativeAbsoluteLateralTravelByAxle:null,
+   cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:null,
+   totalAbsoluteLateralTravel:null,maxAbsoluteLateralTravelByAxle:null,
+   partialMaxAbsLateralVelocity:0.02,partialMaxAbsLateralVelocityByAxle:[0.02,0,0.02],
+   partialTotalAbsoluteLateralTravel:0.01,partialCumulativeAbsoluteLateralTravelByAxle:[0.005,0,0.005],
+   partialCumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[null,0,null],
+   spacingUncertaintyStatus:'complete',uncertaintyScope:'test-only spacing bound',
+   distanceMethod:'not-assessed',segmentsUsingStepDistance:0,segmentsUsingChordFallback:1,
+   segmentsMissingStepDistance:1,segmentsWithoutKinematicEstimate:1,segmentsWithKinematicEstimate:0,
+   segmentDiagnostics:[{segmentIndex:0,status:'missing-step-distance'}]
+  })
+ };
+ const simulator=bootSimulator({workerResult:perPartClearanceWorkerResult(),physics:incompletePhysics});
+ const {elements}=simulator;
+ calibrateSyntheticClearanceGeometry(elements);
+ elements.goalX.value='1';
+ elements.goalY.value='0';
+ elements.goalHeading.value='0';
+ await elements.planRoute.onclick();
+ elements.alternativeRouteSelect.value='0';
+ elements.alternativeRouteSelect.onchange();
+ assert.match(elements.difficultyAdvice.textContent,/интегральный геометрический индикатор бокового перемещения трёхосной тележки не оценён полностью/);
+ assert.match(elements.difficultyAdvice.textContent,/границы неопределённости интегрального бокового proxy не публикуются/);
+ assert.match(elements.difficultyAdvice.textContent,/геометрический индикатор бокового перемещения трёхосной тележки не оценён полностью/);
+ assert.doesNotMatch(elements.difficultyAdvice.textContent,/NaN|undefined|TypeError|Cannot read properties/);
+});
 
 test('route assessment withholds numeric clearance when coupling geometry bounds are missing',async()=>{
  const simulator=bootSimulator({workerResult:perPartClearanceWorkerResult()});
