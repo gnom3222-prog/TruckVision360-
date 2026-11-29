@@ -186,6 +186,10 @@ test('planner worker re-optimizes every sampled joint geometry-pose scenario and
  assert.equal(result.jointReplanSensitivity.nominalRouteReplay.passed,true);
  assert.equal(result.jointUncertaintyCoverage.passed,true);
  assert.equal(result.states[1].y,0.2,'the displayed route state must come from the nominal re-optimized candidate');
+ assert.equal(result.candidateRoutes[0].index,0);
+ assert.equal(result.selectedCandidate,0);
+ assert.equal(result.recommendationComparison.bestCandidate.index,0);
+ assert.equal(result.fixedCandidateRoutes.length,2,'original fixed candidates remain available for diagnostics');
  assert.equal(result.recommendationPoseSensitivity.status,'joint-replanned');
  assert.equal(sensitivity.continuousBoundVerified,false);
  assert.equal(sensitivity.globalOptimalityVerified,false);
