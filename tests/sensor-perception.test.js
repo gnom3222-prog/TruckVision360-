@@ -413,3 +413,10 @@ test('vehicle pitch and roll alter the map-ground vertical FOV transform',()=>{
  const tilted=perception.assessObjectVisibility(f).objects[0].sensorResults.find(item=>item.sensorId==='front-lidar').verticalFov;
  assert.notDeepEqual(tilted.verticalAngleRangeDeg,flat.verticalAngleRangeDeg);
 });
+
+
+test('rejects a missing vehicle pose without throwing while checking optional vertical metadata',()=>{
+ const f=frame();
+ delete f.vehiclePose;
+ assert.ok(perception.validateFrame(f).some(error=>error.includes('vehiclePose')));
+});
