@@ -122,8 +122,8 @@ self.addEventListener('message',event=>{
     if(result.recommendationPoseSensitivity.ok&&
        ['stable','single-candidate-unverified'].includes(result.recommendationPoseSensitivity.status)&&
        result.reason!=='ambiguous-start'&&result.initialPoseSensitivity?.ok===true){
-     // Keep the worker message compact when the comparison is resolved.
-     delete result.candidateRoutes;
+     // Keep candidates until their first actions are compared across the joint
+     // geometry × initial-pose replay below.
     }else{
      const allCandidates=result.candidateRoutes;
      result.candidateRoutes=allCandidates.filter(candidate=>
@@ -173,6 +173,8 @@ self.addEventListener('message',event=>{
    }))
   ];
   const routeEntries=[];
+  const routeCoverage=[];
+  const jointRecommendationEvidenceByRoute=new Map();
   const addRouteEntry=(candidate,states,selected,key)=>{
    if(!Array.isArray(states)||states.length<2)return null;
    const existing=routeEntries.find(entry=>entry.states===states||
@@ -263,6 +265,7 @@ self.addEventListener('message',event=>{
       ' или лимит задан некорректно. Используйте более короткую траекторию/меньше альтернатив; не уменьшайте допуски.');
    }
    const geometryResults=[];
+   const recommendationScenarioResults=[];
    const clearanceValues=[],bodyClearanceValues=[],wheelClearanceValues=[];
    let completedCrossProductScenarioCount=0;
    let completedGeometryScenarioCount=0;
@@ -297,6 +300,11 @@ self.addEventListener('message',event=>{
      break;
     }
     completedGeometryScenarioCount++;
+    recommendationScenarioResults.push({
+     name:geometryScenario.name,
+     kind:geometryScenario.kind,
+     scenarioResults:screen.scenarioResults
+    });
     if(screen.ok!==true)allPassed=false;
     clearanceFailures+=Number(screen.clearanceFailures)||0;
     goalFailures+=Number(screen.goalFailures)||0;
@@ -328,6 +336,7 @@ self.addEventListener('message',event=>{
     });
    }
    const evaluated=fullyEvaluated&&completedGeometryScenarioCount===geometryScenarios.length;
+   if(evaluated)jointRecommendationEvidenceByRoute.set(entry.key,recommendationScenarioResults);
    const passed=evaluated&&allPassed;
    const status=evaluated?
     (passed?'stable-across-sampled-joint-geometry-pose-scenarios':
@@ -384,7 +393,6 @@ self.addEventListener('message',event=>{
    result.jointUncertaintyCoverage=unavailable;
    routeEntries.forEach(entry=>{if(entry.candidate)entry.candidate.jointUncertaintyCoverage=unavailable;});
   }else{
-   const routeCoverage=[];
    for(const entry of routeEntries){
     const coverage=runJointReplayForRoute(entry);
     routeCoverage.push({entry,coverage});
@@ -395,6 +403,222 @@ self.addEventListener('message',event=>{
     'selected-route-unavailable',
     'Совместная проверка не выполнена: выбранная траектория отсутствует среди проверенных кандидатов.'
    );
+  }
+
+  const jointRecommendationNotAssessed=(reason,note)=>({
+   ok:false,status:'not-assessed',stable:false,recommendation:null,reason,
+   geometryScenarioCount:jointCoverageRequired&&parameterScenariosComplete?geometryScenarios.length:0,
+   poseScenarioCountPerGeometry:jointPoseScenarioCount,
+   combinedScenarioCount:0,candidatesCompared:0,
+   geometryComparisons:[],scenarioWinners:[],changedScenarios:[],ambiguousScenarios:[],
+   note
+  });
+  if(!jointCoverageRequired){
+   result.jointRecommendationSensitivity={
+    ok:true,status:'not-applicable',stable:null,recommendation:null,
+    geometryScenarioCount:0,poseScenarioCountPerGeometry:jointPoseScenarioCount,
+    combinedScenarioCount:0,candidatesCompared:0,
+    geometryComparisons:[],scenarioWinners:[],changedScenarios:[],ambiguousScenarios:[],
+    note:'Сравнение первых действий по совместной геометрии и исходной позе не требуется: обе группы границ не активны одновременно.'
+   };
+  }else{
+   const candidateRouteCoverage=routeCoverage.filter(item=>item.entry.candidate);
+   const expectedCandidateCount=routeEntries.filter(entry=>entry.candidate).length;
+   const allCandidateScreensComplete=expectedCandidateCount>0&&
+    candidateRouteCoverage.length===expectedCandidateCount&&
+    candidateRouteCoverage.every(item=>item.coverage?.evaluated===true&&
+     Array.isArray(jointRecommendationEvidenceByRoute.get(item.entry.key))&&
+     jointRecommendationEvidenceByRoute.get(item.entry.key).length===geometryScenarios.length);
+   if(!result.ok||!allCandidateScreensComplete){
+    result.jointRecommendationSensitivity=jointRecommendationNotAssessed(
+     !result.ok?'base-plan-not-successful':'candidate-joint-evidence-incomplete',
+     'Устойчивость первого действия не оценена: для всех найденных кандидатов отсутствует полный набор совместных сценариев геометрии и исходной позы.'
+    );
+   }else{
+    const geometryComparisons=[];
+    let comparisonFailure=null;
+    for(let geometryIndex=0;geometryIndex<geometryScenarios.length;geometryIndex++){
+     const candidates=candidateRouteCoverage.map(item=>{
+      const evidence=jointRecommendationEvidenceByRoute.get(item.entry.key)?.[geometryIndex];
+      if(!evidence||!Array.isArray(evidence.scenarioResults)||evidence.scenarioResults.length!==jointPoseScenarioCount)return null;
+      return {
+       ...item.entry.candidate,
+       initialPoseSensitivity:{
+        ...(item.entry.candidate.initialPoseSensitivity||{}),
+        scenarioResults:evidence.scenarioResults
+       }
+      };
+     });
+     if(candidates.some(candidate=>!candidate)){
+      comparisonFailure={reason:'joint-recommendation-scenario-evidence-incomplete'};
+      break;
+     }
+     let comparison;
+     try{
+      comparison=self.TruckVisionPlanner.compareCandidateRecommendationAcrossPoseScenarios(
+       candidates,{
+        costTolerance:options.costTolerance??0.25,
+        firstTurnDistanceTolerance:options.firstTurnDistanceTolerance??0.25
+       }
+      );
+     }catch(error){
+      comparisonFailure={
+       reason:'joint-recommendation-comparison-error',
+       error:error&&error.message?error.message:String(error)
+      };
+      break;
+     }
+     if(!comparison||!Array.isArray(comparison.scenarioWinners)){
+      comparisonFailure={reason:'joint-recommendation-comparison-invalid'};
+      break;
+     }
+     geometryComparisons.push({
+      geometryScenario:geometryScenarios[geometryIndex].name,
+      geometryKind:geometryScenarios[geometryIndex].kind,
+      status:comparison.status||'not-assessed',
+      ok:comparison.ok===true,
+      candidatesCompared:comparison.candidatesCompared||0,
+      scenarioWinnerCount:comparison.scenarioWinners.length,
+      changedScenarioCount:Array.isArray(comparison.changedScenarios)?comparison.changedScenarios.length:0,
+      ambiguousScenarioCount:Array.isArray(comparison.ambiguousScenarios)?comparison.ambiguousScenarios.length:0
+     });
+     if(comparison.ok!==true&&comparison.status!=='no-feasible-candidate-in-pose-scenario'){
+      comparisonFailure={reason:comparison.reason||'joint-recommendation-comparison-not-assessed'};
+      break;
+     }
+    }
+    if(comparisonFailure){
+     result.jointRecommendationSensitivity=jointRecommendationNotAssessed(
+      comparisonFailure.reason,
+      'Сравнение первых действий по совместным сценариям не завершено. '+(comparisonFailure.error||'Недостаточно подтверждённых данных для ранжирования.')
+     );
+    }else{
+     const comparisons=[];
+     for(let geometryIndex=0;geometryIndex<geometryScenarios.length;geometryIndex++){
+      const candidates=candidateRouteCoverage.map(item=>{
+       const evidence=jointRecommendationEvidenceByRoute.get(item.entry.key)?.[geometryIndex];
+       return {
+        ...item.entry.candidate,
+        initialPoseSensitivity:{
+         ...(item.entry.candidate.initialPoseSensitivity||{}),
+         scenarioResults:evidence.scenarioResults
+        }
+       };
+      });
+      const comparison=self.TruckVisionPlanner.compareCandidateRecommendationAcrossPoseScenarios(
+       candidates,{
+        costTolerance:options.costTolerance??0.25,
+        firstTurnDistanceTolerance:options.firstTurnDistanceTolerance??0.25
+       }
+      );
+      comparisons.push(comparison);
+     }
+     const noFeasible=comparisons.find(item=>item.status==='no-feasible-candidate-in-pose-scenario');
+     const invalidComparison=comparisons.find(item=>item.ok!==true&&item.status!=='no-feasible-candidate-in-pose-scenario');
+     const scenarioWinners=[];
+     const changedScenarios=[];
+     const ambiguousScenarios=[];
+     const nominalAction=comparisons[0]?.scenarioWinners?.[0]?.action||null;
+     const firstTurnDistanceTolerance=options.firstTurnDistanceTolerance??0.25;
+     const sameAction=(a,b)=>{
+      if(!a||!b)return a===b;
+      const fields=['initialGear','firstTurn','firstTurnGear','tractorYawDirection','firstTurnAfterGearChange'];
+      if(fields.some(field=>(a[field]??null)!==(b[field]??null)))return false;
+      const da=Number.isFinite(a.firstTurnDistance)?a.firstTurnDistance:null;
+      const db=Number.isFinite(b.firstTurnDistance)?b.firstTurnDistance:null;
+      return da===null||db===null?da===db:Math.abs(da-db)<=firstTurnDistanceTolerance+1e-9;
+     };
+     for(let geometryIndex=0;geometryIndex<comparisons.length;geometryIndex++){
+      const comparison=comparisons[geometryIndex];
+      const geometryName=geometryScenarios[geometryIndex].name;
+      for(let poseIndex=0;poseIndex<(comparison.scenarioWinners||[]).length;poseIndex++){
+       const winner=comparison.scenarioWinners[poseIndex];
+       const record={geometryScenario:geometryName,...winner};
+       scenarioWinners.push(record);
+       if(nominalAction&&!sameAction(nominalAction,winner.action)){
+        changedScenarios.push({
+         geometryScenario:geometryName,scenario:winner.scenario,
+         nominalAction,scenarioAction:winner.action,
+         nominalCandidateIndex:comparisons[0]?.scenarioWinners?.[0]?.candidateIndex??null,
+         scenarioCandidateIndex:winner.candidateIndex
+        });
+       }
+      }
+      for(const item of comparison.ambiguousScenarios||[]){
+       ambiguousScenarios.push({geometryScenario:geometryName,...item});
+      }
+     }
+     if(result.reason!=='ambiguous-start'&&result.recommendation&&nominalAction&&
+        !sameAction(nominalAction,result.recommendation)){
+      changedScenarios.unshift({
+       geometryScenario:geometryScenarios[0].name,scenario:'nominal',
+       nominalAction:result.recommendation,scenarioAction:nominalAction,
+       reason:'joint-nominal-winner-differs-from-selected-route'
+      });
+     }
+     const base={
+      geometryScenarioCount:geometryScenarios.length,
+      poseScenarioCountPerGeometry:jointPoseScenarioCount,
+      combinedScenarioCount:geometryScenarios.length*jointPoseScenarioCount,
+      candidatesCompared:candidateRouteCoverage.length,
+      geometryComparisons,scenarioWinners,changedScenarios,ambiguousScenarios,
+      nominalAction,
+      replanningIncluded:false,
+      continuousBoundVerified:false,
+      note:'Первые действия сравниваются среди ограниченного набора найденных фиксированных кандидатов в каждой конечной геометрической конфигурации × 17 сценариев исходной позы. Это не повторная оптимизация и не непрерывная гарантия.'
+     };
+     if(noFeasible){
+      result.jointRecommendationSensitivity={
+       ...base,ok:false,status:'no-feasible-candidate-in-joint-scenario',
+       stable:false,recommendation:null,
+       reason:'no-feasible-candidate-in-joint-scenario',
+       note:'В одном из совместных сценариев нет кандидата, одновременно прошедшего зазор и достижение цели. Автоматическая рекомендация блокируется. '+base.note
+      };
+     }else if(invalidComparison){
+      result.jointRecommendationSensitivity=jointRecommendationNotAssessed(
+       invalidComparison.reason||'joint-recommendation-comparison-invalid',
+       'Сравнение первых действий по совместным сценариям не подтверждено: '+base.note
+      );
+     }else if(ambiguousScenarios.length){
+      result.jointRecommendationSensitivity={
+       ...base,ok:true,status:'ambiguous',stable:false,recommendation:null,
+       reason:'joint-recommendation-ambiguous',
+       note:'В одном или нескольких совместных сценариях близкие по эвристическому баллу кандидаты имеют разные первые действия. Однозначная рекомендация не выдаётся. '+base.note
+      };
+     }else if(changedScenarios.length){
+      result.jointRecommendationSensitivity={
+       ...base,ok:true,status:'changed',stable:false,recommendation:null,
+       reason:'joint-recommendation-changed',
+       note:'Лучшее первое действие меняется между совместными сценариями геометрии и исходной позы либо отличается от номинально выбранного маршрута. Однозначная рекомендация не выдаётся. '+base.note
+      };
+     }else if(candidateRouteCoverage.length<2||
+       comparisons.some(item=>item.status==='single-candidate-unverified')){
+      result.jointRecommendationSensitivity={
+       ...base,ok:true,status:'single-candidate-unverified',stable:null,recommendation:null,
+       reason:'single-candidate-unverified',
+       note:'Совместные сценарии пройдены только для одного фиксированного кандидата; сравнение стороны и направления с альтернативами не подтверждено. '+base.note
+      };
+     }else{
+      result.jointRecommendationSensitivity={
+       ...base,ok:true,status:'stable-across-sampled-joint-geometry-pose-recommendations',
+       stable:true,recommendation:nominalAction,
+       reason:null,
+       note:'Одно и то же первое действие выигрывает во всех завершённых совместных сценариях среди найденных фиксированных кандидатов. Это конечное эвристическое сравнение, не глобальная оптимальность и не гарантия безопасности. '+base.note
+      };
+     }
+    }
+   }
+  }
+  if(result.jointUncertaintyCoverage&&typeof result.jointUncertaintyCoverage==='object'){
+   result.jointUncertaintyCoverage.recommendationStability=result.jointRecommendationSensitivity;
+  }
+  const poseRecommendationResolved=result.recommendationPoseSensitivity?.ok===true&&
+   ['stable','single-candidate-unverified'].includes(result.recommendationPoseSensitivity.status);
+  const jointRecommendationResolved=!jointCoverageRequired||
+   result.jointRecommendationSensitivity?.status==='stable-across-sampled-joint-geometry-pose-recommendations';
+  if(poseRecommendationResolved&&jointRecommendationResolved&&
+     result.reason!=='ambiguous-start'&&result.initialPoseSensitivity?.ok===true){
+   delete result.candidateRoutes;
   }
   self.postMessage({id,type:'result',result});
  }catch(error){
