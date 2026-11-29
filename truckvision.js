@@ -2108,9 +2108,12 @@ if(result.reason==='uncertainty-sensitive-start'){
    jointRecommendationSensitivity.ok!==true||
    jointRecommendationSensitivity.status!=='stable-across-sampled-joint-geometry-pose-recommendations'
   );
+  const jointRouteCoverageUnverified=jointRecommendationRequired&&
+   !(jointCoverage.evaluated===true&&jointCoverage.passed===true);
+  const jointRecommendationBlocked=jointRecommendationUnstable||jointRouteCoverageUnverified;
   const unstableRecommendation=!recommendationPoseSensitivity.ok||!poseSensitivity.ok||
    ['changed','ambiguous','no-feasible-candidate-in-pose-scenario'].includes(recommendationPoseSensitivity.status)||
-   jointRecommendationUnstable;
+   jointRecommendationBlocked;
   if(unstableRecommendation){
    if(routePlayback.active)stopRoutePlayback('Виртуальный автопроезд остановлен: первое действие меняется или неоднозначно при проверке исходной позы.');
    const robustCandidates=Array.isArray(result.candidateRoutes)?
@@ -2164,8 +2167,8 @@ if(result.reason==='uncertainty-sensitive-start'){
    const jointBudgetExceeded=jointRecommendationSensitivity.reason==='joint-replay-budget-exceeded'||
     jointCoverage.reason==='joint-replay-budget-exceeded';
    const selectedPoseFailed=!poseSensitivity.ok;
-   const instabilityReason=jointRecommendationUnstable?
-    'Единая сторона и направление начала манёвра не подтверждены при совместном изменении геометрии автопоезда и исходной позы.':
+   const instabilityReason=jointRecommendationBlocked?
+    'Единая сторона и направление начала манёвра не подтверждены: совместная проверка геометрии, исходной позы или выбранной траектории не прошла.':
     selectedPoseFailed?
      'Номинально выбранная траектория не прошла сценарную проверку исходной позы; автоматически её не запускаю.':
      'Единую сторону и направление начала манёвра автоматически не выбираю: сравнение фиксированных вариантов меняется или остаётся неоднозначным при изменении исходной позы.';
@@ -2174,8 +2177,8 @@ if(result.reason==='uncertainty-sensitive-start'){
      ' Выберите вручную вариант, который прошёл собственную проверку зазора и цели во всех 17 сценариях исходной позы и совместной геометрии.':
     jointBudgetExceeded?
      'Маршрут и рекомендация заблокированы: совместное сравнение первых действий превысило вычислительный бюджет. Используйте более короткую траекторию/меньше альтернатив; не уменьшайте допуски.'+scenarioText:
-    jointRecommendationUnstable?
-     'Маршрут и рекомендация заблокированы: сравнение первых действий по совместным сценариям геометрии и исходной позы не завершено, изменилось или неоднозначно. Уточните измерения и повторите расчёт; не уменьшайте резервы погрешности.'+scenarioText:
+    jointRecommendationBlocked?
+     'Маршрут и рекомендация заблокированы: сравнение первых действий по совместным сценариям неустойчиво/не завершено либо выбранная траектория не прошла собственную совместную проверку зазора и цели. Уточните измерения и повторите расчёт; не уменьшайте резервы погрешности.'+scenarioText:
     poseBudgetExceeded?
      'Маршрут и рекомендация заблокированы: сравнение кандидатов по исходной позе не выполнено из-за вычислительного лимита. Уменьшите сложность сцены или используйте более короткий маршрут; не уменьшайте резервы погрешности.'+scenarioText:
      selectedPoseFailed?
@@ -2184,7 +2187,7 @@ if(result.reason==='uncertainty-sensitive-start'){
    $('difficultyAdvice').textContent='Сравниваются только найденные фиксированные последовательности управления по эвристическому баллу длины, переключений, угла сочленения и зазора. Это не повторная оптимизация каждого сценария и не глобальный оптимум. Ручной выбор не означает доказанное преимущество стороны.'+
     (recommendationPoseSensitivity.note?' '+recommendationPoseSensitivity.note:'')+jointRecommendationNote;
    updateRecommendationCard({
-    status:jointRecommendationUnstable?'Совместная рекомендация не подтверждена':
+    status:jointRecommendationBlocked?'Совместная рекомендация не подтверждена':
      !poseSensitivity.ok?'Номинальный маршрут не прошёл проверку':
      robustCandidates.length?'Рекомендация неоднозначна':'Нет подтверждённого варианта',
     level:'Не определена',
