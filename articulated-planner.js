@@ -2787,6 +2787,64 @@ function parameterEndpointVectors(count){
  return rows;
 }
 
+function selectedCandidateAxleScrubSample(result){
+ const action=recommendationAction(result);
+ let candidate=null;
+ if(Array.isArray(result?.candidateSummaries)){
+  if(Number.isInteger(result.selectedCandidate))candidate=result.candidateSummaries[result.selectedCandidate]||null;
+  if(!candidate&&action){
+   candidate=result.candidateSummaries.find(item=>
+    item.initialGear===action.initialGear&&
+    (item.steeringWheelDirection??item.firstTurn??null)===action.firstTurn&&
+    (item.firstTurnGear??null)===action.firstTurnGear&&
+    (item.tractorYawDirection??null)===action.tractorYawDirection
+   )||null;
+  }
+ }
+ const exposure=candidate?.axleScrubExposure;
+ const values=exposure?.cumulativeAbsoluteLateralTravelByAxle;
+ if(exposure?.status!=='complete'||!Array.isArray(values)||values.length!==3||
+    !values.every(value=>Number.isFinite(value)&&value>=0)){
+  return {status:exposure?.status||'missing',values:null,action};
+ }
+ return {status:'complete',values:values.slice(),action};
+}
+
+function summarizeAxleScrubParameterSamples(samples,options={}){
+ const valid=samples.filter(sample=>
+  sample.actionStableWithNominal!==false&&sample.status==='complete'&&
+  Array.isArray(sample.values)&&sample.values.length===3&&
+  sample.values.every(value=>Number.isFinite(value)&&value>=0)
+ );
+ const perAxle=[0,1,2].map(index=>{
+  const values=valid.map(sample=>sample.values[index]);
+  if(!values.length)return {axleIndex:index+1,status:'not-assessed'};
+  const nominal=samples.find(sample=>sample.kind==='nominal'&&sample.status==='complete');
+  return {
+   axleIndex:index+1,
+   status:'sampled',
+   nominal:Number.isFinite(nominal?.values?.[index])?nominal.values[index]:null,
+   minimum:Math.min(...values),
+   maximum:Math.max(...values),
+   span:Math.max(...values)-Math.min(...values)
+  };
+ });
+ const expectedSampleCount=options.expectedSampleCount??samples.length;
+ const allSamplesComparable=samples.length===expectedSampleCount&&valid.length===samples.length;
+ return {
+  status:valid.length===0?'not-assessed':allSamplesComparable?'sampled-envelope-complete':'partial',
+  model:'reoptimized-selected-candidate-per-scenario',
+  coverage:options.coverage??'none',
+  sampleCount:samples.length,
+  expectedSampleCount,
+  comparableSampleCount:valid.length,
+  missingOrNonComparableSampleCount:samples.length-valid.length,
+  perAxle,
+  includedInCandidateCost:false,
+  note:'Диапазон получен только по конечным повторно оптимизированным сценариям с тем же первым действием. Последующие участки маршрута могут различаться; это не непрерывная граница и не полный анализ неопределённости.'
+ };
+}
+
 function planAlternativesWithVehicleParameterBounds(options={}){
  const inputErrors=validatePlanOptions(options);
  if(inputErrors.length)return {ok:false,reason:'invalid-input',errors:inputErrors,expanded:0};
@@ -2968,6 +3026,7 @@ function planAlternativesWithVehicleParameterBounds(options={}){
   };
  }
  const nominalAction=recommendationAction(nominal);
+ const nominalScrubSample=selectedCandidateAxleScrubSample(nominal);
  const completed=[];
  for(let index=0;index<scenarios.length;index++){
   const scenario=scenarios[index];
@@ -3006,12 +3065,15 @@ function planAlternativesWithVehicleParameterBounds(options={}){
    };
   }
   const comparison=compareRecommendationSensitivity(nominal,result);
+  const scrubSample=selectedCandidateAxleScrubSample(result);
   const summary={
    name:scenarioName,kind:scenarioKind,parameterValues,endpointSides,
    status:comparison.status,changedFields:comparison.changedFields||[],
    recommendation:recommendationAction(result),
    candidatesFound:result.candidatesFound??0,
-   geometryStatus:result.geometrySensitivity?.status??'not-reported'
+   geometryStatus:result.geometrySensitivity?.status??'not-reported',
+   axleScrubExposureStatus:scrubSample.status,
+   axleScrubExposureByAxle:scrubSample.values
   };
   completed.push(summary);
   if(comparison.status!=='stable'){
@@ -3044,6 +3106,15 @@ function planAlternativesWithVehicleParameterBounds(options={}){
    completedScenarios:completed,nominalAction,
    allParameterCombinationsEvaluated,pairwiseEndpointCoverage,
    kinematicParameterUncertaintyIncluded:true,
+   axleScrubSensitivity:summarizeAxleScrubParameterSamples([
+    {kind:'nominal',...nominalScrubSample,actionStableWithNominal:true},
+    ...completed.map(item=>({
+     kind:item.kind,
+     status:item.axleScrubExposureStatus,
+     values:item.axleScrubExposureByAxle,
+     actionStableWithNominal:item.status==='stable'
+    }))
+   ],{coverage,expectedSampleCount:totalScenarioCount}),
    note:coverageNote
   }
  };
