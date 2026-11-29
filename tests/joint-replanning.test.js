@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,candidateArticulationDegrees=8,baseReason=null,candidateSearches=5}={}){
+function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,candidateArticulationDegrees=8,baseReason=null,candidateSearches=5,fixedReplannedRouteFails=false}={}){
  const messages=[];
  let onMessage=null;
  let planCalls=0;
@@ -27,6 +27,10 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,cand
  const statesRight=[
   {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
   {x:0,y:1,psi:0.1,psiT:0.05,gear:1,steer:-0.1,stepDistance:1}
+ ];
+ const statesReplanned=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0.2,psi:0.02,psiT:0.01,gear:1,steer:0.12,stepDistance:1}
  ];
  const poseScenarios=()=>Array.from({length:17},(_,index)=>({
   name:index===0?'nominal':'corner-'+String(index).padStart(2,'0'),
@@ -82,17 +86,20 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,cand
    }
    return base;
   },
-  analyzeInitialPoseUncertainty:()=>({
-   ok:true,status:'stable-across-16-corners-plus-nominal',
+  analyzeInitialPoseUncertainty:states=>{
+   const fails=fixedReplannedRouteFails&&states?.[1]?.y===0.2;
+   return {
+   ok:!fails,status:fails?'failed-in-sampled-joint-geometry-pose-scenarios':'stable-across-16-corners-plus-nominal',
    scenarioCount:17,scenariosEvaluated:17,
    scenarioResults:poseScenarios(),
    minimumClearanceLowerBound:0.8,
    minimumBodyClearanceLowerBound:0.8,
    minimumWheelClearanceLowerBound:0.8,
-   clearanceFailures:0,goalFailures:0,
+   clearanceFailures:fails?1:0,goalFailures:0,
    wheelClearanceIncompleteScenarios:0,
    maximumArticulationDegrees:8,limitingScenario:'corner-16'
-  }),
+  };
+  },
   compareCandidateRecommendationAcrossPoseScenarios:fixedComparison,
   analyzeTrajectoryClearance:()=>({minimumClearanceLowerBound:Infinity}),
   goalReached:()=>true,
@@ -111,8 +118,8 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,cand
    return {
     ok:true,status:'preferred',expanded:10,candidatesAttempted:candidateSearches,
     candidateRoutes:[
-     {index:0,label:'левый вариант',states:statesLeft,cost:2,
-      trajectoryClearance:{minimumClearanceLowerBound:Infinity}},
+     {index:0,label:'переоптимизированный номинальный вариант',states:statesReplanned,cost:1.9,
+      metrics:{pathLength:1},trajectoryClearance:{minimumClearanceLowerBound:Infinity}},
      {index:1,label:'правый вариант',states:statesRight,cost:2.1,
       trajectoryClearance:{minimumClearanceLowerBound:Infinity}}
     ]
@@ -174,6 +181,12 @@ test('planner worker re-optimizes every sampled joint geometry-pose scenario and
  assert.equal(sensitivity.expanded,340);
  assert.equal(planCalls,34,'a fresh candidate search must run for every geometry × pose scenario');
  assert.equal(sensitivity.recommendation.firstTurn,'left');
+ assert.equal(result.ok,true,'a stable nominal replan must replace the previous route only after fixed replay passes');
+ assert.equal(result.jointReplannedRoute.integrated,true);
+ assert.equal(result.jointReplanSensitivity.nominalRouteReplay.passed,true);
+ assert.equal(result.jointUncertaintyCoverage.passed,true);
+ assert.equal(result.states[1].y,0.2,'the displayed route state must come from the nominal re-optimized candidate');
+ assert.equal(result.recommendationPoseSensitivity.status,'joint-replanned');
  assert.equal(sensitivity.continuousBoundVerified,false);
  assert.equal(sensitivity.globalOptimalityVerified,false);
 });
@@ -220,8 +233,11 @@ test('planner worker jointly screens conservative candidates when nominal and re
  assert.equal(sensitivity.replanningComplete,true);
  assert.equal(sensitivity.completedScenarioCount,34);
  assert.equal(planCalls,34);
- assert.equal(result.conservativeCandidateRoutes.length,2);
- for(const candidate of result.conservativeCandidateRoutes){
+ assert.equal(result.ok,true);
+ assert.equal(result.jointReplannedRoute.integrated,true);
+ assert.equal(result.fixedConservativeCandidateRoutes.length,2);
+ assert.equal(result.states[1].y,0.2);
+ for(const candidate of result.fixedConservativeCandidateRoutes){
   assert.equal(candidate.initialPoseSensitivity.ok,true);
   assert.equal(candidate.jointUncertaintyCoverage.evaluated,true);
   assert.equal(candidate.jointUncertaintyCoverage.passed,true);
@@ -229,6 +245,15 @@ test('planner worker jointly screens conservative candidates when nominal and re
  }
 });
 
+
+test('planner worker does not expose the re-optimized route when its fixed-control replay fails',()=>{
+ const {result}=runWorker({fixedReplannedRouteFails:true});
+ assert.equal(result.jointReplanSensitivity.status,'stable-across-sampled-joint-reoptimized-scenarios');
+ assert.equal(result.jointReplannedRoute.integrated,false);
+ assert.equal(result.jointReplanSensitivity.nominalRouteReplay.passed,false);
+ assert.equal(result.jointUncertaintyCoverage.passed,false);
+ assert.notEqual(result.states[1].y,0.2,'the nominal replan must not replace the route after failed fixed replay');
+});
 
 test('planner worker does not count a partial candidate set as a completed scenario',()=>{
  const {result,planCalls}=runWorker({candidateSearches:4});
