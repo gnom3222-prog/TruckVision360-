@@ -65,6 +65,7 @@ test('valid LiDAR no-return evidence is exposed only as an uncertain centerline,
  assert.ok(result.rays[0].angularHalfWidthAtLowerRangeM>0);
  assert.ok(result.rays[0].beamFootprint.horizontalRadiusAtFarRangeM>0);
  assert.ok(result.rays[0].beamFootprint.verticalRadiusAtFarRangeM>0);
+ assert.ok(result.rays[0].beamFootprint.conservativeHorizontalEnvelopeHalfWidthAtFarRangeM>result.rays[0].beamFootprint.horizontalRadiusAtFarRangeM);
  assert.equal(result.rays[0].beamFootprint.status,'declared-not-verified');
  assert.equal(result.beamFootprintAssessed,true);
  assert.equal(result.beamEnvelopeVerified,false);
