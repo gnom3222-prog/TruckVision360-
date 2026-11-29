@@ -543,3 +543,20 @@ test('all returns of one pulse must share the same scan ordinal',()=>{
  ];
  assert.ok(perception.validateFrame(f).some(message=>message.includes('возвраты должны иметь один датчик, время, направление')));
 });
+
+test('scan-enabled LiDAR requires a scan ordinal and a declared maximum inter-scan gap',()=>{
+ const missingOrdinal=declareScanModel(frame());
+ missingOrdinal.coverage.rayEvidence=scanRays(missingOrdinal,[-50,-25,0,25,50]);
+ delete missingOrdinal.coverage.rayEvidence[2].scanOrdinal;
+ assert.ok(perception.validateFrame(missingOrdinal).some(message=>message.includes('scanOrdinal должен быть целым')));
+
+ const inconsistentOrdinal=declareScanModel(frame());
+ inconsistentOrdinal.coverage.rayEvidence=scanRays(inconsistentOrdinal,[-50,-25,0,25,50]);
+ inconsistentOrdinal.coverage.rayEvidence[2].scanOrdinal=1;
+ assert.ok(perception.validateFrame(inconsistentOrdinal).some(message=>message.includes('scanOrdinal должен совпадать')));
+
+ const missingGapBound=declareScanModel(frame());
+ delete missingGapBound.coverage.sensorModels[0].scanModel.maxInterScanGapMs;
+ missingGapBound.coverage.rayEvidence=scanRays(missingGapBound,[-50,-25,0,25,50]);
+ assert.ok(perception.validateFrame(missingGapBound).some(message=>message.includes('межсканового промежутка')));
+});
