@@ -130,6 +130,7 @@ test('overlapping sector assignments are rejected as ambiguous for a measured ra
   {startDeg:180,endDeg:360,minRangeM:0.2,maxRangeM:60,source:'lidar',sensorIds:['front-lidar'],timestamp:f.timestamp,health:'healthy',occluded:false}
  ];
  assert.ok(perception.validateFrame(f).some(message=>message.includes('перекрывающиеся угловые интервалы')));
+ assert.equal(perception.assessLidarRayEvidence(f).status,'invalid');
 });
 
 test('a zero-degree vertical LiDAR FOV remains a scan-plane-only ray declaration',()=>{
