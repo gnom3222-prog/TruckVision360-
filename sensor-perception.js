@@ -431,6 +431,50 @@
   });
   return errors;
  }
+ function validateScanSynchronization(coverage){
+  const config=coverage&&coverage.scanSynchronization;
+  if(config===undefined)return [];
+  const errors=[];
+  if(!config||typeof config!=='object'||Array.isArray(config)){
+   return ['coverage.scanSynchronization должен быть объектом с общей временной базой и обязательными плоскостями.'];
+  }
+  if(config.status!=='declared')errors.push('coverage.scanSynchronization.status должен быть declared.');
+  if(typeof config.clockDomainId!=='string'||!config.clockDomainId.trim()||config.clockDomainId.length>128){
+   errors.push('coverage.scanSynchronization.clockDomainId должен явно задавать общий домен часов до 128 символов.');
+  }
+  if(config.timestampBasis!=='fusion-monotonic-ms'){
+   errors.push('coverage.scanSynchronization.timestampBasis должен быть fusion-monotonic-ms; сравнение независимых часов без преобразования запрещено.');
+  }
+  if(!finite(config.maxInterSensorSkewMs)||config.maxInterSensorSkewMs<1||config.maxInterSensorSkewMs>250){
+   errors.push('coverage.scanSynchronization.maxInterSensorSkewMs должен находиться в диапазоне 1–250 мс.');
+  }
+  if(!finite(config.maxInterPlaneSkewMs)||config.maxInterPlaneSkewMs<1||config.maxInterPlaneSkewMs>250){
+   errors.push('coverage.scanSynchronization.maxInterPlaneSkewMs должен находиться в диапазоне 1–250 мс.');
+  }
+  if(!Array.isArray(config.requiredPlanes)||config.requiredPlanes.length<2||config.requiredPlanes.length>64){
+   errors.push('coverage.scanSynchronization.requiredPlanes должен содержать от 2 до 64 обязательных пар sensorId/scanPlaneId.');
+   return errors;
+  }
+  const models=new Map((Array.isArray(coverage.sensorModels)?coverage.sensorModels:[]).map(model=>[model&&model.id,model]));
+  const seen=new Set();
+  config.requiredPlanes.forEach((plane,index)=>{
+   const p='coverage.scanSynchronization.requiredPlanes['+index+']';
+   if(!plane||typeof plane!=='object'||Array.isArray(plane)||
+      typeof plane.sensorId!=='string'||!plane.sensorId.trim()||plane.sensorId.length>128||
+      typeof plane.scanPlaneId!=='string'||!plane.scanPlaneId.trim()||plane.scanPlaneId.length>128){
+    errors.push(p+' должен содержать непустые sensorId и scanPlaneId до 128 символов.');
+    return;
+   }
+   const key=JSON.stringify([plane.sensorId,plane.scanPlaneId]);
+   if(seen.has(key))errors.push(p+': обязательная плоскость повторяется.');
+   seen.add(key);
+   const sensor=models.get(plane.sensorId);
+   if(!sensor||sensor.source!=='lidar'||!sensor.scanModel){
+    errors.push(p+'.sensorId должен ссылаться на LiDAR с объявленной scanModel.');
+   }
+  });
+  return errors;
+ }
  function validateCoverage(coverage,frameTimestamp){
   const errors=[];
   if(!coverage||typeof coverage!=='object'||Array.isArray(coverage)){
@@ -496,6 +540,7 @@
   errors.push(...validateSensorModels(coverage,frameTimestamp,referencedSensorIds));
   errors.push(...validateRayEvidence(coverage,frameTimestamp));
   errors.push(...validateScanHistory(coverage,frameTimestamp));
+  errors.push(...validateScanSynchronization(coverage));
   return errors;
  }
  function coverageSummary(coverage){
@@ -524,6 +569,10 @@
     calibration:{id:model.calibration.id,method:model.calibration.method,status:model.calibration.status}
    })).sort((a,b)=>a.id.localeCompare(b.id)),
    sensorExtrinsicsDeclared:true,sensorExtrinsicsVerified:false,
+   scanSynchronization:coverage.scanSynchronization?{
+    ...coverage.scanSynchronization,
+    requiredPlanes:coverage.scanSynchronization.requiredPlanes.map(plane=>({...plane}))
+   }:null,
    sources,sensorIds
   };
  }
@@ -810,11 +859,98 @@
   const status=issueCount?'inter-scan-discontinuity':pairCount?'within-declared-inter-scan-limits':'not-assessed-no-predecessor';
   return {...base,status,assessed:pairCount>0,pairCount,issueCount,missingScanCount,maxInterScanGapMsObserved:maxGap,pairs,unpairedGroupCount,missingCurrentScanGroupCount};
  }
+ function assessScanSynchronization(coverage,scans,frameTimestamp){
+  const config=coverage&&coverage.scanSynchronization;
+  const base={
+   configured:!!config,assessed:false,status:'not-assessed-configuration-unavailable',
+   clockDomainId:config&&typeof config.clockDomainId==='string'?config.clockDomainId:null,
+   timestampBasis:config&&config.timestampBasis||null,
+   requiredPlaneCount:Array.isArray(config&&config.requiredPlanes)?config.requiredPlanes.length:0,
+   presentRequiredPlaneCount:0,missingRequiredPlaneCount:0,staleRequiredScanCount:0,
+   interSensorSkewIssueCount:0,interPlaneSkewIssueCount:0,
+   maxInterSensorSkewMsObserved:null,maxInterPlaneSkewMsObserved:null,
+   maxRequiredScanAgeMsObserved:null,planes:[],pairs:[],
+   scanSynchronizationVerified:false,
+   note:'Сравнение метаданных текущих сканов использует объявленный общий домен времени; оно не подтверждает аппаратную синхронизацию часов или физическую одновременность измерений.'
+  };
+  if(!config||!Array.isArray(config.requiredPlanes))return base;
+  const models=new Map((Array.isArray(coverage.sensorModels)?coverage.sensorModels:[]).map(model=>[model&&model.id,model]));
+  const entries=[];
+  for(const required of config.requiredPlanes){
+   const matches=scans.filter(scan=>scan.sensorId===required.sensorId&&scan.scanPlaneId===required.scanPlaneId);
+   if(!matches.length){
+    base.missingRequiredPlaneCount++;
+    base.planes.push({sensorId:required.sensorId,scanPlaneId:required.scanPlaneId,status:'missing-current-scan',currentScanCount:0,scanAgeMs:null});
+    continue;
+   }
+   const ordered=matches.slice().sort((a,b)=>a.scanOrdinal-b.scanOrdinal||a.lastTimestamp-b.lastTimestamp);
+   const scan=ordered[ordered.length-1];
+   const sensor=models.get(required.sensorId);
+   const midpoint=(scan.firstTimestamp+scan.lastTimestamp)/2;
+   const age=finite(frameTimestamp)?frameTimestamp-scan.lastTimestamp:null;
+   const stale=age!==null&&finite(sensor&&sensor.scanModel&&sensor.scanModel.maxScanAgeMs)&&
+    age>sensor.scanModel.maxScanAgeMs;
+   const future=age!==null&&age< -1;
+   if(stale)base.staleRequiredScanCount++;
+   if(age!==null)base.maxRequiredScanAgeMsObserved=base.maxRequiredScanAgeMsObserved===null?
+    age:Math.max(base.maxRequiredScanAgeMsObserved,age);
+   const planeStatus=stale?'stale':future?'future-timestamp':'present';
+   const entry={
+    sensorId:required.sensorId,scanPlaneId:required.scanPlaneId,
+    scanId:scan.scanId,scanOrdinal:scan.scanOrdinal,
+    firstTimestamp:scan.firstTimestamp,lastTimestamp:scan.lastTimestamp,
+    midpointTimestamp:midpoint,scanAgeMs:age,status:planeStatus,
+    currentScanCount:matches.length,temporalStatus:scan.temporalStatus
+   };
+   base.planes.push(entry);
+   base.presentRequiredPlaneCount++;
+   if(!stale&&!future)entries.push(entry);
+  }
+  for(let left=0;left<entries.length;left++){
+   for(let right=left+1;right<entries.length;right++){
+    const a=entries[left],b=entries[right];
+    const sameSensor=a.sensorId===b.sensorId;
+    const skew=Math.abs(a.midpointTimestamp-b.midpointTimestamp);
+    const allowed=sameSensor?config.maxInterPlaneSkewMs:config.maxInterSensorSkewMs;
+    const warning=skew>allowed?'skew-exceeded':null;
+    if(sameSensor){
+     base.maxInterPlaneSkewMsObserved=base.maxInterPlaneSkewMsObserved===null?
+      skew:Math.max(base.maxInterPlaneSkewMsObserved,skew);
+     if(warning)base.interPlaneSkewIssueCount++;
+    }else{
+     base.maxInterSensorSkewMsObserved=base.maxInterSensorSkewMsObserved===null?
+      skew:Math.max(base.maxInterSensorSkewMsObserved,skew);
+     if(warning)base.interSensorSkewIssueCount++;
+    }
+    base.pairs.push({
+     first:{sensorId:a.sensorId,scanPlaneId:a.scanPlaneId,scanId:a.scanId},
+     second:{sensorId:b.sensorId,scanPlaneId:b.scanPlaneId,scanId:b.scanId},
+     comparison:sameSensor?'same-sensor-planes':'different-sensors',
+     midpointSkewMs:skew,maxAllowedSkewMs:allowed,warnings:warning?[warning]:[]
+    });
+   }
+  }
+  const futureRequiredCount=base.planes.filter(plane=>plane.status==='future-timestamp').length;
+  base.assessed=true;
+  base.status=base.missingRequiredPlaneCount?'missing-required-scan-plane':
+   base.staleRequiredScanCount||futureRequiredCount?'required-scan-stale-or-future':
+   base.interSensorSkewIssueCount?'inter-sensor-skew-exceeded':
+   base.interPlaneSkewIssueCount?'inter-plane-skew-exceeded':
+   'within-declared-synchronization-limits';
+  base.note='Проверяются только обязательные текущие scan-plane сводки в заявленном общем домене fusion-monotonic-ms. Декларация clockDomainId не доказывает аппаратную синхронизацию.';
+  return base;
+ }
  function assessLidarScanSampling(coverage,rays,frameTimestamp){
+  const emptySynchronization=assessScanSynchronization(coverage,[],frameTimestamp);
+  const emptyRouteBlockReasons=emptySynchronization.configured&&
+   emptySynchronization.status!=='within-declared-synchronization-limits'?
+   ['scan-synchronization-'+emptySynchronization.status]:[];
   const notAssessed={
    status:'not-assessed',scanCount:0,scans:[],angularSamplingAssessed:false,
    temporalContinuityAssessed:false,temporalIssueScanCount:0,temporalStatus:'not-assessed',
    crossScanContinuity:{status:'not-assessed',assessed:false,pairCount:0,issueCount:0,missingScanCount:0,pairs:[],scanContinuityVerified:false},
+   scanSynchronization:emptySynchronization,
+   routeBlocking:emptyRouteBlockReasons.length>0,routeBlockReasons:emptyRouteBlockReasons,
    angularCoverageVerified:false,scanContinuityVerified:false,
    freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
    note:'Скан не оценён: отсутствуют явные scanId/scanPlaneId, индекс последовательности или объявленная временная модель.'
@@ -962,19 +1098,28 @@
   }
   if(!scans.length)return notAssessed;
   const crossScanContinuity=assessCrossScanContinuity(coverage,scans);
+  const scanSynchronization=assessScanSynchronization(coverage,scans,frameTimestamp);
   const insufficientSampleScanCount=scans.filter(scan=>scan.status==='insufficient-angular-samples').length;
   const excessiveGapScanCount=scans.filter(scan=>scan.status==='angular-gap-exceeds-declared-limit').length;
   const temporalIssueScanCount=scans.filter(scan=>scan.temporalStatus!=='within-declared-temporal-limits').length;
+  const routeBlockReasons=[];
+  if(scanSynchronization.configured&&scanSynchronization.status!=='within-declared-synchronization-limits'){
+   routeBlockReasons.push('scan-synchronization-'+scanSynchronization.status);
+  }
+  if(temporalIssueScanCount)routeBlockReasons.push('lidar-temporal-inconsistency-or-stale-scan');
+  if(insufficientSampleScanCount||excessiveGapScanCount)routeBlockReasons.push('lidar-angular-sampling-incomplete');
+  if(crossScanContinuity.issueCount)routeBlockReasons.push('lidar-cross-scan-discontinuity');
   return {
    status:insufficientSampleScanCount||excessiveGapScanCount?'sampling-gaps-or-insufficient-data':'within-declared-angular-spacing',
    temporalStatus:temporalIssueScanCount?'temporal-inconsistency-or-stale-data':'within-declared-temporal-limits',
    scanCount:scans.length,scans,insufficientSampleScanCount,excessiveGapScanCount,temporalIssueScanCount,
    crossScanContinuity,crossScanIssueCount:crossScanContinuity.issueCount||0,
+   scanSynchronization,routeBlocking:routeBlockReasons.length>0,routeBlockReasons,
    maximumObservedAngularGapDeg:Math.max(...scans.map(scan=>scan.maxAngularGapDegObserved)),
    angularSamplingAssessed:true,temporalContinuityAssessed:true,
    angularCoverageVerified:false,scanContinuityVerified:false,
    freeSpaceAreaVerified:false,routeFreeSpaceVerified:false,
-   note:'Проверены плотность угловых центров и согласованность заявленной временной последовательности. Это не подтверждает физическую непрерывность сканирования, обнаружение препятствий или свободную площадь.'
+   note:'Проверены угловая выборка, временная последовательность, межскановая история и объявленная синхронизация обязательных датчиков/плоскостей. Это не подтверждает аппаратную синхронизацию, физическую видимость или свободную площадь.'
   };
  }
   function assessLidarRayEvidence(frame){
