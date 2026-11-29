@@ -2289,4 +2289,15 @@ test('live perception exposes measured LiDAR ray evidence only as uncertain cent
  assert.ok(reread.objectVisibility.lidarRayEvidence.rays[0].beamFootprint.horizontalRadiusAtFarRangeM>0);
  assert.match(elements.perceptionStatus.textContent,/оболочка пучка рассчитана/);
  assert.match(elements.perceptionStatus.textContent,/свободная площадь не подтверждена/);
+ const model=diagnostics.sensorModels.find(item=>item.id==='front-lidar');
+ model.beamModel.horizontalFullAngleDeg=99;
+ assert.notEqual(windowObject.TruckVisionGetPerceptionCoverageDiagnostics().sensorModels.find(item=>item.id==='front-lidar').beamModel.horizontalFullAngleDeg,99);
+ const nextTimestamp=now+10;
+ const changedFrame={...frame,frameId:'lidar-ray-evidence-002',timestamp:nextTimestamp,coverage:completeCoverage(nextTimestamp)};
+ changedFrame.coverage.sensorModels[0].beamModel.horizontalFullAngleDeg=0.4;
+ changedFrame.coverage.rayEvidence=[{...frame.coverage.rayEvidence[0],timestamp:nextTimestamp}];
+ const changed=windowObject.TruckVisionSetPerceptionFrame(changedFrame);
+ assert.equal(changed.ok,true);
+ assert.equal(changed.routePreserved,false);
+ assert.equal(changed.updateAction,'coverage-or-obstacle-map-changed-route-invalidated');
 });
