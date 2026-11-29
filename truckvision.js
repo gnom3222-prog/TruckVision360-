@@ -1239,10 +1239,12 @@ function clearanceForVehicleParts(q=state){
    calibrationErrors:errors
   }));
  };
- if(perceptionModeActive&&perceptionFrameStale){
+ if(perceptionModeActive&&(perceptionFrameStale||perceptionDataQualityBlocked)){
   calibration={status:'live-perception-unavailable',
-   errors:['Свежая live-карта LiDAR/камер недоступна; числовой зазор не рассчитывается.']};
-  return unavailable(null,calibration.errors,'карта LiDAR/камер недоступна');
+   errors:[perceptionFrameStale?
+    'Свежая live-карта LiDAR/камер недоступна; числовой зазор не рассчитывается.':
+    'Качество live-данных LiDAR/камер не подтверждено: '+(perceptionDataQualityReason||'неизвестная причина')+'; числовой зазор не рассчитывается.']};
+  return unavailable(null,calibration.errors,'карта LiDAR/камер недоступна или качество данных не подтверждено');
  }
  let nominalParts,boundedParts;
  try{
