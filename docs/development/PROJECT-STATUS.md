@@ -360,3 +360,14 @@ PWA подготовлена к v225: `truckvision.js?v=20261128-37`, `planner-w
 
 Ограничение принципиально: это конечный fixed-control RK4 replay, а не повторная оптимизация маршрута в каждом сочетании. Геометрический набор наследует endpoint/covering-array и midpoint-выборку; позовый набор — 17 сценариев. Это не непрерывная граница, не полное декартово произведение всех возможных измерений и не доказательство безопасности. Реальные размеры конкретного Volvo FH/полуприцепа, динамика шин/подвески/рулевой трапеции и полевые испытания остаются незавершёнными. Реальная проверка iPhone/Safari и камеры по рулетке/лазеру не выполнена.
 
+
+
+## PR #64 merged — joint geometry × initial-pose replay (2026-11-29)
+
+- Merge commit on `main`: `6a089fb438ef46b5eece04fff7a0706a0b491159`.
+- PR head: `0f6d3e6c70b4695f1220141d9796bc6c84f1bc0b`.
+- Both latest PR workflows passed 485/485: TruckVision 360 checks #1029 and Vehicle physics tests #1437. All seven JavaScript syntax checks passed.
+- Cloudflare Pages v226 Preview succeeded on the PR head: `https://58682aa2.truckvision360.pages.dev`. The post-merge production deployment on `main` has not yet been independently confirmed.
+- Cloudflare Workers build failed on build `1184ca06-1c04-49d9-8521-99decf76b700`; its private dashboard log was inaccessible. No root `package.json`, Wrangler config, or server Worker entrypoint was found in the repository; `planner-worker.js` is the browser Worker used by the PWA. Treat the Workers build as a separate deployment follow-up, not evidence that Pages failed.
+- `voice.js` remains unchanged at `67e9f981f1d69109b8ed760e0cea9fcad874ec18`.
+- Joint replay is a finite fixed-control RK4 screen, not per-scenario route re-optimization, a continuous worst-case bound, or a real-vehicle safety guarantee. Real iPhone/Safari validation, tape/laser comparison, and Volvo FH / trailer calibration remain outstanding.
