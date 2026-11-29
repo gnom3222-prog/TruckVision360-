@@ -2025,3 +2025,35 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  assert.equal(turningStatus.status,'incomplete');
  assert.match(turningStatus.errors.join(' '),/tractorSteeringTrackUncertainty/);
 });
+
+test('front-wheel Ackermann headings preserve the requested bicycle turn radius',()=>{
+ const p={wheelbase:3.8,tractorSteeringTrack:2.05};
+ const steer=0.24;
+ const angles=physics.frontWheelSteerAngles(steer,p);
+ const centerRadius=p.wheelbase/Math.tan(steer);
+ const halfTrack=p.tractorSteeringTrack/2;
+ assert.ok(angles.left>angles.right&&angles.right>0,
+  'left wheel must be the inner wheel on a positive/left turn');
+ near(p.wheelbase/Math.tan(angles.left),centerRadius-halfTrack);
+ near(p.wheelbase/Math.tan(angles.right),centerRadius+halfTrack);
+ const negative=physics.frontWheelSteerAngles(-steer,p);
+ near(negative.left,-angles.right);
+ near(negative.right,-angles.left);
+});
+
+test('straight steering does not require steering-pivot track, but a turn does',()=>{
+ assert.deepEqual(physics.frontWheelSteerAngles(0,{wheelbase:3.8}),{left:0,right:0});
+ assert.throws(
+  ()=>physics.frontWheelSteerAngles(0.1,{wheelbase:3.8}),
+  /измеренное tractorSteeringTrack/
+ );
+});
+
+test('Ackermann conversion rejects a turn radius that collapses inside half the steering track',()=>{
+ const p={wheelbase:3.8,tractorSteeringTrack:2.05};
+ const impossibleSteer=Math.atan(p.wheelbase/(p.tractorSteeringTrack/2));
+ assert.throws(
+  ()=>physics.frontWheelSteerAngles(impossibleSteer,p),
+  /Радиус поворота слишком мал/
+ );
+});
