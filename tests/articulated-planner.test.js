@@ -1652,6 +1652,16 @@ test('vehicle parameter bounds pairwise covering array includes per-axle spacing
  assert.equal(sensitivity.interiorCoverage,'one-factor-midpoints');
  assert.equal(sensitivity.allParameterCombinationsEvaluated,false);
  assert.equal(sensitivity.pairwiseEndpointCoverage,true);
+ const scrubSensitivity=sensitivity.axleScrubSensitivity;
+ assert.equal(scrubSensitivity.model,'reoptimized-selected-candidate-per-scenario');
+ assert.equal(scrubSensitivity.coverage,'pairwise-endpoint-covering-array');
+ assert.equal(scrubSensitivity.sampleCount,sensitivity.testedScenarioCount+1);
+ assert.equal(scrubSensitivity.expectedSampleCount,sensitivity.scenarioCount+1);
+ assert.equal(scrubSensitivity.includedInCandidateCost,false);
+ assert.equal(scrubSensitivity.perAxle.length,3);
+ assert.ok(['sampled-envelope-complete','partial','not-assessed'].includes(scrubSensitivity.status));
+ assert.ok(scrubSensitivity.perAxle.every(axle=>axle.status==='not-assessed'||
+  (Number.isFinite(axle.minimum)&&Number.isFinite(axle.maximum)&&axle.minimum<=axle.maximum)));
  const keys=Object.keys(bounds);
  const expected=['max/max','max/min','min/max','min/min'];
  for(let i=0;i<keys.length;i++)for(let j=i+1;j<keys.length;j++){
