@@ -1152,3 +1152,25 @@
 - [ ] После обновления проверьте `sensor-perception.js?v=20261129-15` и Service Worker `truckvision360-v252`.
 
 Критерий приёмки: согласованная история без текущего измерения не считается свежим подтверждением присутствия датчика в текущем кадре.
+
+## Multi-LiDAR / vertical-plane synchronization — PWA v253
+
+- [ ] On a test fixture, declare two LiDAR sensors in one `unix-epoch-ms` fusion time domain and require one current plane from each.
+- [ ] Provide scan midpoints within the configured `maxInterSensorSkewMs`; confirm `within-declared-synchronization-limits` and no route-readiness blocker.
+- [ ] Increase one sensor's midpoint skew beyond the configured limit while keeping both scans individually fresh; confirm `inter-sensor-skew-exceeded`, route invalidation and refusal to start a new planner run.
+- [ ] For one multi-layer LiDAR, provide two required `scanPlaneId` values within `maxInterPlaneSkewMs`; then exceed the limit and confirm `inter-plane-skew-exceeded`.
+- [ ] Omit one required current plane while keeping its historical summaries consistent; confirm `missing-required-scan-plane` and route blocking.
+- [ ] Age a required plane beyond its own `scanModel.maxScanAgeMs`; confirm `required-scan-stale-or-future`.
+- [ ] Confirm the declared clock domain is described as producer metadata only; do not interpret it as proof of hardware clock synchronization.
+- [ ] Verify that no synchronization test invokes the camera permission prompt or modifies `voice.js`.
+- [ ] In Safari on iPhone, after a data-health blocker appears, verify the previous route is invalidated, the planner does not start, and a new consistent frame is required.
+- [ ] After deployment, verify `sensor-perception.js?v=20261129-16`, `truckvision.js?v=20261129-24`, Service Worker `truckvision360-v253`, and unchanged `voice.js?v=20261123-4`.
+
+Acceptance boundary: these checks validate the fusion metadata contract and route gating only. They do not prove hardware clock accuracy, optical/LiDAR detection completeness, obstacle-free space, or physical route safety.
+- [ ] Increase declared timestamp uncertainty while keeping raw midpoint skew unchanged; confirm the conservative skew upper bound can trigger a blocker.
+- [ ] Set raw scan age just below `maxScanAgeMs` but make the uncertainty-expanded upper age exceed it; confirm the required plane is marked stale.
+- [ ] Declare two scan-enabled LiDAR models but provide no `scanSynchronization` policy; confirm route readiness is blocked rather than treating cross-sensor timing as passed.
+- [ ] Provide two current `scanPlaneId` values from one LiDAR without a synchronization policy; confirm route readiness is blocked.
+- [ ] With a current frame whose required LiDAR scans are over-skewed, confirm the live obstacle map may remain visible but `TruckVisionGetClearanceDiagnostics().parts.perceptionDataUnavailable` is true and numeric clearance is not returned.
+- [ ] Confirm `TruckVisionGetPerceptionStreamDiagnostics().dataQualityBlocked` is true while the frame timestamp itself may still be fresh; the UI must distinguish freshness from data-quality readiness.
+- [ ] Remove current ray data while retaining history for two vertical planes from one LiDAR and no sync policy; confirm route readiness remains blocked and the historical planes are not treated as current measurements.
