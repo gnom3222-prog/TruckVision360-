@@ -1955,17 +1955,17 @@ test('simulator trusts stable joint re-optimization when fixed-candidate first a
 });
 
 
-test('PWA v249 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
+test('PWA v250 keeps the articulated app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(index,/truckvision\.js\?v=20261129-22/);
- assert.match(index,/sensor-perception\.js\?v=20261129-12/);
+ assert.match(index,/truckvision\.js\?v=20261129-23/);
+ assert.match(index,/sensor-perception\.js\?v=20261129-13/);
  assert.match(app,/planner-worker\.js\?v=20261129-6/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v249'/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-22/);
- assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-12/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v250'/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-23/);
+ assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-13/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-6/);
 });
 
@@ -2300,4 +2300,48 @@ test('live perception exposes measured LiDAR ray evidence only as uncertain cent
  assert.equal(changed.ok,true);
  assert.equal(changed.routePreserved,false);
  assert.equal(changed.updateAction,'coverage-or-obstacle-map-changed-route-invalidated');
+});
+
+test('live perception reports cross-scan discontinuity and defensively copies its history diagnostics',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {windowObject,elements}=simulator;
+ const coverage=completeCoverage(now);
+ coverage.sensorModels[0].scanModel={
+  id:'front-scan-model',mode:'horizontal-sweep',coverageReference:'declared-horizontal-fov',
+  maxAngularGapDeg:30,minimumAngularSamples:5,angularDedupToleranceDeg:0.01,
+  rotationDirection:'increasing',maxScanDurationMs:500,maxInterPulseGapMs:100,
+  maxInterScanGapMs:100,maxScanAgeMs:200,minAngularVelocityDegPerSec:0.1,
+  maxAngularVelocityDegPerSec:10000,source:'measured',status:'declared'
+ };
+ const frame={
+  frameId:'cross-scan-smoke-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  coverage,objects:[]
+ };
+ coverage.rayEvidence=[-50,-25,0,25,50].map((azimuthDeg,index)=>({
+  id:'cross-ray-'+index,pulseId:'cross-pulse-'+index,returnIndex:0,returnCount:1,
+  sensorId:'front-lidar',timestamp:now-40+index*10,azimuthDeg,elevationDeg:0,
+  rangeM:20,rangeUncertaintyM:0.05,angularUncertaintyDeg:0.2,
+  returnType:'hit',measurementStatus:'valid',scanId:'scan-current',
+  scanPlaneId:'plane-0',scanOrdinal:12,scanSequenceIndex:index
+ }));
+ coverage.scanHistory={complete:true,previousScans:[{
+  sensorId:'front-lidar',scanPlaneId:'plane-0',scanId:'scan-previous',scanOrdinal:10,
+  firstTimestamp:now-250,lastTimestamp:now-200,pulseCount:5,
+  firstSequenceIndex:0,lastSequenceIndex:4
+ }]};
+ const accepted=windowObject.TruckVisionSetPerceptionFrame(frame);
+ assert.equal(accepted.ok,true);
+ const diagnostics=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
+ const cross=diagnostics.objectVisibility.lidarRayEvidence.scanSampling.crossScanContinuity;
+ assert.equal(cross.status,'inter-scan-discontinuity');
+ assert.equal(cross.issueCount,1);
+ assert.equal(cross.missingScanCount,1);
+ assert.ok(elements.perceptionStatus.textContent.includes('межскановые несоответствия: 1'));
+ cross.pairs[0].warnings.push('caller-mutation');
+ const reread=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
+ assert.equal(reread.objectVisibility.lidarRayEvidence.scanSampling.crossScanContinuity.pairs[0].warnings.includes('caller-mutation'),false);
+ assert.equal(reread.objectVisibility.lidarRayEvidence.scanSampling.crossScanContinuity.scanContinuityVerified,false);
 });
