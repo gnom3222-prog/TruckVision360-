@@ -336,7 +336,7 @@
   if(!verticalPoseAvailable(vehiclePose)||!object.verticalRange) return {
    status:'not-assessed',possible:false,centerWithin:false
   };
-  const orientation=sensor.extrinsics.orientation;
+  const position=sensor.extrinsics.position,orientation=sensor.extrinsics.orientation;
   const vehicleRotation=rotationMatrix(vehiclePose.heading,
    vehiclePose.pitchDeg*Math.PI/180,vehiclePose.rollDeg*Math.PI/180);
   const sensorRotation=rotationMatrix(orientation.yawDeg*Math.PI/180,
