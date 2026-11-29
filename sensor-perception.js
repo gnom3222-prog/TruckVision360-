@@ -172,21 +172,41 @@
      Math.cos(elevation)*Math.sin(azimuth),
      Math.sin(elevation)
     ]);
-    if(Math.hypot(direction[0],direction[1])<1e-6){
+    const horizontalMagnitude=Math.hypot(direction[0],direction[1]);
+    if(horizontalMagnitude<1e-6){
      errors.push(p+': вертикальный луч не имеет определённого горизонтального направления для секторной карты.');
     }else{
-     const bearing=(Math.atan2(direction[1],direction[0])*180/Math.PI+360)%360;
-     const matching=(Array.isArray(coverage.sectors)?coverage.sectors:[]).filter(sector=>
-      sector&&Array.isArray(sector.sensorIds)&&sector.sensorIds.includes(ray.sensorId)&&
-      finite(sector.startDeg)&&finite(sector.endDeg)&&bearing>=sector.startDeg-1e-6&&bearing<sector.endDeg-1e-6
+     const sensorPosition=sensor.extrinsics.position;
+     const endpointX=sensorPosition.x+ray.rangeM*direction[0];
+     const endpointY=sensorPosition.y+ray.rangeM*direction[1];
+     const endpointRadius=Math.hypot(endpointX,endpointY);
+     const combinedAngularUncertaintyDeg=ray.angularUncertaintyDeg+sensor.extrinsics.orientationUncertaintyDeg;
+     const combinedAngularUncertaintyRad=Math.min(180,combinedAngularUncertaintyDeg)*Math.PI/180;
+     const endpointUncertainty=sensor.extrinsics.positionUncertaintyM+ray.rangeUncertaintyM+
+      2*ray.rangeM*Math.sin(combinedAngularUncertaintyRad/2);
+     const radialLower=Math.max(0,endpointRadius-endpointUncertainty);
+     const radialUpper=endpointRadius+endpointUncertainty;
+     const angularMarginDeg=endpointRadius<=endpointUncertainty?180:
+      Math.asin(Math.min(1,endpointUncertainty/endpointRadius))*180/Math.PI;
+     const bearing=(Math.atan2(endpointY,endpointX)*180/Math.PI+360)%360;
+     const sectorIntersects=(sector)=>{
+      if(angularMarginDeg>=180)return true;
+      const start=bearing-angularMarginDeg,end=bearing+angularMarginDeg;
+      const intervals=start<0?[[0,end],[start+360,360]]:
+       end>=360?[[start,360],[0,end-360]]:[[start,end]];
+      return intervals.some(([a,b])=>b>=sector.startDeg-1e-6&&a<sector.endDeg-1e-6);
+     };
+     const possibleSectors=(Array.isArray(coverage.sectors)?coverage.sectors:[]).filter(sector=>
+      sector&&finite(sector.startDeg)&&finite(sector.endDeg)&&sectorIntersects(sector)
      );
-     if(matching.length!==1){
-      errors.push(p+': направление луча должно попадать ровно в один сектор, связанный с этим LiDAR; найдено '+matching.length+'.');
-     }else if(finite(ray.rangeM)&&finite(ray.rangeUncertaintyM)){
-      const sector=matching[0];
-      const lower=ray.rangeM-ray.rangeUncertaintyM,upper=ray.rangeM+ray.rangeUncertaintyM;
-      if(lower<sector.minRangeM-1e-6||upper>sector.maxRangeM+1e-6){
-       errors.push(p+': интервал дальности луча выходит за заявленный диапазон сектора.');
+     if(!possibleSectors.length){
+      errors.push(p+': неопределённый конец луча не попадает ни в один сектор относительно задней оси тягача.');
+     }else{
+      if(possibleSectors.some(sector=>!Array.isArray(sector.sensorIds)||!sector.sensorIds.includes(ray.sensorId))){
+       errors.push(p+': хотя бы один сектор в пределах неопределённости конца луча не связан с этим LiDAR.');
+      }
+      if(possibleSectors.some(sector=>radialLower<sector.minRangeM-1e-6||radialUpper>sector.maxRangeM+1e-6)){
+       errors.push(p+': интервал дальности от задней оси с учётом положения датчика и неопределённости выходит за заявленный диапазон сектора.');
       }
      }
     }
@@ -247,6 +267,10 @@
   for(const [start,end] of intervals){
    if(start>coveredUntil+1e-3){
     errors.push('coverage.sectors оставляет угловой пробел: '+coveredUntil.toFixed(3)+'–'+start.toFixed(3)+'°.');
+    break;
+   }
+   if(start<coveredUntil-1e-3){
+    errors.push('coverage.sectors содержит перекрывающиеся угловые интервалы около '+start.toFixed(3)+'°.');
     break;
    }
    coveredUntil=Math.max(coveredUntil,end);
@@ -540,15 +564,29 @@
     y:origin.y+direction.y*ray.rangeM,
     z:origin.z+direction.z*ray.rangeM
    }:null;
+   const endpointX=origin.x+direction.x*ray.rangeM;
+   const endpointY=origin.y+direction.y*ray.rangeM;
+   const rearAxleRange=Math.hypot(endpointX,endpointY);
+   const combinedAngularUncertaintyDeg=ray.angularUncertaintyDeg+sensor.extrinsics.orientationUncertaintyDeg;
+   const combinedAngularUncertaintyRad=Math.min(180,combinedAngularUncertaintyDeg)*Math.PI/180;
+   const endpointUncertainty=sensor.extrinsics.positionUncertaintyM+ray.rangeUncertaintyM+
+    2*ray.rangeM*Math.sin(combinedAngularUncertaintyRad/2);
+   const rearAxleRangeIntervalM=[
+    Math.max(0,rearAxleRange-endpointUncertainty),rearAxleRange+endpointUncertainty
+   ];
+   const angularMarginDeg=rearAxleRange<=endpointUncertainty?180:
+    Math.asin(Math.min(1,endpointUncertainty/rearAxleRange))*180/Math.PI;
    return {
     id:ray.id,sensorId:ray.sensorId,returnType:ray.returnType,
     timestamp:ray.timestamp,azimuthDeg:ray.azimuthDeg,elevationDeg:ray.elevationDeg,
-    vehicleBearingDeg:(Math.atan2(direction.y,direction.x)*180/Math.PI+360)%360,
+    vehicleBearingDeg:(Math.atan2(endpointY,endpointX)*180/Math.PI+360)%360,
+    sectorAngularMarginDeg:angularMarginDeg,
     directionVehicle:direction,rangeIntervalM:[lowerRange,upperRange],
+    rearAxleRangeIntervalM,
     originVehicleLocal:origin,
     reportedNoReturnCenterlineEnd:ray.returnType==='no-return'?lowerEndpoint:null,
     hitPointVehicleLocal:hitPoint,
-    angularHalfWidthAtLowerRangeM:lowerRange*Math.sin(ray.angularUncertaintyDeg*Math.PI/180),
+    angularHalfWidthAtLowerRangeM:lowerRange*Math.sin(combinedAngularUncertaintyRad/2),
     centerlineOnly:true,scanPlaneOnly:sensor.fieldOfView.verticalDeg===0
    };
   });
