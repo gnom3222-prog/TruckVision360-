@@ -2345,3 +2345,117 @@ test('live perception reports cross-scan discontinuity and defensively copies it
  assert.equal(reread.objectVisibility.lidarRayEvidence.scanSampling.crossScanContinuity.pairs[0].warnings.includes('caller-mutation'),false);
  assert.equal(reread.objectVisibility.lidarRayEvidence.scanSampling.crossScanContinuity.scanContinuityVerified,false);
 });
+
+
+test('live route readiness is blocked when required LiDAR sensors are not synchronized',async()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {windowObject,elements}=simulator;
+ const coverage=completeCoverage(now);
+ const scanModel=id=>({
+  id,mode:'horizontal-sweep',coverageReference:'declared-horizontal-fov',
+  maxAngularGapDeg:30,minimumAngularSamples:5,angularDedupToleranceDeg:0.01,
+  rotationDirection:'increasing',maxScanDurationMs:500,maxInterPulseGapMs:100,
+  maxInterScanGapMs:100,maxScanAgeMs:200,minAngularVelocityDegPerSec:0.1,
+  maxAngularVelocityDegPerSec:10000,source:'measured',status:'declared'
+ });
+ coverage.sensorModels.find(model=>model.id==='front-lidar').scanModel=scanModel('front-scan-model');
+ coverage.sensorModels.find(model=>model.id==='rear-lidar').scanModel=scanModel('rear-scan-model');
+ const makeScan=(sensorId,scanId,offset)=>[-50,-25,0,25,50].map((azimuthDeg,index)=>({
+  id:sensorId+'-ray-'+index,pulseId:sensorId+'-pulse-'+index,
+  returnIndex:0,returnCount:1,sensorId,
+  timestamp:now-40+index*10-offset,azimuthDeg,elevationDeg:0,
+  rangeM:20,rangeUncertaintyM:0.05,angularUncertaintyDeg:0.2,
+  returnType:'hit',measurementStatus:'valid',
+  scanId,scanPlaneId:'plane-0',scanOrdinal:12,scanSequenceIndex:index
+ }));
+ coverage.rayEvidence=[
+  ...makeScan('front-lidar','front-current',0),
+  ...makeScan('rear-lidar','rear-current',90)
+ ];
+ coverage.scanSynchronization={
+  status:'declared',clockDomainId:'smoke-fusion-clock',
+  timestampBasis:'unix-epoch-ms',
+  maxInterSensorSkewMs:25,maxInterPlaneSkewMs:15,
+  requiredPlanes:[
+   {sensorId:'front-lidar',scanPlaneId:'plane-0'},
+   {sensorId:'rear-lidar',scanPlaneId:'plane-0'}
+  ]
+ };
+ const frame={
+  frameId:'multi-sensor-sync-smoke-001',timestamp:now,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  coverage,objects:[]
+ };
+ const accepted=windowObject.TruckVisionSetPerceptionFrame(frame);
+ assert.equal(accepted.ok,true);
+ const diagnostics=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
+ const sampling=diagnostics.objectVisibility.lidarRayEvidence.scanSampling;
+ assert.equal(sampling.scanSynchronization.status,'inter-sensor-skew-exceeded');
+ assert.equal(sampling.routeBlocking,true);
+ assert.equal(accepted.routePreserved,false);
+ assert.match(elements.perceptionStatus.textContent,/синхронизация LiDAR\/слоёв: inter-sensor-skew-exceeded/);
+ assert.match(elements.perceptionStatus.textContent,/оценка маршрута заблокирована/);
+ await elements.planRoute.onclick();
+ assert.match(elements.routeAdvice.textContent,/Расчёт заблокирован/);
+ assert.match(elements.difficultyAdvice.textContent,/не подтверждена/);
+ assert.equal(simulator.workerCreations,0,'planner must not run when required LiDAR timestamps exceed the declared skew');
+});
+
+test('a change from synchronized to unsynchronized LiDAR data invalidates the previous scene signature',()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now});
+ const {windowObject}=simulator;
+ const coverage=completeCoverage(now);
+ const scanModel=id=>({
+  id,mode:'horizontal-sweep',coverageReference:'declared-horizontal-fov',
+  maxAngularGapDeg:30,minimumAngularSamples:5,angularDedupToleranceDeg:0.01,
+  rotationDirection:'increasing',maxScanDurationMs:500,maxInterPulseGapMs:100,
+  maxInterScanGapMs:100,maxScanAgeMs:200,minAngularVelocityDegPerSec:0.1,
+  maxAngularVelocityDegPerSec:10000,source:'measured',status:'declared'
+ });
+ coverage.sensorModels.find(model=>model.id==='front-lidar').scanModel=scanModel('front-scan-model');
+ coverage.sensorModels.find(model=>model.id==='rear-lidar').scanModel=scanModel('rear-scan-model');
+ coverage.scanSynchronization={
+  status:'declared',clockDomainId:'smoke-fusion-clock',
+  timestampBasis:'unix-epoch-ms',maxInterSensorSkewMs:25,maxInterPlaneSkewMs:15,
+  requiredPlanes:[
+   {sensorId:'front-lidar',scanPlaneId:'plane-0'},
+   {sensorId:'rear-lidar',scanPlaneId:'plane-0'}
+  ]
+ };
+ const makeFrame=(frameId,timestamp,rearOffset)=>({
+  frameId,timestamp,coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  coverage:{
+   ...coverage,
+   sensorModels:coverage.sensorModels.map(model=>({...model,timestamp})),
+   sectors:coverage.sectors.map(sector=>({...sector,timestamp})),
+   rayEvidence:[
+    ...[-50,-25,0,25,50].map((azimuthDeg,index)=>({
+     id:'front-'+frameId+'-'+index,pulseId:'front-'+frameId+'-pulse-'+index,
+     returnIndex:0,returnCount:1,sensorId:'front-lidar',timestamp:timestamp-40+index*10,
+     azimuthDeg,elevationDeg:0,rangeM:20,rangeUncertaintyM:0.05,angularUncertaintyDeg:0.2,
+     returnType:'hit',measurementStatus:'valid',scanId:'front-'+frameId,scanPlaneId:'plane-0',scanOrdinal:12,scanSequenceIndex:index
+    })),
+    ...[-50,-25,0,25,50].map((azimuthDeg,index)=>({
+     id:'rear-'+frameId+'-'+index,pulseId:'rear-'+frameId+'-pulse-'+index,
+     returnIndex:0,returnCount:1,sensorId:'rear-lidar',timestamp:timestamp-40+index*10-rearOffset,
+     azimuthDeg,elevationDeg:0,rangeM:20,rangeUncertaintyM:0.05,angularUncertaintyDeg:0.2,
+     returnType:'hit',measurementStatus:'valid',scanId:'rear-'+frameId,scanPlaneId:'plane-0',scanOrdinal:12,scanSequenceIndex:index
+    }))
+   ]
+  },objects:[]
+ });
+ const first=windowObject.TruckVisionSetPerceptionFrame(makeFrame('sync-ok',now,10));
+ assert.equal(first.ok,true);
+ const second=windowObject.TruckVisionSetPerceptionFrame(makeFrame('sync-bad',now+10,90));
+ assert.equal(second.ok,true);
+ assert.equal(second.sceneUnchanged,false);
+ assert.equal(second.updateAction,'coverage-or-obstacle-map-changed-route-invalidated');
+ assert.equal(second.routePreserved,false);
+ const diagnostics=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
+ assert.equal(diagnostics.objectVisibility.lidarRayEvidence.scanSampling.routeBlocking,true);
+});
