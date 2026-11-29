@@ -211,8 +211,9 @@
      const endpointX=sensorPosition.x+ray.rangeM*direction[0];
      const endpointY=sensorPosition.y+ray.rangeM*direction[1];
      const endpointRadius=Math.hypot(endpointX,endpointY);
-     const beam=sensor.beamModel;
-     const combinedHorizontalHalfAngleDeg=ray.angularUncertaintyDeg+sensor.extrinsics.orientationUncertaintyDeg+beam.horizontalFullAngleDeg/2;
+     const beam=sensor.beamModel||{};
+     const beamHalfAngleDeg=finite(beam.horizontalFullAngleDeg)?beam.horizontalFullAngleDeg/2:0;
+     const combinedHorizontalHalfAngleDeg=ray.angularUncertaintyDeg+sensor.extrinsics.orientationUncertaintyDeg+beamHalfAngleDeg;
      const combinedHorizontalHalfAngleRad=Math.min(89,combinedHorizontalHalfAngleDeg)*Math.PI/180;
      const upperRange=ray.rangeM+ray.rangeUncertaintyM;
      const endpointUncertainty=sensor.extrinsics.positionUncertaintyM+ray.rangeUncertaintyM+
