@@ -300,14 +300,14 @@ test('large angular gaps inside a declared scan are reported instead of interpol
 });
 
 test('full-circle scan sampling checks the wraparound gap across minus and plus 180 degrees',()=>{
- const f=declareScanModel(frame(),{maxAngularGapDeg:90,minimumAngularSamples:4});
+ const f=declareScanModel(frame(),{maxAngularGapDeg:45,minimumAngularSamples:8});
  f.coverage.sensorModels[0].fieldOfView.horizontalDeg=360;
- f.coverage.rayEvidence=scanRays(f,[-135,-45,45,135]);
+ f.coverage.rayEvidence=scanRays(f,[-157.5,-112.5,-67.5,-22.5,22.5,67.5,112.5,157.5]);
  assert.deepEqual(perception.validateFrame(f),[]);
  const scan=perception.assessLidarRayEvidence(f).scanSampling.scans[0];
  assert.equal(scan.fullCircle,true);
  assert.equal(scan.status,'within-declared-angular-spacing');
- assert.equal(scan.maxAngularGapDegObserved,90);
+ assert.equal(scan.maxAngularGapDegObserved,45);
  assert.ok(scan.largestGap.wraps);
 });
 
