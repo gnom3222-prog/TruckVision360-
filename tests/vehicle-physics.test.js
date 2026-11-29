@@ -262,6 +262,24 @@ test('three-axle scrub exposure requires a planner step distance and an RK4-cons
  assert.ok(plannerPath.totalAbsoluteLateralTravel>0);
 });
 
+test('three-axle scrub exposure withholds the full-route total when only a prefix reconstructs',()=>{
+ const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
+ let q={x:0,y:0,psi:0,psiT:0};
+ const path=[{...q,gear:1,steer:0.18,stepDistance:0}];
+ q=physics.rk4(q,0.7,0.18,0.1,p);
+ path.push({...q,gear:1,steer:0.18,stepDistance:0.07});
+ q=physics.rk4(q,0.7,0.18,0.1,p);
+ path.push({...q,gear:1,steer:0.18});
+ const result=physics.trailerAxleScrubExposure(path,p,0.7);
+ assert.equal(result.integratedExposureComplete,false);
+ assert.equal(result.segmentsWithKinematicEstimate,1);
+ assert.equal(result.segmentsWithoutKinematicEstimate,1);
+ assert.equal(result.segmentsMissingStepDistance,1);
+ assert.equal(result.totalAbsoluteLateralTravel,null);
+ assert.equal(result.cumulativeAbsoluteLateralTravelByAxle,null);
+ assert.ok(result.partialTotalAbsoluteLateralTravel>0);
+});
+
 test('three-axle scrub exposure rejects inconsistent step distances and withholds mismatched RK4 totals',()=>{
  const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
  const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0.18,stepDistance:0};
