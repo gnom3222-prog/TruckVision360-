@@ -2091,14 +2091,21 @@ test('bounded suspension envelope contains sampled feasible rigid-plane poses ac
   trailerAxle1Track:2.11,trailerAxle1TrackUncertainty:0.025,
   trailerAxle2Track:2.10,trailerAxle2TrackUncertainty:0.02,
   trailerAxle3Track:2.12,trailerAxle3TrackUncertainty:0.03,
+  cabOffset:2.1,cabFront:1.35,cabRear:0.9,cabWidth:2.25,
+  mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8,
+  footprintUncertainty:0.02,
   suspensionTravel
  };
  const q={x:4.2,y:-3.1,psi:0.37,psiT:-0.22};
  assert.deepEqual(physics.validateSuspensionTravel(suspensionTravel,p),[]);
+ const bodyPolygons=physics.vehiclePolygons(q,p);
+ const tractorPolygons=[
+  {name:'tractor body',polygon:bodyPolygons[0]},
+  {name:'cab',polygon:bodyPolygons[1]},
+  ...physics.mirrorPolygons(q,p).map(mirror=>({name:mirror.name,polygon:mirror.polygon}))
+ ];
  for(const vehiclePart of ['tractor','trailer']){
-  const polygon=physics.vehiclePolygons(q,p)[vehiclePart==='tractor'?0:2];
-  const range=physics.suspensionTravelDisplacementRange(polygon,q,p,vehiclePart);
-  assert.equal(range.status,'bounded-rigid-plane-support-envelope');
+  const envelopes=vehiclePart==='tractor'?tractorPolygons:[{name:'trailer body',polygon:bodyPolygons[2]}];
   const origin=vehiclePart==='tractor'?q:physics.axlePoint(q,p);
   const heading=vehiclePart==='tractor'?q.psi:q.psiT;
   const c=Math.cos(heading),s=Math.sin(heading);
@@ -2137,13 +2144,17 @@ test('bounded suspension envelope contains sampled feasible rigid-plane poses ac
       vehiclePart+' support '+support.key+'.'+side+' sampled above its declared rebound interval');
     }
    }
-   for(const worldPoint of polygon){
-    const dx=worldPoint.x-origin.x,dy=worldPoint.y-origin.y;
-    const localX=dx*c+dy*s;
-    const localY=-dx*s+dy*c;
-    const displacement=heave+pitch*(localX-xCenter)+roll*localY;
-    assert.ok(displacement>=range.min-1e-10&&displacement<=range.max+1e-10,
-     vehiclePart+' body-corner displacement escaped the calculated suspension envelope');
+   for(const envelope of envelopes){
+    const range=physics.suspensionTravelDisplacementRange(envelope.polygon,q,p,vehiclePart);
+    assert.equal(range.status,'bounded-rigid-plane-support-envelope',envelope.name);
+    for(const worldPoint of envelope.polygon){
+     const dx=worldPoint.x-origin.x,dy=worldPoint.y-origin.y;
+     const localX=dx*c+dy*s;
+     const localY=-dx*s+dy*c;
+     const displacement=heave+pitch*(localX-xCenter)+roll*localY;
+     assert.ok(displacement>=range.min-1e-10&&displacement<=range.max+1e-10,
+      vehiclePart+' '+envelope.name+' corner displacement escaped the calculated suspension envelope');
+    }
    }
   }
  }
