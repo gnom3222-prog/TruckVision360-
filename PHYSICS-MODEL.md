@@ -1374,10 +1374,10 @@ This validation prevents an incomplete route record from being presented as a st
 
 PWA v274 uses `articulated-planner.js?v=20261130-15`, `truckvision.js?v=20261130-40`, `planner-worker.js?v=20261130-19`, and Service Worker cache `truckvision360-v274`.
 
-## PWA v275 — проверка полноты параметрических сценариев до совместного replay
+## PWA v276 — проверка полноты параметрических сценариев до совместного replay
 
 Planner Worker теперь считает геометрические сценарии пригодными для совместной проверки только если одновременно выполняются все условия: `scenarioCount === testedScenarioCount`, массив `completedScenarios` содержит ровно это количество конечных записей, `kinematicParameterUncertaintyIncluded === true`, а статус параметрической чувствительности явно сообщает об успешном полном endpoint- или pairwise-покрытии. Плановое и завершённое количества выводятся отдельно.
 
 При несовпадении количества, неполном массиве, неизвестном статусе или отсутствии маркера включённой кинематической неопределённости joint geometry × initial-pose replay не запускается и остаётся `not-evaluated`; это не может быть представлено как устойчивая рекомендация. Защита проверяет согласованность доказательств между планировщиком и Worker, но не увеличивает математическое покрытие: endpoint/covering-array и однофакторные midpoint-сценарии остаются конечной выборкой, а не непрерывной границей.
 
-PWA v275 использует `truckvision.js?v=20261130-41`, `planner-worker.js?v=20261130-20` и Service Worker cache `truckvision360-v275`.
+PWA v276 использует `truckvision.js?v=20261130-42`, `planner-worker.js?v=20261130-21` и Service Worker cache `truckvision360-v276`.
