@@ -2634,3 +2634,30 @@ test('wheel footprint helper does not silently use zero steering when the state 
   x:0,y:0,psi:0,psiT:0,steer:0,steerKnown:false
  },p),/явно задан и подтверждён/);
 });
+
+ 
+test('vehicle collision parts use a circumscribed front-tire envelope when steering is unknown',()=>{
+ const p={
+  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
+  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
+  tractorFrontOverhang:4.0,tractorRearOverhang:1.0,tractorBodyWidth:2.3,
+  tractorFrontTrack:2.05,tireLength:0.72,tireWidth:0.44
+ };
+ const unknown={x:0,y:0,psi:0,psiT:0,steer:0,steerKnown:false};
+ const groups=physics.vehicleCollisionParts(unknown,p);
+ assert.equal(groups[0].steeringOrientationStatus,'unknown-circumscribed-envelope');
+ const front=groups[0].components.find(component=>component.name==='левое переднее колесо тягача');
+ assert.ok(front);
+ assert.equal(front.steeringOrientationKnown,false);
+ assert.equal(front.steeringOrientationModel,'orientation-independent-circumscribed-envelope');
+ assert.equal(front.polygon.length,16);
+ const radius=Math.max(...front.polygon.map(point=>Math.hypot(point.x-front.center.x,point.y-front.center.y)));
+ const source=physics.wheelFootprints({...unknown,steerKnown:true},p,0)
+  .find(wheel=>wheel.name==='левое переднее колесо тягача');
+ const sourceRadius=Math.max(...source.polygon.map(point=>Math.hypot(point.x-source.center.x,point.y-source.center.y)));
+ assert.ok(radius>=sourceRadius/Math.cos(Math.PI/16)-1e-9);
+ const confirmed=physics.vehicleCollisionParts({...unknown,steerKnown:true},p);
+ assert.equal(confirmed[0].steeringOrientationStatus,'confirmed-state-steering');
+ const explicit=physics.vehicleCollisionParts(unknown,p,0.2);
+ assert.equal(explicit[0].steeringOrientationStatus,'explicit-steering-override');
+});
