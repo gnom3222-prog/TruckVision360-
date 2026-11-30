@@ -3803,3 +3803,72 @@ test('initial-pose recommendation comparison fails closed when a candidate lacks
  assert.equal(result.ok,false);
  assert.equal(result.reason,'candidate-pose-evidence-incomplete');
 });
+
+test('articulation exposure bounds between route nodes with a two-endpoint Lipschitz envelope',()=>{
+ const p={...params};
+ let seed=0x71a2c3d4;
+ const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ for(let index=0;index<80;index++){
+  const psi=(random()*2-1)*Math.PI;
+  const beta=(random()*2-1)*1.2;
+  const gear=random()<0.5?-1:1;
+  const steer=(random()*2-1)*0.55;
+  const distance=0.05+random()*0.8;
+  const start={x:0,y:0,psi,psiT:psi-beta,gear,steer,stepDistance:0};
+  const end=physics.rk4(start,gear*0.7,steer,distance/0.7,p);
+  const route=[start,{...end,gear,steer,stepDistance:distance}];
+  const result=planner.articulationExposure(route,{params:p});
+  assert.equal(result.articulationUpperBoundComplete,true,JSON.stringify(result));
+  assert.equal(result.articulationUpperBoundStatus,'bounded-per-segment-lipschitz');
+  assert.equal(result.segmentsWithBound,1);
+  assert.equal(result.segmentsWithoutBound,0);
+  assert.equal(result.continuousPeakVerified,false);
+  let sample={...start};
+  let densePeak=Math.abs(Math.atan2(Math.sin(sample.psi-sample.psiT),Math.cos(sample.psi-sample.psiT)));
+  for(let step=1;step<=80;step++){
+   sample=physics.rk4(sample,gear*0.7,steer,distance/80/0.7,p);
+   densePeak=Math.max(densePeak,Math.abs(Math.atan2(Math.sin(sample.psi-sample.psiT),Math.cos(sample.psi-sample.psiT))));
+  }
+  assert.ok(result.conservativeUpperBoundRadians+1e-8>=densePeak,
+   JSON.stringify({index,distance,steer,densePeak,bound:result.conservativeUpperBoundRadians}));
+ }
+});
+
+test('articulation upper bound is withheld when route distance or control metadata is incomplete',()=>{
+ const start={x:0,y:0,psi:0,psiT:-0.3,gear:1,steer:0.1,stepDistance:0};
+ const end=physics.rk4(start,0.7,0.1,0.2/0.7,params);
+ const noDistance=planner.articulationExposure([
+  start,{...end,gear:1,steer:0.1}
+ ],{params});
+ assert.equal(noDistance.articulationUpperBoundComplete,false);
+ assert.equal(noDistance.conservativeUpperBoundDegrees,null);
+ assert.equal(noDistance.articulationUpperBoundStatus,'incomplete');
+ assert.ok(noDistance.boundFailureReasons.some(reason=>reason.includes('missing-integration-stepDistance')));
+ const noControl=planner.articulationExposure([
+  start,{...end,stepDistance:0.2}
+ ],{params});
+ assert.equal(noControl.articulationUpperBoundComplete,false);
+ assert.equal(noControl.conservativeUpperBoundRadians,null);
+ assert.ok(noControl.boundFailureReasons.some(reason=>reason.includes('missing-segment-control-metadata')));
+});
+
+test('articulation upper bound rejects endpoint changes that exceed the model rate bound',()=>{
+ const result=planner.articulationExposure([
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:0.05,y:0,psi:0.8,psiT:0,gear:1,steer:0,stepDistance:0.05}
+ ],{params});
+ assert.equal(result.articulationUpperBoundComplete,false);
+ assert.equal(result.conservativeUpperBoundDegrees,null);
+ assert.ok(result.boundFailureReasons.some(reason=>reason.includes('endpoint-angle-change-exceeds-model-rate-bound')));
+});
+
+test('articulation exposure keeps the legacy discrete result when no physical parameters are supplied',()=>{
+ const result=planner.articulationExposure([
+  {x:0,y:0,psi:0,psiT:0},
+  {x:0.2,y:0,psi:0.1,psiT:0}
+ ]);
+ assert.equal(result.samplingMethod,'discrete-route-states');
+ assert.equal(result.articulationUpperBoundRequested,false);
+ assert.equal(result.articulationUpperBoundStatus,'not-requested');
+ assert.equal(result.conservativeUpperBoundRadians,null);
+});
