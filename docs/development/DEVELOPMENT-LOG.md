@@ -242,3 +242,7 @@ PWA v284 заменяет промежуточную v283: `truckvision.js?v=202
 - `0486a204f4fd97c1b9aefb2d25a9138d8d4713bd` — iPhone checklist v284.
 
 Полные GitHub Actions для окончательного head ещё не запущены. После создания PR необходимо дождаться обоих полных CI; до этого изменения не объединять. Реальные iPhone Safari и физический автопоезд не испытаны. `voice.js` и `camera-measure.js` не менялись.
+
+## 2026-11-30 — PWA v285: обновить cache-bust после исправления preview
+
+После успешной публикации Preview на промежуточном head `9c2361d` был исправлен дублированный фрагмент строки route advice в `truckvision.js` (commit `698373e309c0fcb8ac04ebcae7e63a0dd634e4c4`). Поскольку Preview v284 уже был доступен, сохранение прежних URL могло оставить у повторно посещавшего Preview браузера старый файл в том же Service Worker cache. Поэтому обновлены app URL и cache name: `truckvision.js?v=20261130-49`, `truckvision360-v285`. Согласованы `index.html`, `sw.js`, PWA smoke test и iPhone checklist. Preview v284 был успешен; Preview v285 и полные CI для нового head ожидаются.
