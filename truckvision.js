@@ -67,6 +67,8 @@ const cfg={
  suspensionTravel:null,
  cabMountVerticalTravel:null,
  mirrorVerticalDeflection:null,
+ cabMountHorizontalMotion:null,
+ mirrorHorizontalDeflection:null,
  verticalObstacles:[],
  trailerMass:30000,
  mu:0.7,
@@ -539,10 +541,10 @@ function readSettings(){
    candidate[key]=!!(input&&input.checked);
    continue;
   }
-  if(['auxiliaryEnvelopes','vehicleVerticalProfiles','roadSurface','suspensionTravel','cabMountVerticalTravel','mirrorVerticalDeflection','verticalObstacles'].includes(key)){
+  if(['auxiliaryEnvelopes','vehicleVerticalProfiles','roadSurface','suspensionTravel','cabMountVerticalTravel','mirrorVerticalDeflection','cabMountHorizontalMotion','mirrorHorizontalDeflection','verticalObstacles'].includes(key)){
    const input=$(key);
    if(input){
-    const fallback=['roadSurface','suspensionTravel','cabMountVerticalTravel','mirrorVerticalDeflection'].includes(key)?'null':key==='vehicleVerticalProfiles'?'{}':'[]';
+    const fallback=['roadSurface','suspensionTravel','cabMountVerticalTravel','mirrorVerticalDeflection','cabMountHorizontalMotion','mirrorHorizontalDeflection'].includes(key)?'null':key==='vehicleVerticalProfiles'?'{}':'[]';
     try{candidate[key]=JSON.parse(String(input.value||fallback));}
     catch(error){return {ok:false,changed:false,errors:[key+': введите корректный JSON.']};}
    }
@@ -1313,6 +1315,10 @@ window.TruckVisionGetClearanceDiagnostics=()=>({
   cabMountVerticalTravelConfigured:!!cfg.cabMountVerticalTravel,
   mirrorVerticalDeflectionConfigured:!!cfg.mirrorVerticalDeflection
  },
+ horizontalClearance:{
+  cabMountHorizontalMotionConfigured:!!cfg.cabMountHorizontalMotion,
+  mirrorHorizontalDeflectionConfigured:!!cfg.mirrorHorizontalDeflection
+ },
  cameraObstacles:cameraObstacles.map(obstacle=>({
   name:obstacle.name,
   measuredWidth:obstacle.measuredWidth,
@@ -1903,6 +1909,12 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   if(cfg.mirrorOutboard>0&&verticalProfiles.mirror&&(!cfg.suspensionTravel||!cfg.cabMountVerticalTravel||!cfg.mirrorVerticalDeflection)){
    reasons.push('вертикальный зазор зеркал не подтверждён: требуются ход подвески шасси, ход крепления кабины и отдельные интервалы податливости левого/правого зеркал; используется только горизонтальная нижняя оценка');
   }
+  if(!cfg.cabMountHorizontalMotion){
+   reasons.push('горизонтальный зазор кабины не подтверждён: отсутствуют измеренные интервалы продольного/поперечного смещения и поворота относительно рамы; используется только номинальный контур');
+  }
+  if(cfg.mirrorOutboard>0&&!cfg.mirrorHorizontalDeflection){
+   reasons.push('горизонтальный зазор зеркал не подтверждён: требуются отдельные измеренные интервалы движения левого и правого кронштейнов относительно кабины');
+  }
  }
  if(reverseDistance>0)reasons.push('задний ход: '+reverseSegments+' участков, '+reverseDistance.toFixed(1)+' м');
  if(gearChanges)reasons.push('переключений передачи: '+gearChanges);
@@ -2166,7 +2178,7 @@ function runPlannerWorker(options,onProgress){
   };
   const cancel=reason=>finish(new Error(reason));
   try{
-   worker=new Worker('./planner-worker.js?v=20261130-11');
+   worker=new Worker('./planner-worker.js?v=20261130-17');
    plannerWorker=worker;
    plannerReject=cancel;
    timeout=setTimeout(()=>finish(new Error('Фоновый расчёт превысил 90 секунд и был остановлен. Попробуйте более близкую конечную точку.')),90000);

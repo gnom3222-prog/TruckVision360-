@@ -1612,6 +1612,23 @@ test('vehicle geometry calibration status accepts explicit bounds and checks ena
   tireLength:0.72,tireWidth:0.44,cabOffset:2.1,cabFront:1.35,cabRear:0.9,cabWidth:2.25,
   tractorFrontOverhang:5,tractorRearOverhang:1.2,tractorBodyWidth:2.55,
   mirrorOutboard:0,mirrorLongitudinal:3.0,mirrorLength:0.8,vehicleFootprintUncertainty:0.03,
+  cabMountHorizontalMotion:{
+   longitudinal:{min:-0.01,max:0.01,uncertainty:0.002},
+   lateral:{min:-0.01,max:0.01,uncertainty:0.002},
+   headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
+  },
+  mirrorHorizontalDeflection:{
+   left:{
+    longitudinal:{min:-0.01,max:0.01,uncertainty:0.003},
+    lateral:{min:-0.02,max:0.02,uncertainty:0.004},
+    headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
+   },
+   right:{
+    longitudinal:{min:-0.01,max:0.01,uncertainty:0.003},
+    lateral:{min:-0.02,max:0.02,uncertainty:0.004},
+    headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
+   }
+  },
   wheelbaseUncertainty:0.02,hitchOffsetUncertainty:0.02,kingpinAxlesUncertainty:0.05,
   trailerLengthUncertainty:0.03,trailerKingpinToFrontUncertainty:0.02,trailerWidthUncertainty:0.02,trailerAxleSpacingUncertainty:0.01,
   tractorSteeringTrackUncertainty:0.01,tractorFrontTrackUncertainty:0.01,tractorRearTrackUncertainty:0.01,
@@ -1997,10 +2014,28 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
   mirrorOutboard:0.35,mirrorOutboardUncertainty:0.02,
   mirrorLongitudinal:3.0,mirrorLongitudinalUncertainty:0.02,
   mirrorLength:0.8,mirrorLengthUncertainty:0.02,
+  cabMountHorizontalMotion:{
+   longitudinal:{min:-0.02,max:0.02,uncertainty:0.005},
+   lateral:{min:-0.02,max:0.02,uncertainty:0.005},
+   headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
+  },
+  mirrorHorizontalDeflection:{
+   left:{
+    longitudinal:{min:-0.01,max:0.01,uncertainty:0.003},
+    lateral:{min:-0.02,max:0.02,uncertainty:0.004},
+    headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
+   },
+   right:{
+    longitudinal:{min:-0.01,max:0.01,uncertainty:0.003},
+    lateral:{min:-0.02,max:0.02,uncertainty:0.004},
+    headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
+   }
+  },
   vehicleFootprintUncertainty:0.05,
   tractorFrontTrack:2.05,tractorFrontTrackUncertainty:0.02,
   tractorRearTrack:2.05,tractorRearTrackUncertainty:0.02,
-  trailerTrack:2.70,trailerTrackUncertainty:0.03
+  trailerTrack:2.70,trailerTrackUncertainty:0.03,
+  tractorSteeringTrack:2.12,tractorSteeringTrackUncertainty:0.02
  };
  const straight=physics.obstacleClearanceGeometryStatus(calibrated,[{steer:0}]);
  assert.equal(straight.status,'bounded-operator-inputs',JSON.stringify(straight));
@@ -2039,6 +2074,16 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  const mirrorStatus=physics.obstacleClearanceGeometryStatus(missingMirror,[{steer:0}]);
  assert.equal(mirrorStatus.status,'incomplete');
  assert.match(mirrorStatus.errors.join(' '),/mirrorOutboard/);
+ const missingCabMotion={...calibrated};
+ delete missingCabMotion.cabMountHorizontalMotion;
+ const cabMotionStatus=physics.obstacleClearanceGeometryStatus(missingCabMotion,[{steer:0}]);
+ assert.equal(cabMotionStatus.status,'incomplete');
+ assert.match(cabMotionStatus.errors.join(' '),/cabMountHorizontalMotion/);
+ const missingMirrorMotion={...calibrated};
+ delete missingMirrorMotion.mirrorHorizontalDeflection;
+ const mirrorMotionStatus=physics.obstacleClearanceGeometryStatus(missingMirrorMotion,[{steer:0}]);
+ assert.equal(mirrorMotionStatus.status,'incomplete');
+ assert.match(mirrorMotionStatus.errors.join(' '),/mirrorHorizontalDeflection/);
  const individualTrailerGroups={
   ...calibrated,
   trailerAxle1TireGroupWidth:0.82,trailerAxle1TireGroupWidthUncertainty:0.02,
@@ -2053,6 +2098,7 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  },[{steer:0.2}]);
  assert.equal(turning.status,'bounded-operator-inputs',JSON.stringify(turning));
  const unboundedTurning={...calibrated,tractorSteeringTrack:2.12};
+ delete unboundedTurning.tractorSteeringTrackUncertainty;
  const turningStatus=physics.obstacleClearanceGeometryStatus(unboundedTurning,[{steer:0.2}]);
  assert.equal(turningStatus.status,'incomplete');
  assert.match(turningStatus.errors.join(' '),/tractorSteeringTrackUncertainty/);
@@ -2186,6 +2232,193 @@ test('bounded suspension envelope contains sampled feasible rigid-plane poses ac
       vehiclePart+' '+envelope.name+' corner displacement escaped the calculated suspension envelope');
     }
    }
+  }
+ }
+});
+
+function horizontalMotionAxis(min,max,uncertainty=0.005){
+ return {min,max,uncertainty};
+}
+function cabHorizontalMotionConfig(){
+ return {
+  longitudinal:horizontalMotionAxis(-0.02,0.03),
+  lateral:horizontalMotionAxis(-0.015,0.02),
+  headingDeg:horizontalMotionAxis(-0.8,1.1,0.1)
+ };
+}
+function mirrorHorizontalMotionConfig(longitudinal,lateral,headingDeg){
+ return {longitudinal,lateral,headingDeg};
+}
+
+test('continuous horizontal rigid-component envelope contains sampled translations and yaw rotations',()=>{
+ const origin={x:3.2,y:-1.4};
+ const heading=0.37;
+ const c=Math.cos(heading),s=Math.sin(heading);
+ const toWorld=(x,y)=>({x:origin.x+x*c-y*s,y:origin.y+x*s+y*c});
+ const localPolygon=[{x:1.1,y:0.7},{x:-0.9,y:0.7},{x:-0.9,y:-0.6},{x:1.1,y:-0.6}];
+ const polygon=localPolygon.map(point=>toWorld(point.x,point.y));
+ const config={
+  longitudinal:horizontalMotionAxis(-0.03,0.04,0.006),
+  lateral:horizontalMotionAxis(-0.02,0.025,0.004),
+  headingDeg:horizontalMotionAxis(-1.2,1.7,0.15)
+ };
+ const result=physics.horizontalMotionEnvelope(polygon,origin,heading,config,'test component');
+ assert.equal(result.status,'bounded-rigid-component-motion-envelope');
+ assert.equal(result.model,'continuous-yaw-extrema-local-axis-aligned-bound');
+ const envelopeLocal=result.polygon.map(point=>{
+  const dx=point.x-origin.x,dy=point.y-origin.y;
+  return {x:dx*c+dy*s,y:-dx*s+dy*c};
+ });
+ const bounds={
+  minX:Math.min(...envelopeLocal.map(point=>point.x)),
+  maxX:Math.max(...envelopeLocal.map(point=>point.x)),
+  minY:Math.min(...envelopeLocal.map(point=>point.y)),
+  maxY:Math.max(...envelopeLocal.map(point=>point.y))
+ };
+ const angleMin=(config.headingDeg.min-config.headingDeg.uncertainty)*Math.PI/180;
+ const angleMax=(config.headingDeg.max+config.headingDeg.uncertainty)*Math.PI/180;
+ const dxValues=[config.longitudinal.min-config.longitudinal.uncertainty,config.longitudinal.max+config.longitudinal.uncertainty];
+ const dyValues=[config.lateral.min-config.lateral.uncertainty,config.lateral.max+config.lateral.uncertainty];
+ for(let step=0;step<=400;step++){
+  const angle=angleMin+(angleMax-angleMin)*step/400;
+  const ca=Math.cos(angle),sa=Math.sin(angle);
+  for(const point of localPolygon){
+   const rotated={x:point.x*ca-point.y*sa,y:point.x*sa+point.y*ca};
+   for(const dx of dxValues)for(const dy of dyValues){
+    const x=rotated.x+dx,y=rotated.y+dy;
+    assert.ok(x>=bounds.minX-1e-10&&x<=bounds.maxX+1e-10,
+     'sampled longitudinal vertex escaped the continuous-yaw envelope');
+    assert.ok(y>=bounds.minY-1e-10&&y<=bounds.maxY+1e-10,
+     'sampled lateral vertex escaped the continuous-yaw envelope');
+   }
+  }
+ }
+});
+
+test('cab and left/right mirrors use independent composed horizontal motion bounds',()=>{
+ const q={x:0,y:0,psi:0.31,psiT:-0.12};
+ const cabMotion=cabHorizontalMotionConfig();
+ const mirrorMotion={
+  left:mirrorHorizontalMotionConfig(
+   horizontalMotionAxis(-0.01,0.02,0.003),
+   horizontalMotionAxis(-0.03,0.01,0.004),
+   horizontalMotionAxis(-1.5,0.5,0.1)
+  ),
+  right:mirrorHorizontalMotionConfig(
+   horizontalMotionAxis(-0.02,0.01,0.003),
+   horizontalMotionAxis(-0.01,0.04,0.004),
+   horizontalMotionAxis(-0.4,1.2,0.1)
+  )
+ };
+ const p={
+  ...suspensionGeometryParams,
+  mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8,
+  cabMountHorizontalMotion:cabMotion,
+  mirrorHorizontalDeflection:mirrorMotion
+ };
+ const parts=physics.vehicleCollisionParts(q,p,0,true);
+ const cab=parts[1].components.find(component=>component.name==='кабина');
+ const mirrors=parts[1].components.filter(component=>component.name.includes('зеркало'));
+ const nominalCab=physics.vehiclePolygons(q,p)[1];
+ assert.equal(cab.horizontalMotionStatus,'bounded-rigid-component-motion-envelope');
+ assert.equal(mirrors.length,2);
+ assert.ok(mirrors.every(mirror=>mirror.horizontalMotionStatus==='bounded-composed-cab-and-mirror-motion-envelope'));
+ const width=polygon=>{
+  const c=Math.cos(q.psi),s=Math.sin(q.psi);
+  const lateral=polygon.map(point=>-point.x*s+point.y*c);
+  return Math.max(...lateral)-Math.min(...lateral);
+ };
+ assert.ok(width(cab.polygon)>width(nominalCab));
+ assert.notDeepEqual(mirrors[0].polygon,mirrors[1].polygon,
+  'left and right mirror mount intervals must remain independent');
+});
+
+test('horizontal cab and mirror motion bounds are validated and missing bounds remain unassessed',()=>{
+ const cab=cabHorizontalMotionConfig();
+ assert.deepEqual(physics.validateCabMirrorHorizontalMotion({cabMountHorizontalMotion:cab}),[]);
+ const invalid={...cab,headingDeg:horizontalMotionAxis(4,-4,0.1)};
+ assert.ok(physics.validateCabMirrorHorizontalMotion({cabMountHorizontalMotion:invalid})
+  .some(error=>error.includes('headingDeg')));
+ const incompleteMirrors={
+  cabMountHorizontalMotion:cab,
+  mirrorHorizontalDeflection:{left:cab}
+ };
+ assert.ok(physics.validateCabMirrorHorizontalMotion(incompleteMirrors)
+  .some(error=>error.includes('mirrorHorizontalDeflection.right')));
+ const q={x:0,y:0,psi:0,psiT:0};
+ const p={...suspensionGeometryParams,mirrorOutboard:0.45,mirrorLongitudinal:3,mirrorLength:0.8};
+ const parts=physics.vehicleCollisionParts(q,p,0,true);
+ const cabPart=parts[1].components.find(component=>component.name==='кабина');
+ const mirrors=parts[1].components.filter(component=>component.name.includes('зеркало'));
+ assert.equal(cabPart.horizontalMotionStatus,'not-assessed');
+ assert.ok(mirrors.every(mirror=>mirror.horizontalMotionStatus==='not-assessed'));
+ const calibration=physics.vehicleGeometryCalibrationStatus(p);
+ assert.ok(calibration.missingBounds.some(item=>item.parameter==='cabMountHorizontalMotion'));
+ assert.ok(calibration.missingBounds.some(item=>item.parameter==='mirrorHorizontalDeflection'));
+});
+
+test('composed mirror-local then cab-mount envelopes contain nested rigid transforms',()=>{
+ const q={x:0.4,y:-0.7,psi:0.31,psiT:-0.12};
+ const cabOffset=2.1,cabWidth=2.25,outboard=0.45,mirrorLongitudinal=3.0,mirrorLength=0.8;
+ const cabMotion=cabHorizontalMotionConfig();
+ const mirrorMotion=mirrorHorizontalMotionConfig(
+  horizontalMotionAxis(-0.01,0.02,0.003),
+  horizontalMotionAxis(-0.03,0.01,0.004),
+  horizontalMotionAxis(-1.5,0.5,0.1)
+ );
+ const p={
+  ...suspensionGeometryParams,cabOffset,cabWidth,mirrorOutboard:outboard,
+  mirrorLongitudinal,mirrorLength,
+  cabMountHorizontalMotion:cabMotion,
+  mirrorHorizontalDeflection:{left:mirrorMotion,right:mirrorMotion}
+ };
+ const envelope=physics.mirrorPolygons(q,p)[0].polygon;
+ const c=Math.cos(q.psi),s=Math.sin(q.psi);
+ const cabReference={x:q.x+cabOffset*c,y:q.y+cabOffset*s};
+ const envelopeLocal=envelope.map(point=>{
+  const dx=point.x-cabReference.x,dy=point.y-cabReference.y;
+  return {x:dx*c+dy*s,y:-dx*s+dy*c};
+ });
+ const bounds={
+  minX:Math.min(...envelopeLocal.map(point=>point.x)),
+  maxX:Math.max(...envelopeLocal.map(point=>point.x)),
+  minY:Math.min(...envelopeLocal.map(point=>point.y)),
+  maxY:Math.max(...envelopeLocal.map(point=>point.y))
+ };
+ const mirrorCenter={x:mirrorLongitudinal-cabOffset,y:cabWidth/2+outboard/2};
+ const basePolygon=[
+  {x:mirrorCenter.x+mirrorLength/2,y:mirrorCenter.y+outboard/2},
+  {x:mirrorCenter.x-mirrorLength/2,y:mirrorCenter.y+outboard/2},
+  {x:mirrorCenter.x-mirrorLength/2,y:mirrorCenter.y-outboard/2},
+  {x:mirrorCenter.x+mirrorLength/2,y:mirrorCenter.y-outboard/2}
+ ];
+ const interval=(config,key)=>[
+  config[key].min-config[key].uncertainty,
+  config[key].max+config[key].uncertainty
+ ];
+ const cabDx=interval(cabMotion,'longitudinal'),cabDy=interval(cabMotion,'lateral');
+ const mirrorDx=interval(mirrorMotion,'longitudinal'),mirrorDy=interval(mirrorMotion,'lateral');
+ const cabAngle=interval(cabMotion,'headingDeg').map(value=>value*Math.PI/180);
+ const mirrorAngle=interval(mirrorMotion,'headingDeg').map(value=>value*Math.PI/180);
+ for(let ci=0;ci<=10;ci++){
+  const thetaCab=cabAngle[0]+(cabAngle[1]-cabAngle[0])*ci/10;
+  const cc=Math.cos(thetaCab),cs=Math.sin(thetaCab);
+  for(let mi=0;mi<=10;mi++){
+   const thetaMirror=mirrorAngle[0]+(mirrorAngle[1]-mirrorAngle[0])*mi/10;
+   const mc=Math.cos(thetaMirror),ms=Math.sin(thetaMirror);
+   for(const dcx of cabDx)for(const dcy of cabDy)
+    for(const dmx of mirrorDx)for(const dmy of mirrorDy)
+     for(const point of basePolygon){
+      const rx=point.x-mirrorCenter.x,ry=point.y-mirrorCenter.y;
+      const mirrorX=mirrorCenter.x+dmx+rx*mc-ry*ms;
+      const mirrorY=mirrorCenter.y+dmy+rx*ms+ry*mc;
+      const x=dcx+mirrorX*cc-mirrorY*cs;
+      const y=dcy+mirrorX*cs+mirrorY*cc;
+      assert.ok(x>=bounds.minX-1e-9&&x<=bounds.maxX+1e-9,
+       'nested longitudinal mirror/cab transform escaped the envelope');
+      assert.ok(y>=bounds.minY-1e-9&&y<=bounds.maxY+1e-9,
+       'nested lateral mirror/cab transform escaped the envelope');
+     }
   }
  }
 });

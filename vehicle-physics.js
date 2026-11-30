@@ -429,6 +429,49 @@
   return errors;
  }
 
+ function validateHorizontalMotionInterval(config,label,minLimit,maxLimit,maxUncertainty){
+  const errors=[];
+  const prefix=label+': ';
+  if(!config||typeof config!=='object'||Array.isArray(config))return [prefix+'ожидается объект min/max/uncertainty.'];
+  for(const key of ['min','max','uncertainty']){
+   if(!Number.isFinite(config[key]))errors.push(prefix+key+' должен быть конечным числом.');
+  }
+  if(Number.isFinite(config.min)&&(config.min<minLimit||config.min>maxLimit))errors.push(prefix+'min должен находиться в диапазоне '+minLimit+'…'+maxLimit+'.');
+  if(Number.isFinite(config.max)&&(config.max<minLimit||config.max>maxLimit))errors.push(prefix+'max должен находиться в диапазоне '+minLimit+'…'+maxLimit+'.');
+  if(Number.isFinite(config.min)&&Number.isFinite(config.max)&&config.min>config.max)errors.push(prefix+'min не может превышать max.');
+  if(Number.isFinite(config.uncertainty)&&(config.uncertainty<0.001||config.uncertainty>maxUncertainty))errors.push(prefix+'uncertainty должна быть положительной и не превышать '+maxUncertainty+'.');
+  return errors;
+ }
+
+ function validateHorizontalMotionComponent(config,label){
+  if(!config||typeof config!=='object'||Array.isArray(config))return [label+': задайте продольный, поперечный и угловой интервалы.'];
+  const errors=[];
+  errors.push(...validateHorizontalMotionInterval(config.longitudinal,label+'.longitudinal',-1,1,0.5));
+  errors.push(...validateHorizontalMotionInterval(config.lateral,label+'.lateral',-1,1,0.5));
+  errors.push(...validateHorizontalMotionInterval(config.headingDeg,label+'.headingDeg',-15,15,5));
+  return errors;
+ }
+
+ function validateCabMirrorHorizontalMotion(params){
+  const errors=[];
+  if(!params||typeof params!=='object'||Array.isArray(params))return errors;
+  if(params.cabMountHorizontalMotion!==undefined&&params.cabMountHorizontalMotion!==null){
+   errors.push(...validateHorizontalMotionComponent(params.cabMountHorizontalMotion,'cabMountHorizontalMotion'));
+  }
+  if(params.mirrorHorizontalDeflection!==undefined&&params.mirrorHorizontalDeflection!==null){
+   const config=params.mirrorHorizontalDeflection;
+   if(!config||typeof config!=='object'||Array.isArray(config)){
+    errors.push('mirrorHorizontalDeflection должен содержать отдельные интервалы left и right.');
+   }else{
+    for(const side of ['left','right']){
+     if(config[side]===undefined)errors.push('mirrorHorizontalDeflection.'+side+' должен быть задан отдельно.');
+     else errors.push(...validateHorizontalMotionComponent(config[side],'mirrorHorizontalDeflection.'+side));
+    }
+   }
+  }
+  return errors;
+ }
+
  function verticalRangeFromProfile(profile,extraMargin=0){
   if(!profile||!Number.isFinite(profile.zMin)||!Number.isFinite(profile.zMax)||profile.zMax<=profile.zMin)return null;
   const margin=profile.uncertaintyMargin;
@@ -888,6 +931,12 @@
   if(mirrorProfile&&!params?.mirrorVerticalDeflection){
    missingBounds.push({parameter:'mirrorVerticalDeflection',uncertainty:'mirrorVerticalDeflection.left/right.uncertainty',label:'отдельная вертикальная податливость левого и правого зеркал'});
   }
+  if(!params?.cabMountHorizontalMotion){
+   missingBounds.push({parameter:'cabMountHorizontalMotion',uncertainty:'cabMountHorizontalMotion.longitudinal/lateral/headingDeg',label:'горизонтальное смещение и поворот кабины относительно рамы'});
+  }
+  if(params&&params.mirrorOutboard>0&&!params?.mirrorHorizontalDeflection){
+   missingBounds.push({parameter:'mirrorHorizontalDeflection',uncertainty:'mirrorHorizontalDeflection.left/right',label:'горизонтальное смещение и поворот левого/правого зеркальных кронштейнов'});
+  }
   if(params&&params.tractorRearTireCenterSpacing>0){
    check('tractorRearTireCenterSpacing','tractorRearTireCenterSpacingUncertainty','расстояние между центрами сдвоенных шин тягача');
   }else if(params&&params.tractorRearTireGroupWidth>0){
@@ -1273,6 +1322,7 @@
   errors.push(...validateRoadSurface(params.roadSurface));
   errors.push(...validateSuspensionTravel(params.suspensionTravel,params));
   errors.push(...validateCabMirrorVerticalMotion(params));
+  errors.push(...validateCabMirrorHorizontalMotion(params));
   return errors;
  }
 
@@ -1355,6 +1405,68 @@
   ];
  }
 
+ function polygonCentroid(polygon){
+  if(!Array.isArray(polygon)||polygon.length<3)return null;
+  const sum=polygon.reduce((acc,point)=>({x:acc.x+point.x,y:acc.y+point.y}),{x:0,y:0});
+  return {x:sum.x/polygon.length,y:sum.y/polygon.length};
+ }
+
+ // Conservative continuous-yaw envelope. Vertex extrema are evaluated at interval
+ // endpoints and analytic derivative roots, then enclosed by a local AABB.
+ function horizontalMotionEnvelope(polygon,origin,nominalHeading,config,label='horizontal motion'){
+  if(config===undefined||config===null)return {polygon,status:'not-assessed',model:'nominal-static-polygon-only'};
+  const errors=validateHorizontalMotionComponent(config,label);
+  if(errors.length)throw new Error('Некорректная горизонтальная оболочка: '+errors.join(' '));
+  if(!Array.isArray(polygon)||polygon.length<3||!origin||
+     ![origin.x,origin.y,nominalHeading].every(Number.isFinite)){
+   return {polygon,status:'not-assessed',model:'invalid-base-geometry'};
+  }
+  const c=Math.cos(nominalHeading),s=Math.sin(nominalHeading);
+  const local=polygon.map(point=>{
+   const dx=point.x-origin.x,dy=point.y-origin.y;
+   return {x:dx*c+dy*s,y:-dx*s+dy*c};
+  });
+  const longitudinalMin=config.longitudinal.min-config.longitudinal.uncertainty;
+  const longitudinalMax=config.longitudinal.max+config.longitudinal.uncertainty;
+  const lateralMin=config.lateral.min-config.lateral.uncertainty;
+  const lateralMax=config.lateral.max+config.lateral.uncertainty;
+  const headingMin=(config.headingDeg.min-config.headingDeg.uncertainty)*Math.PI/180;
+  const headingMax=(config.headingDeg.max+config.headingDeg.uncertainty)*Math.PI/180;
+  const angles=[headingMin,headingMax];
+  const addCriticalAngles=base=>{
+   for(let k=-2;k<=2;k++){
+    const angle=base+k*Math.PI;
+    if(angle>headingMin+1e-12&&angle<headingMax-1e-12)angles.push(angle);
+   }
+  };
+  local.forEach(point=>{
+   addCriticalAngles(Math.atan2(-point.y,point.x));
+   addCriticalAngles(Math.atan2(point.x,point.y));
+  });
+  const uniqueAngles=[...new Set(angles)];
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  local.forEach(point=>uniqueAngles.forEach(angle=>{
+   const ca=Math.cos(angle),sa=Math.sin(angle);
+   const x=point.x*ca-point.y*sa;
+   const y=point.x*sa+point.y*ca;
+   minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+   minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+  }));
+  minX+=longitudinalMin;maxX+=longitudinalMax;
+  minY+=lateralMin;maxY+=lateralMax;
+  const toWorld=(x,y)=>({x:origin.x+x*c-y*s,y:origin.y+x*s+y*c});
+  return {
+   polygon:[toWorld(maxX,maxY),toWorld(minX,maxY),toWorld(minX,minY),toWorld(maxX,minY)],
+   status:'bounded-rigid-component-motion-envelope',
+   model:'continuous-yaw-extrema-local-axis-aligned-bound',
+   bounds:{
+    longitudinal:{min:longitudinalMin,max:longitudinalMax},
+    lateral:{min:lateralMin,max:lateralMax},
+    headingDeg:{min:headingMin*180/Math.PI,max:headingMax*180/Math.PI}
+   }
+  };
+ }
+
  function polygonOutsideEnvelope(poly,origin,angle,front,rear,width){
   const c=Math.cos(angle),s=Math.sin(angle),halfWidth=width/2;
   return poly.some(point=>{
@@ -1392,17 +1504,38 @@
   const outboard=params.mirrorOutboard??0;
   if(!Number.isFinite(outboard)||outboard<=0)return [];
   const cabWidth=params.cabWidth??2.25;
+  const cabOffset=params.cabOffset??2.1;
   const longitudinal=params.mirrorLongitudinal??3.0;
   const length=params.mirrorLength??0.8;
   const uncertainty=Number.isFinite(params.footprintUncertainty)?params.footprintUncertainty:0;
+  const cabMountReference=localPoint(q,q.psi,cabOffset);
   return [1,-1].map((side,index)=>{
    const center=localPoint(q,q.psi,longitudinal,side*(cabWidth/2+outboard/2));
-   const polygon=bodyCorners(center,q.psi,length/2+uncertainty,-length/2-uncertainty,outboard+2*uncertainty);
+   let polygon=bodyCorners(center,q.psi,length/2+uncertainty,-length/2-uncertainty,outboard+2*uncertainty);
    const sideKey=index===0?'left':'right';
+   let horizontalMotionStatus='not-assessed';
+   let horizontalMotionModel='nominal-static-polygon-only';
+   const mirrorConfig=params.mirrorHorizontalDeflection&&params.mirrorHorizontalDeflection[sideKey];
+   if(mirrorConfig){
+    const mirrorEnvelope=horizontalMotionEnvelope(polygon,center,q.psi,mirrorConfig,'mirrorHorizontalDeflection.'+sideKey);
+    polygon=mirrorEnvelope.polygon;
+    horizontalMotionStatus='partial-mirror-motion-only';
+    horizontalMotionModel=mirrorEnvelope.model;
+   }
+   if(params.cabMountHorizontalMotion){
+    const cabEnvelope=horizontalMotionEnvelope(polygon,cabMountReference,q.psi,params.cabMountHorizontalMotion,'cabMountHorizontalMotion');
+    polygon=cabEnvelope.polygon;
+    horizontalMotionStatus=mirrorConfig?
+     'bounded-composed-cab-and-mirror-motion-envelope':'partial-cab-motion-only';
+    horizontalMotionModel=mirrorConfig?
+     'sequential-local-bounds-mirror-then-cab':cabEnvelope.model;
+   }
    return {
     name:index===0?'левое зеркало':'правое зеркало',
     sideKey,
     polygon,
+    horizontalMotionStatus,
+    horizontalMotionModel,
     verticalRange:applyCabAndMirrorVerticalMotion(vehicleVerticalRange(params,'mirror'),polygon,q,params,sideKey)
    };
   });
@@ -1471,6 +1604,9 @@
    throw new Error('Угол поворота колёс для проверки столкновений некорректен.');
   }
   const bodies=vehiclePolygons(q,params);
+  const cabMountReference=localPoint(q,q.psi,params.cabOffset??2.1);
+  const cabHorizontal=horizontalMotionEnvelope(bodies[1],cabMountReference,q.psi,params.cabMountHorizontalMotion,'cabMountHorizontalMotion');
+  const cabPolygon=cabHorizontal.polygon;
   const mirrors=mirrorPolygons(q,params);
   const wheels=buildWheelFootprints(q,params,steer);
   const auxiliary=auxiliaryEnvelopePolygons(q,params,true);
@@ -1503,7 +1639,7 @@
    ))
   );
   const tractorBodyRange=applySuspensionTravelToVerticalRange(vehicleVerticalRange(params,'tractor-body'),bodies[0],q,params,'tractor');
-  const tractorCabRange=applyCabAndMirrorVerticalMotion(vehicleVerticalRange(params,'tractor-cab'),bodies[1],q,params);
+  const tractorCabRange=applyCabAndMirrorVerticalMotion(vehicleVerticalRange(params,'tractor-cab'),cabPolygon,q,params);
   const trailerBodyRange=applySuspensionTravelToVerticalRange(vehicleVerticalRange(params,'trailer-body'),bodies[2],q,params,'trailer');
   return [
    {vehiclePart:'тягач',bodyIndex:0,components:[
@@ -1512,7 +1648,11 @@
     ...tractorAuxiliaryComponents.map(component=>({name:component.name,polygon:component.polygon,componentType:component.componentType,verticalRange:component.verticalRange}))
    ]},
    {vehiclePart:'кабина',bodyIndex:1,components:[
-    {name:'кабина',polygon:bodies[1],verticalRange:tractorCabRange},
+    {
+     name:'кабина',polygon:cabPolygon,verticalRange:tractorCabRange,
+     horizontalMotionStatus:cabHorizontal.status,horizontalMotionModel:cabHorizontal.model,
+     horizontalMotionBounds:cabHorizontal.bounds||null
+    },
     ...mirrors
    ]},
    {vehiclePart:'полуприцеп',bodyIndex:2,components:[
@@ -2423,5 +2563,5 @@
   };
  }
 
- return Object.freeze({norm,VEHICLE_PARAMETER_LIMITS,VEHICLE_PARAMETER_UNCERTAINTY_MAP,vehicleParameterBoundsFromUncertainties,wheelClearanceGeometryStatus,obstacleClearanceGeometryStatus,VEHICLE_VERTICAL_PROFILE_KEYS,vehicleGeometryCalibrationStatus,validateRoadSurface,roadSurfaceElevationRange,verticalRangeOnRoadSurface,validateSuspensionTravel,suspensionTravelStatus,suspensionTravelDisplacementRange,validateVehicleParams,validateTireGroupWidthUncertainty,validateAuxiliaryEnvelopes,validateVehicleVerticalProfiles,verticalRangeFromProfile,vehicleVerticalRange,auxiliaryEnvelopePolygons,trailerAxleTireGroupWidths,trailerAxleTireCenterSpacings,trailerAxleSpacings,trailerAxleSpacingUncertaintyInfo,trailerAxleTracks,trailerAxleOffsets,derivative,rk4,hitchPoint,axlePoint,tractorAxlePoints,trailerAxlePoints,frontWheelSteerAngles,wheelFootprints,trailerAxleDiagnostics,trailerAxleScrubExposure,trailerWheelTrajectoryDiagnostics,wheelTireTrajectoryDiagnostics,vehiclePolygons,mirrorPolygons,vehicleCollisionParts});
+ return Object.freeze({norm,VEHICLE_PARAMETER_LIMITS,VEHICLE_PARAMETER_UNCERTAINTY_MAP,vehicleParameterBoundsFromUncertainties,wheelClearanceGeometryStatus,obstacleClearanceGeometryStatus,VEHICLE_VERTICAL_PROFILE_KEYS,vehicleGeometryCalibrationStatus,validateRoadSurface,roadSurfaceElevationRange,verticalRangeOnRoadSurface,validateSuspensionTravel,suspensionTravelStatus,suspensionTravelDisplacementRange,validateVehicleParams,validateTireGroupWidthUncertainty,validateAuxiliaryEnvelopes,validateVehicleVerticalProfiles,validateCabMirrorHorizontalMotion,horizontalMotionEnvelope,verticalRangeFromProfile,vehicleVerticalRange,auxiliaryEnvelopePolygons,trailerAxleTireGroupWidths,trailerAxleTireCenterSpacings,trailerAxleSpacings,trailerAxleSpacingUncertaintyInfo,trailerAxleTracks,trailerAxleOffsets,derivative,rk4,hitchPoint,axlePoint,tractorAxlePoints,trailerAxlePoints,frontWheelSteerAngles,wheelFootprints,trailerAxleDiagnostics,trailerAxleScrubExposure,trailerWheelTrajectoryDiagnostics,wheelTireTrajectoryDiagnostics,vehiclePolygons,mirrorPolygons,vehicleCollisionParts});
 });
