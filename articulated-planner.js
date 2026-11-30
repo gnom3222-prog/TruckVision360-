@@ -822,13 +822,14 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const largestEigenvalue=0.5*(column1+column2+Math.hypot(column1-column2,2*cross));
   return Math.sqrt(Math.max(0,largestEigenvalue));
  }
- function wheelCenterDisplacementRatePerMeter(wheel,p,previousState,currentState){
-  if(!Number.isFinite(previousState.steer)||!Number.isFinite(currentState.steer)||
-     previousState.steerKnown===false||currentState.steerKnown===false){
-   throw new Error('Steering must be explicitly known to bound wheel-center displacement.');
+ function wheelCenterDisplacementRatePerMeter(wheel,p,previousState,currentState,segmentSteer){
+  const previousSteer=previousState.steerKnown===false||!Number.isFinite(previousState.steer)?
+   segmentSteer:previousState.steer;
+  const currentSteer=currentState.steerKnown===false||!Number.isFinite(currentState.steer)?
+   segmentSteer:currentState.steer;
+  if(!Number.isFinite(previousSteer)||!Number.isFinite(currentSteer)){
+   throw new Error('Steering must be explicitly known for the moving segment to bound wheel-center displacement.');
   }
-  const previousSteer=previousState.steer;
-  const currentSteer=currentState.steer;
   const maxAbsSteer=Math.max(Math.abs(previousSteer),Math.abs(currentSteer));
   const curvature=Math.abs(Math.tan(maxAbsSteer)/p.wheelbase);
   const sideSign=wheel.side==='left'?1:-1;
@@ -922,6 +923,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const baselineIntermediateSampleFractions=[0.25,0.5,0.75];
   const endpointTolerance={position:1e-5,heading:1e-6};
   const segmentDiagnostics=[];
+  let initialSteeringOrientationUnknown=false;
   const stateGearKnown=state=>state.gearKnown!==false&&(state.gear===1||state.gear===-1);
   const stateSteerKnown=state=>state.steerKnown!==false&&Number.isFinite(state.steer)&&Math.abs(state.steer)<Math.PI/2;
   const snapshot=state=>({
@@ -944,14 +946,17 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    }
    const gearKnown=stateGearKnown(state);
    const steerKnown=stateSteerKnown(state);
-   if(!steerKnown){
+   if(!steerKnown&&index>0){
     throw new Error('Route state '+index+' has unknown steering; per-wheel footprint orientation cannot be assessed.');
    }
+   if(index===0&&!steerKnown)initialSteeringOrientationUnknown=true;
    if(index>0&&!gearKnown){
     throw new Error('Route state '+index+' has unknown gear; per-wheel trajectory direction cannot be assessed.');
    }
    const gear=gearKnown?state.gear:null;
-   const steer=state.steer;
+   // At an unknown initial steering pose, use a neutral geometry only to obtain wheel centers.
+   // Its oriented tire polygons are excluded; the orientation-independent circumscribed envelope is used instead.
+   const steer=steerKnown?state.steer:0;
    let segmentStartDistance=distanceAlongRoute,stepDistance=null;
    if(index>0){
     stepDistance=state.stepDistance;
@@ -980,7 +985,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      footprintWidth/2+uncertainty
     );
     const envelope=wheelEnvelopePolygon(wheel.center,tireRadius);
-    const wheelVerticalRange=adjustVerticalRangeToRoadSurface(wheel.verticalRange,wheel.polygon,p);
+    const wheelVerticalRange=adjustVerticalRangeToRoadSurface(wheel.verticalRange,steerKnown?wheel.polygon:envelope,p);
     const envelopeVerticalRange=adjustVerticalRangeToRoadSurface(wheel.verticalRange,envelope,p);
     let envelopeDistance=Infinity,envelopeObstacle=null,envelopeVerticalStatus=null,envelopeVerticalGap=null,envelopeRoadSurfaceStatus=null;
     let polygonDistance=Infinity,polygonObstacle=null,polygonVerticalStatus=null,polygonVerticalGap=null,polygonRoadSurfaceStatus=null;
@@ -992,11 +997,13 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
       envelopeVerticalStatus=envelopeMeasure.verticalStatus;envelopeVerticalGap=envelopeMeasure.verticalGap;
       envelopeRoadSurfaceStatus=envelopeMeasure.roadSurfaceStatus;
      }
-     const polygonMeasure=distanceWithVertical(wheel.polygon,obstacle,wheelVerticalRange);
-     if(polygonMeasure.distance<polygonDistance){
-      polygonDistance=polygonMeasure.distance;polygonObstacle=obstacle.name;
-      polygonVerticalStatus=polygonMeasure.verticalStatus;polygonVerticalGap=polygonMeasure.verticalGap;
-      polygonRoadSurfaceStatus=polygonMeasure.roadSurfaceStatus;
+     if(steerKnown){
+      const polygonMeasure=distanceWithVertical(wheel.polygon,obstacle,wheelVerticalRange);
+      if(polygonMeasure.distance<polygonDistance){
+       polygonDistance=polygonMeasure.distance;polygonObstacle=obstacle.name;
+       polygonVerticalStatus=polygonMeasure.verticalStatus;polygonVerticalGap=polygonMeasure.verticalGap;
+       polygonRoadSurfaceStatus=polygonMeasure.roadSurfaceStatus;
+      }
      }
     }
     let record=records.get(wheel.name);
@@ -1010,10 +1017,12 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
       minimumSampledEnvelopeClearance:Infinity,minimumSampledEnvelopeDetail:null,
       minimumIntermediatePolygonClearance:Infinity,minimumIntermediatePolygonDetail:null,
       minimumIntermediateEnvelopeClearance:Infinity,minimumIntermediateEnvelopeDetail:null,
+      polygonOrientationUnverifiedSamples:0,
       minimumClearanceLowerBound:Infinity,limitingDetail:null
      };
      records.set(wheel.name,record);
     }
+    if(!steerKnown)record.polygonOrientationUnverifiedSamples++;
     if(polygonDistance<record.minimumSampledPolygonClearance){
      record.minimumSampledPolygonClearance=polygonDistance;
      record.minimumSampledPolygonDetail=Number.isFinite(polygonDistance)?{
@@ -1059,7 +1068,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
       const previous=previousByName.get(current.wheel.name);
       if(!previous)throw new Error('Wheel identity changed between adjacent route states.');
       if(!Number.isFinite(previous.envelopeDistance))continue;
-      const rate=wheelCenterDisplacementRatePerMeter(current.wheel,p,previousState,state)*roadSurfaceSpatialRateScale(p);
+      const rate=wheelCenterDisplacementRatePerMeter(current.wheel,p,previousState,state,segmentSteer)*roadSurfaceSpatialRateScale(p);
       const lowerBound=previous.envelopeDistance-rate*stepDistance;
       const record=records.get(current.wheel.name);
       if(lowerBound<record.minimumClearanceLowerBound){
@@ -1137,7 +1146,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
       for(const current of currentChecks){
        const previous=previousByName.get(current.wheel.name);
        if(!previous)throw new Error('Wheel identity changed between adjacent route states.');
-       const rate=wheelCenterDisplacementRatePerMeter(current.wheel,p,previousState,state)*roadSurfaceSpatialRateScale(p);
+       const rate=wheelCenterDisplacementRatePerMeter(current.wheel,p,previousState,state,segmentSteer)*roadSurfaceSpatialRateScale(p);
        if(!Number.isFinite(rate)||rate<0)throw new Error('Wheel displacement-rate bound is invalid.');
        ratesByWheel.set(current.wheel.name,rate);
        maxWheelRate=Math.max(maxWheelRate,rate);
@@ -1322,13 +1331,15 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   return {
    statesAnalyzed:states.length,segmentsAnalyzed:Math.max(0,states.length-1),
    distanceAlongRoute,wheels,limitingWheel,verticalUnverifiedChecks,verticalEvaluatedChecks,
+   initialSteeringOrientationUnknown,
    axleSpacingUncertaintyStatus,
    axleSpacingUncertaintyByAxle,
    wheelTrackCalibration,
    minimumClearanceLowerBoundCompleteForAxleSpacing:axleSpacingUncertaintyStatus==='complete',
-   minimumClearanceLowerBoundScope:axleSpacingUncertaintyStatus==='complete'?
+   minimumClearanceLowerBoundScope:(axleSpacingUncertaintyStatus==='complete'?
     'includes entered adjacent axle-spacing bounds; other vehicle, pose, obstacle and model uncertainties remain separate':
-    'conditional on nominal outer-axle positions; missing adjacent axle-spacing bounds are not included',
+    'conditional on nominal outer-axle positions; missing adjacent axle-spacing bounds are not included')+
+    (initialSteeringOrientationUnknown?'; initial tire orientation was unknown and its stationary footprint used an orientation-independent circumscribed envelope':'') ,
    roadSurfaceStatus:prepared.some(obstacle=>obstacle.hasVerticalDefinition)?
     (prepared.some(obstacle=>obstacle.hasVerticalDefinition&&obstacle.verticalRange)?
      'configured-planar-surface-with-bounds':'road-surface-unverified-horizontal-only'):'not-used',
