@@ -120,12 +120,14 @@ function validGateMeasurementProvenance(){
  return {
   schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
   recordedAt:'2026-11-28T20:00:04.000Z',
+   coplanarity:{confirmed:true,source:'operator-checkbox',referenceAndTargetSamePlane:true,visionVerified:false},
+   coplanarity:{confirmed:true,source:'operator-checkbox',referenceAndTargetSamePlane:true,visionVerified:false},
   camera:{requestedFacingMode:'environment',reportedFacingMode:'environment',videoWidth:1920,videoHeight:1080,deviceLabelPresent:false},
   reference:{referenceWidth:0.297,referenceHeight:0.210,sigmaPixels:2,sigmaReference:0.002},
   samples:[1,2,3].map(index=>({
    frameId:index,capturedAt:'2026-11-28T20:00:0'+index+'.000Z',videoTimeSeconds:index,
    frameWidth:1920,frameHeight:1080,width:3.8+(index-2)*0.002,height:4.1+(index-2)*0.002,
-   sigmaWidth:0.01,sigmaHeight:0.01
+   sigmaWidth:0.01,sigmaHeight:0.01,coplanarityConfirmed:true
   })),
   measurement:{
    width:3.802,height:4.102,sigmaWidth:0.01,sigmaHeight:0.01,
@@ -162,7 +164,7 @@ function validCameraObstacleMeasurementProvenance({measurement,readings,repeatab
    ...reading,frameId:index+1,capturedAt:'2026-11-28T20:00:0'+(index+1)+'.000Z',
    videoTimeSeconds:index+1,frameWidth:1920,frameHeight:1080,
    referenceWidth:reference.referenceWidth,referenceHeight:reference.referenceHeight,
-   sigmaPixels:reference.sigmaPixels,sigmaReference:reference.sigmaReference
+   sigmaPixels:reference.sigmaPixels,sigmaReference:reference.sigmaReference,coplanarityConfirmed:true
   })),
   measurement:{
    width:measurement.width,height:measurement.height,
@@ -870,7 +872,9 @@ test('camera obstacle registration records three-frame provenance with explicit 
  assert.equal(records[0].metadata.samples.length,3);
  assert.equal(records[0].metadata.mapRegistration.positionSource,'operator-manual');
  assert.equal(records[0].metadata.verticalMeasurement.source,'manual-independent-measurement');
- assert.equal(records[0].metadata.imagesStored,false);
+ assert.equal(records[0].metadata.coplanarity.confirmed,true);
+  assert.equal(records[0].metadata.coplanarity.visionVerified,false);
+  assert.equal(records[0].metadata.imagesStored,false);
  assert.equal(records[0].metadata.deviceIdentifiersStored,false);
  assert.equal(windowObject.TruckVisionClearCameraObstacles(),true);
  assert.equal(windowObject.TruckVisionAddCameraObstacle(measurement,anchor,heading,name,poseUncertainty,repeatability,verticalMeasurement),true);
@@ -901,6 +905,9 @@ test('camera obstacle registration rejects inconsistent provenance without addin
   datum:'local-road-surface',source:'manual-independent-measurement',confirmed:true
  };
  const mutations=[
+  provenance=>{provenance.coplanarity.confirmed=false;},
+  provenance=>{delete provenance.coplanarity;},
+  provenance=>{provenance.samples[0].coplanarityConfirmed=false;},
   provenance=>{provenance.samples[1].capturedAt=provenance.samples[0].capturedAt;},
   provenance=>{provenance.samples[2].frameWidth=1280;},
   provenance=>{provenance.repeatability.meanWidth+=0.1;},
@@ -999,6 +1006,9 @@ test('camera gate provenance rejects inconsistent timestamps, frame dimensions, 
   clearHeight:4.1,heightUncertaintyBound:0.12,measurementProvenance:provenance
  });
  const cases=[
+  provenance=>{provenance.coplanarity.confirmed=false;},
+  provenance=>{delete provenance.coplanarity;},
+  provenance=>{provenance.samples[0].coplanarityConfirmed=false;},
   provenance=>{provenance.samples[1].capturedAt=provenance.samples[0].capturedAt;},
   provenance=>{provenance.samples[2].frameWidth=1280;},
   provenance=>{provenance.repeatability.meanWidth+=0.1;},
