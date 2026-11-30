@@ -1481,3 +1481,32 @@ The circumscribed front-tire envelope is a conservative static-pose geometry for
 The initial state returned by the planner now preserves unknown gear and steering as `null` with `gearKnown: false` and `steerKnown: false`, instead of retaining placeholder numbers. `articulationExposure()` also reports the peak state's gear and steering only when their state metadata is known; it no longer labels an unknown initial gear as forward or an unknown initial steering angle as zero. The articulation angle itself remains calculable from tractor and trailer headings, because it does not depend on gear or steering.
 
 PWA v290 uses `articulated-planner.js?v=20261130-18`, `planner-worker.js?v=20261130-27`, `vehicle-physics.js?v=20261130-26`, `truckvision.js?v=20261130-51`, and Service Worker cache `truckvision360-v290`. Page, worker imports, app worker URL and Service Worker precache are aligned. Tests assert that unknown initial control metadata remains unknown in articulation peak snapshots. This does not add steering dynamics or prove a continuous articulation bound.
+
+
+## PWA v291 — строгая проверка передачи при оценке и виртуальном воспроизведении
+
+`nextGearTransitionBoundary()` больше не трактует неизвестную текущую передачу или неизвестную передачу будущего узла как движение вперёд. Для таких входов возвращается явный результат `invalid` с причиной и индексом узла; виртуальное воспроизведение останавливается, а не предполагает отсутствие переключения.
+
+`scoreCandidateRoute()` проверяет каждый движущийся узел на конечную подтверждённую передачу (+1/−1) и конечный подтверждённый угол руля в допустимом диапазоне. При неполных управляющих данных возвращается `status: 'not-evaluated'`; фиктивная стоимость маршрута не вычисляется. `planAlternatives()` исключает такую кандидатуру и блокирует рекомендацию, если управляющие данные неполны хотя бы у одного из четырёх ограниченных первых действий.
+
+Виртуальное воспроизведение запускается только после проверки всех движущихся узлов. При каждом обновлении дополнительно проверяется текущий узел и его управляющие данные; проверка повторяется и перед возобновлением паузы. Неизвестная передача в будущем сегменте приводит к остановке. В неактивном состоянии `routePlayback.currentGear` равен `null`.
+
+PWA v291 использует `articulated-planner.js?v=20261130-19`, `truckvision.js?v=20261130-52`, `planner-worker.js?v=20261130-28` и Service Worker cache `truckvision360-v291`. HTML, Worker imports, URL Planner Worker, precache и smoke assertions синхронизированы.
+
+Эти проверки подтверждают полноту метаданных виртуального маршрута, но не измеряют фактическое положение селектора КПП, включение сцепления или время переключения на Volvo FH. Стоимость маршрута остаётся эвристической, а виртуальное воспроизведение не управляет реальным автомобилем.
+
+## PWA v292 — steering-change cost requires a known previous angle
+
+The search node no longer seeds its previous steering command with an assumed zero. Its initial gear and steering metadata are copied from the validated initial-pose snapshot; unknown values remain `null`. The heuristic steering-change penalty is charged only when the previous steering angle is finite and known. The absolute steering-command magnitude penalty remains, so an unknown initial angle does not make a larger steering command free.
+
+This changes route-search preference only. It does not estimate steering actuator effort, steering-wheel torque, rack dynamics, tire force, or driver workload. If the initial angle is unknown, the first command is not counted as a measured steering transition.
+
+PWA v292 uses `articulated-planner.js?v=20261130-20`, `truckvision.js?v=20261130-53`, `planner-worker.js?v=20261130-29`, and Service Worker cache `truckvision360-v292`. Page, Planner Worker import, application Worker URL, precache, and smoke assertions are aligned.
+
+## PWA v293 — preserve unknown initial controls during pose-uncertainty replay
+
+`analyzeInitialPoseUncertainty()` no longer substitutes forward gear and zero steering at the first route state. The initial snapshot keeps `gear:null` and/or `steer:null` when the corresponding metadata is unknown; moving route states still require confirmed gear and steering. The fixed-control replay passes these initial-known flags into body and per-wheel clearance analysis, allowing the orientation-independent stationary front-tire envelope and explicit initial gear/steering selection diagnostics to remain active in all 17 pose scenarios.
+
+This is a fixed-control replay of sampled initial-pose corners, not a continuous uncertainty proof or a replanning result. It does not cover kinematic parameter, tire, hitch, suspension, sensor, or integration uncertainty beyond the separately configured bounds.
+
+PWA v293 uses `articulated-planner.js?v=20261130-21`, `truckvision.js?v=20261130-54`, `planner-worker.js?v=20261130-30`, and Service Worker cache `truckvision360-v293`.

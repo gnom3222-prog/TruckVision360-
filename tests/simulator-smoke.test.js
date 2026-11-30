@@ -1746,13 +1746,21 @@ test('route metrics still counts a measured in-route forward-to-reverse gear cha
 
 test('virtual playback stops at the last waypoint before a gear change and requires explicit confirmation',()=>{
  const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
- const start=source.indexOf('const nextGearTransition=planner.nextGearTransitionBoundary');
+ const updateStart=source.indexOf('function updateRoutePlayback(){');
+ const start=source.indexOf('const nextGearTransition=planner.nextGearTransitionBoundary',updateStart);
  const end=source.indexOf('let nearest=Infinity',start);
- assert.ok(start>=0&&end>start);
+ assert.ok(updateStart>=0&&start>updateStart&&end>start);
+ const preflight=source.slice(updateStart,start);
+ assert.match(preflight,/routePlayback.currentGear!==1&&routePlayback.currentGear!==-1/,
+  'unknown playback gear must be rejected before transition-boundary analysis');
  const block=source.slice(start,end);
  assert.match(block,/shiftBoundaryIndex/);
  assert.match(block,/index<shiftBoundaryIndex/);
  assert.match(block,/const gear=routePlayback\.currentGear/);
+ assert.match(block,/nextGearTransition&&nextGearTransition.invalid/);
+ assert.match(block,/const controlState=plannedRoute\[index\]/);
+ assert.match(block,/controlState\.gear!==routePlayback\.currentGear/);
+ assert.match(block,/controlState\.steerKnown===false/);
  const stopCheck=block.indexOf('if(Math.abs(speed)>0.02)');
  const hold=block.indexOf('routePlayback.awaitingGearConfirmation=true');
  assert.ok(stopCheck>=0&&hold>stopCheck);
@@ -1775,6 +1783,13 @@ test('virtual playback stops at the last waypoint before a gear change and requi
  assert.ok(pauseStart>=0&&pauseEnd>pauseStart);
  assert.match(source.slice(pauseStart,pauseEnd),/routePlayback.awaitingGearConfirmation/);
  const startHandler=source.slice(source.indexOf("$('routeStart').onclick"),pauseStart);
+ assert.match(startHandler,/invalidControlIndex/);
+ assert.match(startHandler,/sample\.gearKnown===false/);
+ assert.match(startHandler,/sample\.steerKnown===false/);
+ assert.match(startHandler,/currentGear:initialPlaybackGear/);
+ const controlValidationIndex=startHandler.indexOf('const invalidControlIndex');
+ const resumeIndex=startHandler.indexOf('if(routePlayback.active&&routePlayback.paused)');
+ assert.ok(controlValidationIndex>=0&&resumeIndex>controlValidationIndex,'route controls must be revalidated before playback resume');
  assert.match(startHandler,/routePlayback.awaitingGearConfirmation/);
 });
 
@@ -2062,7 +2077,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v290 preserves unknown controls in collision and articulation diagnostics',()=>{
+test('PWA v293 preserves control metadata and aligns planner resources',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2071,10 +2086,10 @@ test('PWA v290 preserves unknown controls in collision and articulation diagnost
  const plannerWorker=fs.readFileSync(path.join(root,'planner-worker.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  assert.match(index,/vehicle-physics\.js\?v=20261130-26/);
- assert.match(index,/articulated-planner\.js\?v=20261130-18/);
+ assert.match(index,/articulated-planner\.js\?v=20261130-21/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-26/);
- assert.match(plannerWorker,/articulated-planner\.js\?v=20261130-18/);
- assert.match(index,/truckvision\.js\?v=20261130-51/);
+ assert.match(plannerWorker,/articulated-planner\.js\?v=20261130-21/);
+ assert.match(index,/truckvision\.js\?v=20261130-54/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261130-11/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
@@ -2082,7 +2097,7 @@ test('PWA v290 preserves unknown controls in collision and articulation diagnost
  assert.match(index,/id="cameraGateIndependentCheckConfirmed"/);
  assert.match(index,/id="cameraObstacleIndependentCheckConfirmed"/);
  assert.match(index,/сверены отдельно рулеткой или лазерным дальномером/);
- assert.match(app,/planner-worker\.js\?v=20261130-27/);
+ assert.match(app,/planner-worker\.js\?v=20261130-30/);
  assert.match(app,/wheelTrackSegmentsMissingControlMetadata/);
  assert.match(app,/частично не определена: передача отсутствует в/);
  assert.match(app,/передача и\/или угол руля отсутствуют в/);
@@ -2116,13 +2131,13 @@ test('PWA v290 preserves unknown controls in collision and articulation diagnost
  assert.match(app,/steer:null,steerKnown:false/);
  assert.equal(app.includes('path[0]?.gear||1'),false);
  assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v290'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v293'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-26/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-51/);
- assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261130-18/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-54/);
+ assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261130-21/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-11/);
- assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-27/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-30/);
 });
 
 test('cab and mirror vertical-motion bounds are explicit PWA settings',()=>{

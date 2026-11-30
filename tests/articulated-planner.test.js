@@ -2868,6 +2868,31 @@ test('planner marks the initial transmission and steering inputs as unknown unti
  assert.equal(result.states[0].steerKnown,false);
 });
 
+test('planner does not charge a steering change from an unknown initial angle',()=>{
+ const target={x:0,y:0,psi:0,psiT:0};
+ for(let index=0;index<12;index++)Object.assign(target,physics.rk4(target,0.7,0.12,0.05/0.7,params));
+ const goal={x:target.x,y:target.y,heading:target.psi};
+ const planFrom=start=>planner.plan({
+  start,goal,params,obstacles:[],integrate,maxExpansions:500,
+  positionTolerance:0.001,headingTolerance:0.001,maxTerminalArticulation:0.5,
+  firstActionConstraint:{initialGear:1,firstTurn:'left'}
+ });
+ const unknown=planFrom({x:0,y:0,psi:0,psiT:0,gear:null,steer:0.12,
+  gearKnown:false,steerKnown:false});
+ const knownAligned=planFrom({x:0,y:0,psi:0,psiT:0,gear:null,steer:0.12,
+  gearKnown:false,steerKnown:true});
+ const knownNeutral=planFrom({x:0,y:0,psi:0,psiT:0,gear:null,steer:0,
+  gearKnown:false,steerKnown:true});
+ assert.equal(unknown.ok,true,JSON.stringify(unknown));
+ assert.equal(knownAligned.ok,true,JSON.stringify(knownAligned));
+ assert.equal(knownNeutral.ok,true,JSON.stringify(knownNeutral));
+ assert.equal(unknown.states[0].steer,null);
+ assert.equal(unknown.states[0].steerKnown,false);
+ assert.ok(Math.abs(unknown.length-0.6096)<1e-7,unknown.length);
+ assert.ok(Math.abs(knownAligned.length-unknown.length)<1e-7);
+ assert.ok(Math.abs(knownNeutral.length-(unknown.length+0.1))<1e-7);
+});
+
 test('per-wheel clearance treats the first reverse selection as an unknown initial control, not a measured gear change',()=>{
  const p={...params,footprintUncertainty:0.02};
  const start={
@@ -3026,6 +3051,49 @@ test('gear transition boundary is the last waypoint reached before the new gear 
  assert.equal(noFurtherShift,null);
  const initialReverse=[{gear:1},{gear:-1},{gear:-1}];
  assert.equal(planner.nextGearTransitionBoundary(initialReverse,1,-1),null);
+});
+ 
+test('gear transition boundary refuses unknown current and future gear metadata',()=>{
+ const states=[{gear:null},{gear:1},{gear:-1,gearKnown:false}];
+ assert.deepEqual(
+  planner.nextGearTransitionBoundary(states,1,null),
+  {invalid:true,reason:'unknown-current-gear',index:1}
+ );
+ assert.deepEqual(
+  planner.nextGearTransitionBoundary(states,1,1),
+  {invalid:true,reason:'unknown-route-gear',index:2}
+ );
+ const missing=[{gear:null},{gear:1},{}];
+ assert.deepEqual(
+  planner.nextGearTransitionBoundary(missing,1,1),
+  {invalid:true,reason:'unknown-route-gear',index:2}
+ );
+});
+
+test('candidate route scoring refuses missing or stale moving control metadata',()=>{
+ const initial={x:0,y:0,psi:0,psiT:0,gear:null,steer:null,
+  gearKnown:false,steerKnown:false,stepDistance:0};
+ const unknownGear={x:1,y:0,psi:0,psiT:0,gear:null,steer:0,
+  gearKnown:false,steerKnown:true,stepDistance:1};
+ const gearScore=planner.scoreCandidateRoute({
+  states:[initial,unknownGear],minimumClearanceLowerBound:1,requiredClearance:0.5
+ },params);
+ assert.equal(gearScore.status,'not-evaluated');
+ assert.equal(gearScore.reason,'unknown-gear');
+ assert.equal(gearScore.invalidStateIndex,1);
+ const unknownSteering={...unknownGear,gear:1,gearKnown:true,steer:0,steerKnown:false};
+ const steeringScore=planner.scoreCandidateRoute({
+  states:[initial,unknownSteering],minimumClearanceLowerBound:1,requiredClearance:0.5
+ },params);
+ assert.equal(steeringScore.status,'not-evaluated');
+ assert.equal(steeringScore.reason,'unknown-steering');
+ const valid={...unknownGear,gear:1,gearKnown:true,steer:0,steerKnown:true};
+ const validScore=planner.scoreCandidateRoute({
+  states:[initial,valid],minimumClearanceLowerBound:1,requiredClearance:0.5
+ },params);
+ assert.equal(validScore.status,'complete');
+ assert.equal(validScore.gearChanges,0);
+ assert.ok(Number.isFinite(validScore.cost));
 });
  
 test('per-axle trailer tire widths are used by individual clearance and swept bounds',()=>{
@@ -3731,6 +3799,60 @@ test('initial pose uncertainty replays the fixed route at nominal and all 16 ind
  assert.equal(result.recommendationOptimizationIncluded,false);
  assert.equal(result.clearanceFailures,0);
  assert.equal(result.goalFailures,0);
+});
+
+test('initial pose uncertainty replay preserves unknown initial gear and steering metadata',()=>{
+ const poseParams={
+  ...params,
+  trailerAxleSpacing12:1.3,trailerAxleSpacing23:1.3,
+  trailerAxleSpacing12Uncertainty:0.02,trailerAxleSpacing23Uncertainty:0.02
+ };
+ const states=[{
+  x:0,y:0,psi:0,psiT:0,gear:1,steer:0,
+  gearKnown:false,steerKnown:false,stepDistance:0
+ }];
+ let q={x:0,y:0,psi:0,psiT:0};
+ for(let index=0;index<4;index++){
+  q=physics.rk4(q,-0.7,0.12,0.05/0.7,poseParams);
+  states.push({...q,gear:-1,steer:0.12,gearKnown:true,steerKnown:true,stepDistance:0.05});
+ }
+ const result=planner.analyzeInitialPoseUncertainty(
+  states,[{x:50,y:50,w:0.2,h:0.2,name:'far pose replay obstacle'}],poseParams,
+  {positionX:0.02,positionY:0.02,tractorHeadingDeg:0.1,trailerHeadingDeg:0.1},
+  integrate,{minClearance:0.1}
+ );
+ assert.equal(result.ok,true,JSON.stringify(result));
+ assert.equal(result.scenariosEvaluated,17);
+ for(const scenario of result.scenarioResults){
+  assert.equal(scenario.initialGearKnown,false);
+  assert.equal(scenario.initialSteeringKnown,false);
+  assert.equal(scenario.wheelInitialSteeringOrientationUnknown,true);
+  assert.equal(scenario.segmentsWithInitialGearSelection,1);
+  assert.equal(scenario.segmentsWithInitialSteeringSelection,1);
+  assert.equal(scenario.wheelClearanceStatus,'complete');
+ }
+});
+
+test('initial pose uncertainty rejects unknown gear or steering in moving states',()=>{
+ const base=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:0.05,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0.05}
+ ];
+ const uncertainty={positionX:0.05,positionY:0.05,tractorHeadingDeg:0.5,trailerHeadingDeg:0.5};
+ const missingGear=planner.analyzeInitialPoseUncertainty([
+  base[0],{...base[1],gear:null,gearKnown:false}
+ ],[],params,uncertainty,integrate);
+ assert.equal(missingGear.ok,false);
+ assert.equal(missingGear.status,'invalid-route');
+ assert.equal(missingGear.reason,'invalid-route-state');
+ assert.match(missingGear.error,/unknown or invalid gear/);
+ const missingSteering=planner.analyzeInitialPoseUncertainty([
+  base[0],{...base[1],steer:null,steerKnown:false}
+ ],[],params,uncertainty,integrate);
+ assert.equal(missingSteering.ok,false);
+ assert.equal(missingSteering.status,'invalid-route');
+ assert.equal(missingSteering.reason,'invalid-route-state');
+ assert.match(missingSteering.error,/unknown or invalid steering/);
 });
 
 test('initial pose uncertainty is not assessed when any required positive bound is missing',()=>{

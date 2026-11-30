@@ -295,3 +295,26 @@ Added a regression test for an unknown initial pose and updated the expected kno
 The first PR #102 full test attempt exposed two test-only issues: the gate-envelope test's near-equal route candidates became intentionally ambiguous after the initial steering envelope reduced the nominal clearance slightly, and the explicit-steering override fixture omitted the required measured tractorSteeringTrack. The test now uses a tighter comparison tolerance so it isolates gate-envelope geometry, and the explicit override fixture supplies a test-only 2.05 m steering track. The initial articulation snapshot test was also corrected to use local known-flag checks rather than helpers scoped inside per-wheel analysis.
 
 The latest head is e4d7d59892541c311c6b6d3a914ede0057d2f9ee. Cloudflare Pages Preview deployed successfully at https://2f81de39.truckvision360.pages.dev. Vehicle physics run #46518618653 and TruckVision checks run #46518618629 are still running; the Cloudflare Workers build check is also in progress. PR #102 remains draft/open until both full suites complete successfully.
+
+
+### 2026-11-30 — PR #102 merged; PWA v291 route control metadata audit
+
+PR #102 (`Use conservative collision geometry when steering is unknown`) was merged after both full GitHub Actions suites completed successfully on head `1e63d5271edfe990e7a4de1368e06fb1aea3a19a`: Vehicle physics run #1909 and TruckVision checks run #1501. Merge commit: `1b9b14c857032665bf6f2a3f50b3f541dcc519c9`. Cloudflare Pages Preview for the PR head was reported successful at https://2a7f7774.truckvision360.pages.dev. This was a Preview deployment, not a production release.
+
+The next audit found remaining forward-gear assumptions in `nextGearTransitionBoundary()`, `scoreCandidateRoute()`, and virtual route playback. The v291 branch now returns an explicit invalid result for unknown current/future gear, refuses to score candidate routes when any moving state lacks confirmed gear or steering, and blocks recommendation if one of the four constrained first-action candidates has incomplete control metadata. Playback starts only after all moving states are validated, rechecks the active route node, and stops if gear metadata becomes unknown. Idle playback state stores `currentGear: null`.
+
+Regression tests cover unknown current/future gear, stale `gearKnown:false`, unknown moving steering, valid candidate scoring, playback stop behavior, resume validation, and PWA resource alignment. PWA v291 uses `articulated-planner.js?v=20261130-19`, `truckvision.js?v=20261130-52`, `planner-worker.js?v=20261130-28`, and Service Worker cache `truckvision360-v291`.
+
+The v291 branch is open for review. Full CI on the final head and Cloudflare Pages Preview are pending. `voice.js` and `camera-measure.js` are unchanged. No physical iPhone, actual Volvo FH, gearbox, or closed-course test is claimed.
+
+### 2026-11-30 — PR #103: preserve unknown initial steering in route-search cost
+
+A further audit of `plan()` found that the internal A* start node still seeded `steer: 0` even though the returned initial pose correctly marked steering unknown. That placeholder affected the heuristic by charging a steering-change penalty as if the wheel angle had been measured neutral. The initial search node now copies `gear` and `steer` from the validated initial snapshot, preserving unknown values as `null`; the change penalty is applied only when the previous angle is finite and known.
+
+Added a deterministic regression test comparing unknown initial steering, a confirmed aligned angle, and a confirmed neutral angle. The test verifies the stale numeric angle is ignored and the neutral-to-turn penalty remains. PWA resources were bumped to v292: articulated planner v20, app v53, planner worker v29, Service Worker cache v292. This remains a heuristic cost correction, not a model of steering effort or vehicle dynamics. `voice.js` and `camera-measure.js` remain unchanged; full CI on the latest head is required before merge.
+
+### 2026-11-30 — PR #103: preserve unknown controls in initial-pose replay
+
+A further audit found `analyzeInitialPoseUncertainty()` was replacing the first route state's gear with `+1` and steering with `0` before replaying all 17 initial-pose scenarios. This bypassed the unknown-initial-control semantics used by the planner and per-wheel clearance checker. The replay now preserves initial gear/steering as `null` with explicit known flags, while continuing to require confirmed controls for every moving state. Scenario summaries expose initial-known flags, the orientation-independent front-tire envelope status, and initial gear/steering selection counts.
+
+Added a regression test with stale initial numeric controls marked unknown and confirmed reverse/steering commands in moving states. PWA resources were bumped to v293: articulated planner v21, app v54, planner worker v30, Service Worker cache v293. This remains a 17-scenario fixed-control replay, not continuous uncertainty verification. `voice.js` and `camera-measure.js` remain unchanged; full CI on the latest head is required before merge.
