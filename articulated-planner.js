@@ -1726,8 +1726,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    previousSignedAngle=signedAngle;
    const magnitude=Math.abs(signedAngle);
    if(!peak||magnitude>peak.maxAngleRadians){
-    const gearKnown=stateGearKnown(current);
-    const steerKnown=stateSteerKnown(current);
+    const gearKnown=current.gearKnown!==false&&(current.gear===1||current.gear===-1);
+    const steerKnown=current.steerKnown!==false&&Number.isFinite(current.steer)&&Math.abs(current.steer)<Math.PI/2;
     const gear=gearKnown?current.gear:null;
     const steer=steerKnown?current.steer:null;
     peak={
