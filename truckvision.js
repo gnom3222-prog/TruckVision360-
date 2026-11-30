@@ -3193,7 +3193,7 @@ const parameterAxleScrubNote=parameterAxleScrub.status==='sampled-envelope-compl
      '; задний ход: '+m.reverseDistance.toFixed(1)+' м':
     'сложность управления не оценена ('+m.maneuverControlMetadataSummary+')')+
    '. Заданный конечный курс '+headingDegrees.toFixed(0)+
-   '°; ошибка курса '+m.finalHeadingErrorDeg.toFixed(1)+'°; угол сочленения у цели '+   '°; ошибка курса '+m.finalHeadingErrorDeg.toFixed(1)+'°; угол сочленения у цели '+
+   '°; ошибка курса '+m.finalHeadingErrorDeg.toFixed(1)+'°; угол сочленения у цели '+
    m.finalArticulationDeg.toFixed(1)+'° (допуск '+articulationLimitDegrees.toFixed(0)+'°); '+articulationPeakText+'.'+geometryNote+parameterNote+poseSensitivityNote+poseRecommendationNote+jointAdviceNote;
 
   const closestLocationText=m.clearanceDetail?
