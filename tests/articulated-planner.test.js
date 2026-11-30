@@ -159,12 +159,23 @@ test('trajectory clearance attributes sampled and swept lower bounds to each veh
  assert.ok(cab.minimumClearanceLowerBound>=tractor.minimumClearanceLowerBound);
 });
 
-test('per-part trajectory clearance rejects invalid gear and steering controls',()=>{
+test('per-part trajectory clearance rejects missing or invalid gear and steering controls',()=>{
  const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
- const invalidGear={x:0.05,y:0,psi:0,psiT:0,gear:0,steer:0,stepDistance:0.05};
- const invalidSteer={x:0.05,y:0,psi:0,psiT:0,gear:1,steer:Math.PI/2,stepDistance:0.05};
- assert.throws(()=>planner.analyzeTrajectoryClearance([start,invalidGear],[],params),/invalid gear/);
+ const next={x:0.05,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0.05};
+ const invalidGear={...next,gear:0};
+ const invalidSteer={...next,steer:Math.PI/2};
+ const missingGearStart={...start},missingGearEnd={...next};
+ const missingSteerStart={...start},missingSteerEnd={...next};
+ delete missingGearStart.gear;
+ delete missingGearEnd.gear;
+ delete missingSteerStart.steer;
+ delete missingSteerEnd.steer;
+ assert.throws(()=>planner.analyzeTrajectoryClearance([start,invalidGear],[],params),/invalid or missing gear/);
  assert.throws(()=>planner.analyzeTrajectoryClearance([start,invalidSteer],[],params),/steering angle/);
+ assert.throws(()=>planner.analyzeTrajectoryClearance([missingGearStart,next],[],params),/invalid or missing gear/);
+ assert.throws(()=>planner.analyzeTrajectoryClearance([start,missingGearEnd],[],params),/invalid or missing gear/);
+ assert.throws(()=>planner.analyzeTrajectoryClearance([missingSteerStart,next],[],params),/steering angle/);
+ assert.throws(()=>planner.analyzeTrajectoryClearance([start,missingSteerEnd],[],params),/steering angle/);
 });
 
 test('per-part trajectory clearance rejects a chord longer than the declared integration distance',()=>{
