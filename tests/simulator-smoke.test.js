@@ -2029,6 +2029,23 @@ test('PWA v260 keeps the physics, articulated planner, app, perception adapter, 
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-11/);
 });
 
+test('cab and mirror vertical-motion bounds are explicit PWA settings',()=>{
+ const root=path.join(__dirname,'..');
+ const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
+ const physicsSource=fs.readFileSync(path.join(root,'vehicle-physics.js'),'utf8');
+ assert.match(index,/id="cabMountVerticalTravel"/);
+ assert.match(index,/id="mirrorVerticalDeflection"/);
+ assert.match(index,/cabMountVerticalTravel/);
+ assert.match(index,/mirrorVerticalDeflection/);
+ assert.match(app,/cabMountVerticalTravel:null/);
+ assert.match(app,/mirrorVerticalDeflection:null/);
+ assert.match(app,/cabMountVerticalTravel','mirrorVerticalDeflection'/);
+ assert.match(physicsSource,/applyCabAndMirrorVerticalMotion/);
+ assert.match(physicsSource,/configured-relative-vertical-travel/);
+ assert.match(physicsSource,/configured-relative-vertical-deflection/);
+});
+
 test('stale live perception withholds numeric clearance even for known manual camera obstacles',async()=>{
  const now=Date.now();
  const simulator=bootSimulator({now,trackWorker:true});
