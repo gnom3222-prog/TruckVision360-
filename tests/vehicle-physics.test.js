@@ -2333,3 +2333,69 @@ test('horizontal cab and mirror motion bounds are validated and missing bounds r
  assert.ok(calibration.missingBounds.some(item=>item.parameter==='cabMountHorizontalMotion'));
  assert.ok(calibration.missingBounds.some(item=>item.parameter==='mirrorHorizontalDeflection'));
 });
+
+test('composed mirror-local then cab-mount envelopes contain nested rigid transforms',()=>{
+ const q={x:0.4,y:-0.7,psi:0.31,psiT:-0.12};
+ const cabOffset=2.1,cabWidth=2.25,outboard=0.45,mirrorLongitudinal=3.0,mirrorLength=0.8;
+ const cabMotion=cabHorizontalMotionConfig();
+ const mirrorMotion=mirrorHorizontalMotionConfig(
+  horizontalMotionAxis(-0.01,0.02,0.003),
+  horizontalMotionAxis(-0.03,0.01,0.004),
+  horizontalMotionAxis(-1.5,0.5,0.1)
+ );
+ const p={
+  ...suspensionGeometryParams,cabOffset,cabWidth,mirrorOutboard:outboard,
+  mirrorLongitudinal,mirrorLength,
+  cabMountHorizontalMotion:cabMotion,
+  mirrorHorizontalDeflection:{left:mirrorMotion,right:mirrorMotion}
+ };
+ const envelope=physics.mirrorPolygons(q,p)[0].polygon;
+ const c=Math.cos(q.psi),s=Math.sin(q.psi);
+ const cabReference={x:q.x+cabOffset*c,y:q.y+cabOffset*s};
+ const envelopeLocal=envelope.map(point=>{
+  const dx=point.x-cabReference.x,dy=point.y-cabReference.y;
+  return {x:dx*c+dy*s,y:-dx*s+dy*c};
+ });
+ const bounds={
+  minX:Math.min(...envelopeLocal.map(point=>point.x)),
+  maxX:Math.max(...envelopeLocal.map(point=>point.x)),
+  minY:Math.min(...envelopeLocal.map(point=>point.y)),
+  maxY:Math.max(...envelopeLocal.map(point=>point.y))
+ };
+ const mirrorCenter={x:mirrorLongitudinal-cabOffset,y:cabWidth/2+outboard/2};
+ const basePolygon=[
+  {x:mirrorCenter.x+mirrorLength/2,y:mirrorCenter.y+outboard/2},
+  {x:mirrorCenter.x-mirrorLength/2,y:mirrorCenter.y+outboard/2},
+  {x:mirrorCenter.x-mirrorLength/2,y:mirrorCenter.y-outboard/2},
+  {x:mirrorCenter.x+mirrorLength/2,y:mirrorCenter.y-outboard/2}
+ ];
+ const interval=(config,key)=>[
+  config[key].min-config[key].uncertainty,
+  config[key].max+config[key].uncertainty
+ ];
+ const cabDx=interval(cabMotion,'longitudinal'),cabDy=interval(cabMotion,'lateral');
+ const mirrorDx=interval(mirrorMotion,'longitudinal'),mirrorDy=interval(mirrorMotion,'lateral');
+ const cabAngle=interval(cabMotion,'headingDeg').map(value=>value*Math.PI/180);
+ const mirrorAngle=interval(mirrorMotion,'headingDeg').map(value=>value*Math.PI/180);
+ for(let ci=0;ci<=10;ci++){
+  const thetaCab=cabAngle[0]+(cabAngle[1]-cabAngle[0])*ci/10;
+  const cc=Math.cos(thetaCab),cs=Math.sin(thetaCab);
+  for(let mi=0;mi<=10;mi++){
+   const thetaMirror=mirrorAngle[0]+(mirrorAngle[1]-mirrorAngle[0])*mi/10;
+   const mc=Math.cos(thetaMirror),ms=Math.sin(thetaMirror);
+   for(const dcx of cabDx)for(const dcy of cabDy)
+    for(const dmx of mirrorDx)for(const dmy of mirrorDy)
+     for(const point of basePolygon){
+      const rx=point.x-mirrorCenter.x,ry=point.y-mirrorCenter.y;
+      const mirrorX=mirrorCenter.x+dmx+rx*mc-ry*ms;
+      const mirrorY=mirrorCenter.y+dmy+rx*ms+ry*mc;
+      const x=dcx+mirrorX*cc-mirrorY*cs;
+      const y=dcy+mirrorX*cs+mirrorY*cc;
+      assert.ok(x>=bounds.minX-1e-9&&x<=bounds.maxX+1e-9,
+       'nested longitudinal mirror/cab transform escaped the envelope');
+      assert.ok(y>=bounds.minY-1e-9&&y<=bounds.maxY+1e-9,
+       'nested lateral mirror/cab transform escaped the envelope');
+     }
+  }
+ }
+});
