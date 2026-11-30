@@ -3722,7 +3722,7 @@ function stopRoutePlayback(reason){
  braking=false;
  speed=0;
  steer=0;
- if(state&&typeof state==='object'){
+ if(state&&typeof state==='object'&&!perceptionModeActive){
   state.steer=0;state.steerKnown=true;
  }
  $('steer').value='0';
