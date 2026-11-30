@@ -2207,6 +2207,8 @@ function wheelClearanceSummaryText(metrics){
  const controlTransitions=wheelClearance?[
   wheelClearance.segmentsWithInitialGearSelection>0?
    ' Исходная передача не измерялась; первое направление рассматривается как выбранное действие планировщика.':'',
+  wheelClearance.initialSteeringOrientationUnknown?
+   ' Исходная ориентация передних покрышек не подтверждена; в неподвижной начальной позе использована круговая оболочка, а первое заданное рулевое воздействие проверяется отдельно.':'',
   wheelClearance.segmentsWithGearChangeAtStart>0?
    ' Переключений передачи на границах пространственных сегментов: '+wheelClearance.segmentsWithGearChangeAtStart+
    '; пространственная модель не задаёт их длительность, а виртуальное воспроизведение требует отдельного подтверждения после модельной остановки.':'',
