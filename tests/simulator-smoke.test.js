@@ -2099,7 +2099,7 @@ test('PWA v287 explains unknown initial steering envelope',()=>{
  assert.match(app,/Lipschitz-границе/);
  assert.match(app,/TruckVisionRouteControlMetadata=summarizeRouteControlMetadata/);
  assert.match(app,/сложность управления не оценена/);
- assert.match(app,/wheelClearance\\.initialSteeringOrientationUnknown/);
+ assert.match(app,/wheelClearance\.initialSteeringOrientationUnknown/);
  assert.match(app,/Исходная ориентация передних покрышек не подтверждена/);
  assert.equal(app.includes('path[0]?.gear||1'),false);
  assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
