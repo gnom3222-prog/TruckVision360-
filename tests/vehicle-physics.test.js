@@ -2488,8 +2488,8 @@ test('per-tire diagnostics never assume forward gear and require steering for fr
   start,{...end,gear:undefined,steer,stepDistance}
  ],p);
  assert.equal(missingGear.segmentsMissingControlMetadata,1);
- assert.equal(missingGear.segments[0].integrationStatus,'control-metadata-missing');
- assert.deepEqual(missingGear.segments[0].missingControlFields,['gear']);
+ assert.equal(missingGear.segmentDiagnostics[0].integrationStatus,'control-metadata-missing');
+ assert.deepEqual(missingGear.segmentDiagnostics[0].missingControlFields,['gear']);
  assert.equal(missingGear.integratedTravelComplete,false);
  assert.equal(missingGear.segmentsWithoutKinematicEstimate,1);
  assert.ok(missingGear.tires.every(tire=>tire.integratedTravelEstimate===null));
