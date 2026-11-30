@@ -75,4 +75,11 @@ The checkbox is an operator attestation only. The app does not read the tape/las
 
 Both gate and obstacle validators require provenance schema version 3, the independent-verification object, and confirmation on all three samples. Schema v2 records are not accepted for new registration because they do not include this independent-check attestation.
 
-PWA v272 uses `camera-measure.js?v=20261130-10`, `truckvision.js?v=20261130-39`, and Service Worker cache `truckvision360-v272`. No physical iPhone calibration, tape/laser comparison, or real-device Safari test is implied by automated tests.
+PWA v273 uses `camera-measure.js?v=20261130-11`, `truckvision.js?v=20261130-39`, and Service Worker cache `truckvision360-v273`. The camera module now rejects a completed three-frame gate or obstacle series if any individual sample lacks the independent tape/laser attestation; the main-app provenance validator independently checks both the series summary and every sample. No physical iPhone calibration, tape/laser comparison, or real-device Safari test is implied by automated tests.
+
+
+## Per-frame independent cross-check enforcement — v273
+
+The camera module performs a local fail-closed check immediately before gate or obstacle registration. All three recorded samples must have `independentMeasurementConfirmed === true`; otherwise no registration callback is invoked, the series is marked complete/invalid, and the operator must clear it and repeat all three captures. This complements (rather than replaces) the main application's schema-v3 provenance validation.
+
+The checkbox remains an operator attestation. The app does not read the tape/laser or compare its value with the camera estimate. The test harness verifies rejection when one frozen frame is recorded without the attestation; it does not prove the physical measurement was performed correctly.
