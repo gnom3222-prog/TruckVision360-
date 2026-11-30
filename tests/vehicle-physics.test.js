@@ -2545,7 +2545,7 @@ test('per-tire diagnostics never assume forward gear and require steering for fr
 
  assert.throws(()=>physics.wheelTireTrajectoryDiagnostics([
   start,{...end,gear:1,steer:undefined,stepDistance}
- ],p),/Угол руля .* не задан/);
+ ],p),/Угол руля .* не подтверждён/);
 });
 
 
