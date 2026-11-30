@@ -2046,6 +2046,23 @@ test('cab and mirror vertical-motion bounds are explicit PWA settings',()=>{
  assert.match(physicsSource,/configured-relative-vertical-deflection/);
 });
 
+test('cab and mirror vertical-motion JSON settings are parsed and validated',()=>{
+ const {elements,windowObject}=bootSimulator();
+ elements.cabMountVerticalTravel.value=JSON.stringify({min:-0.02,max:0.03,uncertainty:0.005});
+ elements.mirrorVerticalDeflection.value=JSON.stringify({
+  left:{min:-0.01,max:0.02,uncertainty:0.005},
+  right:{min:-0.015,max:0.02,uncertainty:0.006}
+ });
+ elements.apply.onclick();
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Параметры не применены/);
+ const vertical=windowObject.TruckVisionGetClearanceDiagnostics().verticalClearance;
+ assert.equal(vertical.cabMountVerticalTravelConfigured,true);
+ assert.equal(vertical.mirrorVerticalDeflectionConfigured,true);
+ elements.cabMountVerticalTravel.value='{"min":0}';
+ elements.apply.onclick();
+ assert.match(elements.routeAdvice.textContent,/cabMountVerticalTravel: введите корректный JSON/);
+});
+
 test('stale live perception withholds numeric clearance even for known manual camera obstacles',async()=>{
  const now=Date.now();
  const simulator=bootSimulator({now,trackWorker:true});
