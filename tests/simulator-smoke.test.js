@@ -2062,17 +2062,18 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v285 keeps route-control maneuver metrics resources aligned',()=>{
+test('PWA v286 keeps strict per-wheel clearance control resources aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
+ const planner=fs.readFileSync(path.join(root,'articulated-planner.js'),'utf8');
  const plannerWorker=fs.readFileSync(path.join(root,'planner-worker.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  assert.match(index,/vehicle-physics\.js\?v=20261130-23/);
- assert.match(index,/articulated-planner\.js\?v=20261130-16/);
+ assert.match(index,/articulated-planner\.js\?v=20261130-17/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-23/);
- assert.match(plannerWorker,/articulated-planner\.js\?v=20261130-16/);
- assert.match(index,/truckvision\.js\?v=20261130-49/);
+ assert.match(plannerWorker,/articulated-planner\.js\?v=20261130-17/);
+ assert.match(index,/truckvision\.js\?v=20261130-50/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261130-11/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
@@ -2080,7 +2081,12 @@ test('PWA v285 keeps route-control maneuver metrics resources aligned',()=>{
  assert.match(index,/id="cameraGateIndependentCheckConfirmed"/);
  assert.match(index,/id="cameraObstacleIndependentCheckConfirmed"/);
  assert.match(index,/сверены отдельно рулеткой или лазерным дальномером/);
- assert.match(app,/planner-worker\.js\?v=20261130-24/);
+ assert.match(app,/planner-worker\.js\?v=20261130-25/);
+ assert.match(planner,/unknown gear; per-wheel swept clearance cannot assume forward motion/);
+ assert.match(planner,/unknown steering; per-wheel footprint orientation cannot be established/);
+ assert.equal(planner.includes('const gear=state.gear===undefined?1:state.gear'),false);
+ assert.equal(planner.includes('const steer=state.steer===undefined?0:state.steer'),false);
+ assert.equal(planner.includes('state.gear===-1?-1:1'),false);
  assert.match(app,/wheelTrackSegmentsMissingControlMetadata/);
  assert.match(app,/частично не определена: передача отсутствует в/);
  assert.match(app,/передача и\/или угол руля отсутствуют в/);
@@ -2101,13 +2107,13 @@ test('PWA v285 keeps route-control maneuver metrics resources aligned',()=>{
  assert.match(app,/сложность управления не оценена/);
  assert.equal(app.includes('path[0]?.gear||1'),false);
  assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v285'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v286'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-23/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-49/);
- assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261130-16/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-50/);
+ assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261130-17/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-11/);
- assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-24/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-25/);
 });
 
 test('cab and mirror vertical-motion bounds are explicit PWA settings',()=>{
