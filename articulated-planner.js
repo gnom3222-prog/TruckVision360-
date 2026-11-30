@@ -1568,13 +1568,24 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   }
   return {distance:chordSpacing,chordSpacing,source:'coordinate-chord-fallback'};
  }
- function articulationExposure(states){
+ function articulationExposure(states,options={}){
   if(!Array.isArray(states)||states.length===0)throw new Error('Route states are required for articulation exposure.');
+  const requested=!!(options&&options.params&&typeof options.params==='object'&&!Array.isArray(options.params));
+  const params=requested?options.params:null;
+  const validationErrors=requested&&rootPhysics&&typeof rootPhysics.validateVehicleParams==='function'?
+   rootPhysics.validateVehicleParams(params):requested?['Проверка физических параметров недоступна.']:[];
+  const canBound=requested&&validationErrors.length===0;
+  const boundFailureReasons=validationErrors.slice(0,3);
   let distance=0,peak=null,maxSampleSpacing=0,maxSampleChordSpacing=0,maxAdjacentAngleChangeDegrees=0;
   let maxSampledAngleChangePerMeterDegrees=null;
   let maxSampledAngleChangePerMeterSegmentIndex=null;
   let maxSampledAngleChangePerMeterDistanceAlongRoute=null;
   let zeroDistanceAngleChangeCount=0,stepDistanceSegmentCount=0,chordFallbackSegmentCount=0;
+  let segmentsWithBound=0,segmentsWithoutBound=0;
+  let maxRateBoundDegreesPerMeter=null;
+  let conservativeUpperBoundRadians=0;
+  let maxInterSegmentUpperBoundSegmentIndex=null;
+  let maxInterSegmentUpperBoundDistanceAlongRoute=null;
   let previousSignedAngle=null;
   for(let i=0;i<states.length;i++){
    const current=states[i];
@@ -1582,15 +1593,65 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     throw new Error('Route state '+i+' has invalid coordinates or headings for articulation exposure.');
    }
    let sampleSpacing=0;
+   let segment=null;
+   let previous=null;
    if(i>0){
-    const previous=states[i-1];
-    const segment=routeSegmentDistance(previous,current,i,'articulation exposure');
+    previous=states[i-1];
+    segment=routeSegmentDistance(previous,current,i,'articulation exposure');
     maxSampleChordSpacing=Math.max(maxSampleChordSpacing,segment.chordSpacing);
     sampleSpacing=segment.distance;
     if(segment.source==='integration-stepDistance')stepDistanceSegmentCount++;
     else chordFallbackSegmentCount++;
+    const segmentStartDistance=distance;
     distance+=sampleSpacing;
     maxSampleSpacing=Math.max(maxSampleSpacing,sampleSpacing);
+    const previousBeta=norm(previous.psi-previous.psiT);
+    const currentBeta=norm(current.psi-current.psiT);
+    const endpointMax=Math.max(Math.abs(previousBeta),Math.abs(currentBeta));
+    conservativeUpperBoundRadians=Math.max(conservativeUpperBoundRadians,endpointMax);
+    if(requested){
+     let failure=null;
+     if(!canBound){
+      failure='invalid-vehicle-geometry-or-bound-input';
+     }else if(segment.source!=='integration-stepDistance'){
+      failure='missing-integration-stepDistance';
+     }else if(![-1,1].includes(current.gear)||!Number.isFinite(current.steer)){
+      failure='missing-segment-control-metadata';
+     }else if(sampleSpacing<=1e-9){
+      const angleChange=Math.abs(norm(currentBeta-previousBeta));
+      const positionChange=Math.hypot(current.x-previous.x,current.y-previous.y);
+      if(angleChange>1e-6||positionChange>1e-8)failure='state-changed-without-travel-distance';
+     }else{
+      const rateBound=Math.abs(Math.tan(current.steer)/params.wheelbase)*
+       (1+Math.abs(params.hitchOffset)/params.kingpinAxles)+1/params.kingpinAxles;
+      const rateBoundDegrees=rateBound*180/Math.PI;
+      const endpointChange=Math.abs(norm(currentBeta-previousBeta));
+      if(!Number.isFinite(rateBound)||rateBound<0){
+       failure='invalid-articulation-rate-bound';
+      }else if(endpointChange>rateBound*sampleSpacing+1e-3){
+       failure='endpoint-angle-change-exceeds-model-rate-bound';
+      }else{
+       const segmentUpperBound=Math.min(Math.PI,Math.max(
+        endpointMax,(Math.abs(previousBeta)+Math.abs(currentBeta)+rateBound*sampleSpacing)/2
+       ));
+       if(segmentUpperBound>conservativeUpperBoundRadians+1e-12){
+        conservativeUpperBoundRadians=segmentUpperBound;
+        maxInterSegmentUpperBoundSegmentIndex=i-1;
+        maxInterSegmentUpperBoundDistanceAlongRoute=segmentStartDistance+sampleSpacing/2;
+       }
+       maxRateBoundDegreesPerMeter=maxRateBoundDegreesPerMeter===null?
+        rateBoundDegrees:Math.max(maxRateBoundDegreesPerMeter,rateBoundDegrees);
+      }
+     }
+     if(failure){
+      segmentsWithoutBound++;
+      if(boundFailureReasons.length<8)boundFailureReasons.push('сегмент '+i+': '+failure);
+     }else{
+      segmentsWithBound++;
+     }
+    }
+   }else{
+    conservativeUpperBoundRadians=Math.abs(norm(current.psi-current.psiT));
    }
    const signedAngle=norm(current.psi-current.psiT);
    if(previousSignedAngle!==null){
@@ -1631,6 +1692,11 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    'mixed-stepDistance-and-chord-fallback':
    stepDistanceSegmentCount?'integration-stepDistance':
    chordFallbackSegmentCount?'coordinate-chord-fallback':'no-segments';
+  const articulationUpperBoundComplete=requested&&canBound&&segmentsWithoutBound===0;
+  const articulationUpperBoundStatus=!requested?'not-requested':
+   !canBound?'invalid-or-unavailable-input':
+   states.length<2?'not-required':
+   articulationUpperBoundComplete?'bounded-per-segment-lipschitz':'incomplete';
   return {
    ...peak,
    sampleCount:states.length,
@@ -1644,7 +1710,19 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    maxSampledAngleChangePerMeterSegmentIndex,
    maxSampledAngleChangePerMeterDistanceAlongRoute,
    zeroDistanceAngleChangeCount,
-   samplingMethod:'discrete-route-states',
+   samplingMethod:requested?'route-states-plus-lipschitz-segment-bounds':'discrete-route-states',
+   articulationUpperBoundRequested:requested,
+   articulationUpperBoundComplete,
+   articulationUpperBoundStatus,
+   conservativeUpperBoundRadians:articulationUpperBoundComplete?conservativeUpperBoundRadians:null,
+   conservativeUpperBoundDegrees:articulationUpperBoundComplete?conservativeUpperBoundRadians*180/Math.PI:null,
+   maxRateBoundDegreesPerMeter,
+   maxInterSegmentUpperBoundSegmentIndex,
+   maxInterSegmentUpperBoundDistanceAlongRoute,
+   segmentsWithBound,
+   segmentsWithoutBound,
+   boundFailureReasons,
+   boundMethod:'two-endpoint-lipschitz-envelope-under-constant-segment-control',
    continuousPeakVerified:false
   };
  }
