@@ -1909,6 +1909,12 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   if(cfg.mirrorOutboard>0&&verticalProfiles.mirror&&(!cfg.suspensionTravel||!cfg.cabMountVerticalTravel||!cfg.mirrorVerticalDeflection)){
    reasons.push('вертикальный зазор зеркал не подтверждён: требуются ход подвески шасси, ход крепления кабины и отдельные интервалы податливости левого/правого зеркал; используется только горизонтальная нижняя оценка');
   }
+  if(!cfg.cabMountHorizontalMotion){
+   reasons.push('горизонтальный зазор кабины не подтверждён: отсутствуют измеренные интервалы продольного/поперечного смещения и поворота относительно рамы; используется только номинальный контур');
+  }
+  if(cfg.mirrorOutboard>0&&!cfg.mirrorHorizontalDeflection){
+   reasons.push('горизонтальный зазор зеркал не подтверждён: требуются отдельные измеренные интервалы движения левого и правого кронштейнов относительно кабины');
+  }
  }
  if(reverseDistance>0)reasons.push('задний ход: '+reverseSegments+' участков, '+reverseDistance.toFixed(1)+' м');
  if(gearChanges)reasons.push('переключений передачи: '+gearChanges);
