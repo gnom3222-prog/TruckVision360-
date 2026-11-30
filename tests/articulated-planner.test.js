@@ -814,6 +814,21 @@ test('start recommendation rejects missing or non-finite steering instead of ass
  }
 });
 
+test('start recommendation validates all later controls even after the first significant turn',()=>{
+ const invalidGear=[
+  {x:0,y:0,gear:1,steer:0},
+  {x:0.5,y:0,gear:1,steer:0.12},
+  {x:1,y:0,gear:0,steer:0}
+ ];
+ const invalidSteering=[
+  {x:0,y:0,gear:1,steer:0},
+  {x:0.5,y:0,gear:1,steer:0.12},
+  {x:1,y:0,gear:1,steer:NaN}
+ ];
+ assert.deepEqual(planner.recommendStart(invalidGear),{ok:false,reason:'invalid-route-gear',index:2});
+ assert.deepEqual(planner.recommendStart(invalidSteering),{ok:false,reason:'invalid-route-steering',index:2});
+});
+
 test('candidate comparison rejects a route with incomplete first-action controls',()=>{
  const states=[{x:0,y:0,gear:1,steer:0},{x:0.5,y:0,gear:1}];
  const result=planner.compareStartCandidates([{states,cost:1}]);
