@@ -149,7 +149,7 @@ let braking=false,distance=0,trace=[],showTrace=true;
 let camera={x:5.5,y:0},lastTime=0;
 let showObstacles=true,helperEnabled=true;
 let plannedRoute=[],alternativeRoutes=[],routeGoal=null,routeAssessment=null;
-let routePlayback={active:false,paused:false,index:1,stopReason:'',currentGear:1,pendingGear:null,awaitingGearConfirmation:false,confirmedGearChanges:0};
+let routePlayback={active:false,paused:false,index:1,stopReason:'',currentGear:null,pendingGear:null,awaitingGearConfirmation:false,confirmedGearChanges:0};
 let plannerWorker=null,plannerRequestId=0,plannerReject=null,routeBuildToken=0;
 
 // Учебный коридор: стены параллельны направлению движения (+X).
@@ -3716,6 +3716,7 @@ function stopRoutePlayback(reason){
  routePlayback.paused=false;
  routePlayback.awaitingGearConfirmation=false;
  routePlayback.pendingGear=null;
+ routePlayback.currentGear=null;
  $('routeConfirmGear').hidden=true;
  $('routeConfirmGear').disabled=true;
  drive=0;
@@ -3739,10 +3740,18 @@ function stopRoutePlayback(reason){
 function updateRoutePlayback(){
  if(!routePlayback.active||routePlayback.paused)return;
  if(plannedRoute.length<2){stopRoutePlayback('Нет рассчитанной траектории автопоезда.');return;}
+ if(routePlayback.currentGear!==1&&routePlayback.currentGear!==-1){
+  stopRoutePlayback('Автопроезд остановлен: текущая передача не подтверждена в состоянии виртуального воспроизведения.');
+  return;
+ }
  let index=clamp(routePlayback.index||1,1,plannedRoute.length-1);
  const nextGearTransition=planner.nextGearTransitionBoundary(
   plannedRoute,index,routePlayback.currentGear
  );
+ if(nextGearTransition&&nextGearTransition.invalid){
+  stopRoutePlayback('Автопроезд остановлен: невозможно определить границу передачи — '+nextGearTransition.reason+'. Проверьте управляющие данные маршрута.');
+  return;
+ }
  const shiftBoundaryIndex=nextGearTransition?
   nextGearTransition.boundaryIndex:plannedRoute.length-1;
  if(nextGearTransition&&shiftBoundaryIndex<index){
@@ -4832,7 +4841,21 @@ $('routeStart').onclick=()=>{
   $('routePause').textContent='Ⅱ Пауза';
   return;
  }
- routePlayback={active:true,paused:false,index:1,stopReason:'',currentGear:plannedRoute[1].gear||1,
+ const invalidControlIndex=plannedRoute.findIndex((sample,index)=>
+  index>0&&(!sample||sample.gearKnown===false||![-1,1].includes(sample.gear)||
+   sample.steerKnown===false||!Number.isFinite(sample.steer)||Math.abs(sample.steer)>=Math.PI/2)
+ );
+ if(invalidControlIndex>=0){
+  $('routeAdvice').textContent='Автопроезд заблокирован: в узле маршрута '+invalidControlIndex+
+   ' отсутствует подтверждённая передача или конечный угол руля. Перестройте маршрут.';
+  return;
+ }
+ const initialPlaybackGear=plannedRoute[1]&&plannedRoute[1].gear;
+ if(initialPlaybackGear!==1&&initialPlaybackGear!==-1){
+  $('routeAdvice').textContent='Автопроезд заблокирован: начальная передача первого движущегося сегмента неизвестна.';
+  return;
+ }
+ routePlayback={active:true,paused:false,index:1,stopReason:'',currentGear:initialPlaybackGear,
   pendingGear:null,awaitingGearConfirmation:false,confirmedGearChanges:0};
  $('routeConfirmGear').hidden=true;
  $('routeConfirmGear').disabled=true;
