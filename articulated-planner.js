@@ -1726,7 +1726,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    previousSignedAngle=signedAngle;
    const magnitude=Math.abs(signedAngle);
    if(!peak||magnitude>peak.maxAngleRadians){
-    const gear=(current.gear??1)<0?-1:1;
+    const gearKnown=stateGearKnown(current);
+    const steerKnown=stateSteerKnown(current);
+    const gear=gearKnown?current.gear:null;
+    const steer=steerKnown?current.steer:null;
     peak={
      maxAngleRadians:magnitude,
      maxAngleDegrees:magnitude*180/Math.PI,
@@ -1736,9 +1739,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      segmentIndex:Math.max(0,i-1),
      distanceAlongRoute:distance,
      gear,
+     gearKnown,steerKnown,
      state:{
       x:current.x,y:current.y,psi:current.psi,psiT:current.psiT,
-      gear,steer:Number.isFinite(current.steer)?current.steer:0
+      gear,steer,gearKnown,steerKnown
      }
     };
    }
