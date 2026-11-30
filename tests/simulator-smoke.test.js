@@ -2023,7 +2023,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v262 keeps camera coplanarity validation and cache keys aligned',()=>{
+test('PWA v263 keeps camera coplanarity warnings and cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2040,7 +2040,7 @@ test('PWA v262 keeps camera coplanarity validation and cache keys aligned',()=>{
  assert.match(app,/planner-worker\.js\?v=20261130-11/);
  assert.match(app,/coplanarity\.confirmed!==true/);
  assert.match(app,/sample\.coplanarityConfirmed!==true/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v262'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v263'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-19/);
  assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-31/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
