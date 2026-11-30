@@ -2710,7 +2710,8 @@ test('route control metadata reports complete forward/reverse and steering metri
  assert.equal(result.gearChanges,1);
  assert.equal(result.reverseDistance,2);
  assert.equal(result.reverseSegments,1);
- assert.equal(result.steeringChanges,2);
+ assert.equal(result.steeringChanges,1);
+ assert.equal(result.initialSteeringActions,1);
  assert.equal(result.turns,3);
  assert.equal(result.initialGearKnown,false);
  assert.equal(result.initialSteeringKnown,false);
