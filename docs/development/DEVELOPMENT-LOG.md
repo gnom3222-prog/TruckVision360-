@@ -283,3 +283,9 @@ The next audit found two remaining implicit-zero paths: vehicleCollisionParts() 
 PWA resources are aligned to v289: vehicle-physics v26, articulated-planner v17, truckvision v51, planner-worker v26, Service Worker cache truckvision360-v289. Added tests for the conservative envelope, stale steering flags, initial unknown pose, and moving-state rejection. Updated physics documentation and iPhone checklist. voice.js and camera-measure.js were not changed.
 
 The new PR's full CI is pending. No Cloudflare Pages v289 publication, physical iPhone Safari test, vehicle calibration, or closed-course test is claimed.
+
+### 2026-11-30 — PWA v290: do not invent controls in articulation peak snapshots
+
+A follow-up audit found that articulationExposure() still labeled a peak at an unknown initial pose with gear +1 and steer 0, even though the planner's initial snapshot now preserves those controls as unknown. The peak report now uses stateGearKnown()/stateSteerKnown(), emits null for unknown gear/steer, and includes explicit known flags. The articulation angle remains available because it depends on tractor/trailer headings, not the transmission or steering input.
+
+Added a regression test for an unknown initial pose and updated the expected known-state snapshot. PWA resources are aligned to articulated-planner v18, planner-worker v27, vehicle-physics v26, truckvision v51, and Service Worker cache v290. Full CI is required on the final PR head. No voice.js or camera-measure.js changes.
