@@ -1,6 +1,6 @@
 'use strict';
-const CACHE = 'truckvision360-v265';
-const CORE = ['./', './index.html', './truckvision.js?v=20261130-32', './sensor-perception.js?v=20261129-16', './vehicle-physics.js?v=20261130-21', './articulated-planner.js?v=20261129-9', './planner-worker.js?v=20261130-13', './voice.js?v=20261123-4', './camera-geometry.js?v=20261128-7', './camera-measure.js?v=20261130-8', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'truckvision360-v266';
+const CORE = ['./', './index.html', './truckvision.js?v=20261130-33', './sensor-perception.js?v=20261129-16', './vehicle-physics.js?v=20261130-21', './articulated-planner.js?v=20261130-10', './planner-worker.js?v=20261130-14', './voice.js?v=20261123-4', './camera-geometry.js?v=20261128-7', './camera-measure.js?v=20261130-8', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE)).then(() => self.skipWaiting()));
 });
