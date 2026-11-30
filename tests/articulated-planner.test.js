@@ -1029,7 +1029,7 @@ test('articulation exposure locates the peak angle and cumulative route distance
  assert.equal(result.stepDistanceSegmentCount,0);
  assert.equal(result.chordFallbackSegmentCount,3);
  assert.ok(Math.abs(result.maxSampleChordSpacing-2)<1e-12);
- assert.deepEqual(result.state,{x:3,y:0,psi:Math.PI/3,psiT:0,gear:-1,steer:-0.12});
+ assert.deepEqual(result.state,{x:3,y:0,psi:Math.PI/3,psiT:0,gear:-1,steer:-0.12,gearKnown:true,steerKnown:true});
  assert.equal(result.sampleCount,4);
  assert.ok(Math.abs(result.maxSampleSpacing-2)<1e-12);
  assert.ok(result.maxAdjacentAngleChangeDegrees>50);
@@ -1040,6 +1040,19 @@ test('articulation exposure locates the peak angle and cumulative route distance
  assert.equal(result.zeroDistanceAngleChangeCount,0);
  assert.equal(result.samplingMethod,'discrete-route-states');
  assert.equal(result.continuousPeakVerified,false);
+});
+
+test('articulation peak does not invent gear or steering for an unknown initial pose',()=>{
+ const result=planner.articulationExposure([{
+  x:0,y:0,psi:0.6,psiT:0,gear:1,gearKnown:false,steer:0,steerKnown:false
+ }]);
+ assert.equal(result.gear,null);
+ assert.equal(result.gearKnown,false);
+ assert.equal(result.steerKnown,false);
+ assert.equal(result.state.gear,null);
+ assert.equal(result.state.steer,null);
+ assert.equal(result.state.gearKnown,false);
+ assert.equal(result.state.steerKnown,false);
 });
 
 test('articulation exposure reports maximum sampled angle change per metre on the tightest segment',()=>{
