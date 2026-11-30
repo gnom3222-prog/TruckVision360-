@@ -472,3 +472,13 @@ PWA v283 подготовлена: `truckvision.js?v=20261130-47`, Service Worke
 ### PWA v288 — explicit wheel-footprint steering
 
 The shared `wheelFootprints()` helper no longer infers straight-ahead steering when neither an explicit override nor a confirmed finite state angle is available. The axle-group test fixture now declares its straight-ahead angle. Regression coverage includes missing steering and stale numeric steering with `steerKnown: false`. Page/Worker assets use `vehicle-physics.js?v=20261130-25`, `planner-worker.js?v=20261130-25`, and Service Worker cache `truckvision360-v288`. PR validation is pending; this does not calibrate actual Volvo FH steering geometry.
+
+## 2026-11-30 — PWA v289: collision geometry with unknown steering
+
+Main now includes PR #101 at merge SHA 4a44d65fbf538f7f0b98429ce13b5f2e1a6b275d. Both required CI runs for PR #101 passed on head fdb8b4aa3011064f788f6982188d934fa97e1562.
+
+A new branch, fix-collision-clearance-unknown-steering-v289, removes the remaining implicit-zero steering fallbacks from vehicleCollisionParts() and createClearanceChecker(). Unknown steering at a static pose is represented by a 16-sided circumscribed front-tire envelope; moving route states still require confirmed gear and steering. The initial planner pose uses the conservative envelope, while candidate control-start poses are checked with their explicit steering command. The UI warns when front-wheel orientation is unknown and withholds planned corridors for moving states with missing controls.
+
+PWA v289 resources: vehicle-physics.js?v=20261130-26, articulated-planner.js?v=20261130-17, truckvision.js?v=20261130-51, planner-worker.js?v=20261130-26, Service Worker cache truckvision360-v289. Tests and documentation updated. New PR and full CI are pending; v289 is not yet merged or confirmed published.
+
+voice.js and camera-measure.js were not changed. Physical Volvo FH/three-axle trailer calibration, iPhone Safari validation, optical calibration, and closed-course tests remain incomplete. The new envelope is a conservative static geometry approximation, not a safety guarantee.
