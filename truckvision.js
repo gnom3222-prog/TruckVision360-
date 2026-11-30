@@ -65,6 +65,8 @@ const cfg={
  vehicleVerticalProfiles:{},
  roadSurface:null,
  suspensionTravel:null,
+ cabMountVerticalTravel:null,
+ mirrorVerticalDeflection:null,
  verticalObstacles:[],
  trailerMass:30000,
  mu:0.7,
@@ -537,10 +539,10 @@ function readSettings(){
    candidate[key]=!!(input&&input.checked);
    continue;
   }
-  if(['auxiliaryEnvelopes','vehicleVerticalProfiles','roadSurface','suspensionTravel','verticalObstacles'].includes(key)){
+  if(['auxiliaryEnvelopes','vehicleVerticalProfiles','roadSurface','suspensionTravel','cabMountVerticalTravel','mirrorVerticalDeflection','verticalObstacles'].includes(key)){
    const input=$(key);
    if(input){
-    const fallback=key==='roadSurface'||key==='suspensionTravel'?'null':key==='vehicleVerticalProfiles'?'{}':'[]';
+    const fallback=['roadSurface','suspensionTravel','cabMountVerticalTravel','mirrorVerticalDeflection'].includes(key)?'null':key==='vehicleVerticalProfiles'?'{}':'[]';
     try{candidate[key]=JSON.parse(String(input.value||fallback));}
     catch(error){return {ok:false,changed:false,errors:[key+': введите корректный JSON.']};}
    }
@@ -1307,7 +1309,9 @@ window.TruckVisionGetClearanceDiagnostics=()=>({
   obstacleCount:sceneObstacles().filter(obstacle=>Number.isFinite(obstacle.zMin)&&Number.isFinite(obstacle.zMax)).length,
   manualObstacleCount:(cfg.verticalObstacles||[]).length,
   configuredProfileClasses:Object.keys(cfg.vehicleVerticalProfiles||{}),
-  suspensionTravelStatus:physics.suspensionTravelStatus(cfg)
+  suspensionTravelStatus:physics.suspensionTravelStatus(cfg),
+  cabMountVerticalTravelConfigured:!!cfg.cabMountVerticalTravel,
+  mirrorVerticalDeflectionConfigured:!!cfg.mirrorVerticalDeflection
  },
  cameraObstacles:cameraObstacles.map(obstacle=>({
   name:obstacle.name,
@@ -1892,6 +1896,13 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   }else if(wheelClearance?.roadSurfaceStatus==='configured-planar-surface-with-bounds'){
    reasons.push('учтена заданная плоскость дороги с указанными границами неопределённости; локальные неровности вне этого диапазона не моделируются');
   }
+  const verticalProfiles=cfg.vehicleVerticalProfiles||{};
+  if(verticalProfiles['tractor-cab']&&(!cfg.suspensionTravel||!cfg.cabMountVerticalTravel)){
+   reasons.push('вертикальный зазор кабины не подтверждён: требуется измеренный ход подвески шасси и отдельный интервал вертикального перемещения крепления кабины; используется только горизонтальная нижняя оценка');
+  }
+  if(cfg.mirrorOutboard>0&&verticalProfiles.mirror&&(!cfg.suspensionTravel||!cfg.cabMountVerticalTravel||!cfg.mirrorVerticalDeflection)){
+   reasons.push('вертикальный зазор зеркал не подтверждён: требуются ход подвески шасси, ход крепления кабины и отдельные интервалы податливости левого/правого зеркал; используется только горизонтальная нижняя оценка');
+  }
  }
  if(reverseDistance>0)reasons.push('задний ход: '+reverseSegments+' участков, '+reverseDistance.toFixed(1)+' м');
  if(gearChanges)reasons.push('переключений передачи: '+gearChanges);
@@ -2155,7 +2166,7 @@ function runPlannerWorker(options,onProgress){
   };
   const cancel=reason=>finish(new Error(reason));
   try{
-   worker=new Worker('./planner-worker.js?v=20261129-10');
+   worker=new Worker('./planner-worker.js?v=20261130-11');
    plannerWorker=worker;
    plannerReject=cancel;
    timeout=setTimeout(()=>finish(new Error('Фоновый расчёт превысил 90 секунд и был остановлен. Попробуйте более близкую конечную точку.')),90000);

@@ -27,6 +27,22 @@ const allProfiles={
  'trailer-wheel':{zMin:0,zMax:1.1,uncertaintyMargin:0.02}
 };
 const overheadAtCab={name:'Балка над кабиной',x:3.0,y:-0.1,w:0.4,h:0.2,zMin:4.5,zMax:4.8,zUncertainty:0.05};
+function calibratedSuspension(){
+ const point=()=>({compression:0.03,rebound:0.04,uncertainty:0.005});
+ const axle=()=>({left:point(),right:point()});
+ return {tractor:{front:axle(),rear:axle()},trailer:{axle1:axle(),axle2:axle(),axle3:axle()}};
+}
+const calibratedCabParams={
+ ...params,
+ wheelbaseUncertainty:0.02,
+ tractorFrontTrackUncertainty:0.02,
+ tractorRearTrackUncertainty:0.02,
+ trailerAxleSpacingUncertainty:0.02,
+ trailerTrackUncertainty:0.02,
+ suspensionTravel:calibratedSuspension(),
+ cabMountVerticalTravel:{min:-0.01,max:0.01,uncertainty:0.005}
+};
+
 
 test('vertical vehicle profiles are optional but strictly validated when supplied',()=>{
  assert.deepEqual(physics.validateVehicleVerticalProfiles(undefined),[]);
@@ -86,8 +102,8 @@ test('vertical profiles do not enable vertical separation while road surface rem
  assert.ok(result.verticalUnverifiedCount>0);
 });
 test('measured vertical profiles allow a separated overhead obstacle to use 3D prism distance',()=>{
- const result=planner.clearance(pose,[overheadAtCab],{...params,roadSurface:flatRoadSurface,vehicleVerticalProfiles:allProfiles});
- assert.ok(result.distance>=0.89,JSON.stringify(result));
+ const result=planner.clearance(pose,[overheadAtCab],{...calibratedCabParams,roadSurface:flatRoadSurface,vehicleVerticalProfiles:allProfiles});
+ assert.ok(result.distance>=0.75,JSON.stringify(result));
  assert.equal(result.verticalStatus,'vertical-separated');
  assert.equal(result.verticalUnverifiedCount,0);
  assert.ok(result.verticalEvaluatedCount>0);
@@ -95,7 +111,7 @@ test('measured vertical profiles allow a separated overhead obstacle to use 3D p
 
 test('overlapping vertical intervals remain a zero-clearance contact',()=>{
  const obstacle={...overheadAtCab,zMin:3.3,zMax:3.6,zUncertainty:0.01};
- const result=planner.clearance(pose,[obstacle],{...params,roadSurface:flatRoadSurface,vehicleVerticalProfiles:allProfiles});
+ const result=planner.clearance(pose,[obstacle],{...calibratedCabParams,roadSurface:flatRoadSurface,vehicleVerticalProfiles:allProfiles});
  assert.equal(result.distance,0);
  assert.equal(result.verticalStatus,'vertical-overlap');
 });
@@ -201,15 +217,21 @@ test('route assessment preserves vertical intervals while retaining the explicit
 
 
 test('measured mirror height is propagated as its own cab collision component',()=>{
- const p={...params,mirrorOutboard:0.45,vehicleVerticalProfiles:{
-  ...allProfiles,mirror:{zMin:1.9,zMax:3.8,uncertaintyMargin:0.1}
- }};
+ const p={
+  ...calibratedCabParams,mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8,
+  mirrorVerticalDeflection:{
+   left:{min:-0.01,max:0.02,uncertainty:0.005},
+   right:{min:-0.02,max:0.015,uncertainty:0.006}
+  },
+  vehicleVerticalProfiles:{...allProfiles,mirror:{zMin:1.9,zMax:3.8,uncertaintyMargin:0.1}}
+ };
  const parts=physics.vehicleCollisionParts(pose,p,0,true);
  const cab=parts.find(part=>part.vehiclePart==='кабина');
  const mirror=cab.components.find(component=>component.name==='левое зеркало');
  assert.ok(mirror);
- assert.ok(Math.abs(mirror.verticalRange.min-1.8)<1e-12);
- assert.ok(Math.abs(mirror.verticalRange.max-3.9)<1e-12);
+ assert.ok(mirror.verticalRange.min<1.8);
+ assert.ok(mirror.verticalRange.max>3.9);
+ assert.equal(mirror.verticalRange.mirrorDeflectionStatus,'configured-relative-vertical-deflection');
 });
 
 test('unknown mirror height is not inferred from the cab height profile',()=>{

@@ -2010,23 +2010,57 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v259 keeps the physics, articulated planner, app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
+test('PWA v260 keeps the physics, articulated planner, app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
  const plannerWorker=fs.readFileSync(path.join(root,'planner-worker.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(index,/vehicle-physics\.js\?v=20261129-18/);
+ assert.match(index,/vehicle-physics\.js\?v=20261130-19/);
  assert.match(index,/articulated-planner\.js\?v=20261129-9/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261129-9/);
- assert.match(index,/truckvision\.js\?v=20261129-29/);
+ assert.match(index,/truckvision\.js\?v=20261130-30/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
- assert.match(app,/planner-worker\.js\?v=20261129-10/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v259'/);
- assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261129-18/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261129-29/);
+ assert.match(app,/planner-worker\.js\?v=20261130-11/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v260'/);
+ assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-19/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-30/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
- assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261129-10/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-11/);
+});
+
+test('cab and mirror vertical-motion bounds are explicit PWA settings',()=>{
+ const root=path.join(__dirname,'..');
+ const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
+ const physicsSource=fs.readFileSync(path.join(root,'vehicle-physics.js'),'utf8');
+ assert.match(index,/id="cabMountVerticalTravel"/);
+ assert.match(index,/id="mirrorVerticalDeflection"/);
+ assert.match(index,/cabMountVerticalTravel/);
+ assert.match(index,/mirrorVerticalDeflection/);
+ assert.match(app,/cabMountVerticalTravel:null/);
+ assert.match(app,/mirrorVerticalDeflection:null/);
+ assert.match(app,/cabMountVerticalTravel','mirrorVerticalDeflection'/);
+ assert.match(physicsSource,/applyCabAndMirrorVerticalMotion/);
+ assert.match(physicsSource,/configured-relative-vertical-travel/);
+ assert.match(physicsSource,/configured-relative-vertical-deflection/);
+});
+
+test('cab and mirror vertical-motion JSON settings are parsed and validated',()=>{
+ const {elements,windowObject}=bootSimulator();
+ elements.cabMountVerticalTravel.value=JSON.stringify({min:-0.02,max:0.03,uncertainty:0.005});
+ elements.mirrorVerticalDeflection.value=JSON.stringify({
+  left:{min:-0.01,max:0.02,uncertainty:0.005},
+  right:{min:-0.015,max:0.02,uncertainty:0.006}
+ });
+ elements.apply.onclick();
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Параметры не применены/);
+ const vertical=windowObject.TruckVisionGetClearanceDiagnostics().verticalClearance;
+ assert.equal(vertical.cabMountVerticalTravelConfigured,true);
+ assert.equal(vertical.mirrorVerticalDeflectionConfigured,true);
+ elements.cabMountVerticalTravel.value='{bad';
+ elements.apply.onclick();
+ assert.match(elements.routeAdvice.textContent,/cabMountVerticalTravel: введите корректный JSON/);
 });
 
 test('stale live perception withholds numeric clearance even for known manual camera obstacles',async()=>{

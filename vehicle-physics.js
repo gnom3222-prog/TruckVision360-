@@ -389,6 +389,46 @@
   return errors;
  }
 
+ function validateVerticalMotionInterval(config,label){
+  const errors=[];
+  const prefix=label+': ';
+  if(!config||typeof config!=='object'||Array.isArray(config)){
+   return [prefix+'ожидается объект min/max/uncertainty.'];
+  }
+  for(const key of ['min','max','uncertainty']){
+   if(!Number.isFinite(config[key]))errors.push(prefix+key+' должен быть конечным измеренным числом в метрах.');
+  }
+  if(Number.isFinite(config.min)&&(config.min< -1||config.min>1))errors.push(prefix+'min должен находиться в диапазоне −1…1 м.');
+  if(Number.isFinite(config.max)&&(config.max< -1||config.max>1))errors.push(prefix+'max должен находиться в диапазоне −1…1 м.');
+  if(Number.isFinite(config.min)&&Number.isFinite(config.max)&&config.min>config.max)errors.push(prefix+'min не может превышать max.');
+  if(Number.isFinite(config.uncertainty)&&(config.uncertainty<0.001||config.uncertainty>0.5)){
+   errors.push(prefix+'uncertainty должна быть положительной и находиться в диапазоне 0,001–0,50 м.');
+  }
+  return errors;
+ }
+ function validateCabMirrorVerticalMotion(params){
+  const errors=[];
+  if(!params||typeof params!=='object'||Array.isArray(params))return errors;
+  if(params.cabMountVerticalTravel!==undefined&&params.cabMountVerticalTravel!==null){
+   errors.push(...validateVerticalMotionInterval(params.cabMountVerticalTravel,'cabMountVerticalTravel'));
+  }
+  if(params.mirrorVerticalDeflection!==undefined&&params.mirrorVerticalDeflection!==null){
+   const config=params.mirrorVerticalDeflection;
+   if(!config||typeof config!=='object'||Array.isArray(config)){
+    errors.push('mirrorVerticalDeflection должен содержать отдельные интервалы left и right.');
+   }else{
+    for(const side of ['left','right']){
+     if(config[side]===undefined){
+      errors.push('mirrorVerticalDeflection.'+side+' должен быть задан отдельно.');
+     }else{
+      errors.push(...validateVerticalMotionInterval(config[side],'mirrorVerticalDeflection.'+side));
+     }
+    }
+   }
+  }
+  return errors;
+ }
+
  function verticalRangeFromProfile(profile,extraMargin=0){
   if(!profile||!Number.isFinite(profile.zMin)||!Number.isFinite(profile.zMax)||profile.zMax<=profile.zMin)return null;
   const margin=profile.uncertaintyMargin;
@@ -740,6 +780,35 @@
   };
  }
 
+
+ function relativeVerticalMotionInterval(config){
+  if(validateVerticalMotionInterval(config,'relative vertical motion').length)return null;
+  return {min:config.min-config.uncertainty,max:config.max+config.uncertainty};
+ }
+ function applyCabAndMirrorVerticalMotion(range,polygon,q,params,mirrorSide=null){
+  if(!range)return null;
+  const chassis=suspensionTravelDisplacementRange(polygon,q,params,'tractor');
+  const cabMount=relativeVerticalMotionInterval(params&&params.cabMountVerticalTravel);
+  const mirrorMotion=mirrorSide?
+   relativeVerticalMotionInterval(params&&params.mirrorVerticalDeflection&&params.mirrorVerticalDeflection[mirrorSide]):
+   {min:0,max:0};
+  // Cab and mirror mounts move relative to the chassis. Without separately
+  // measured bounds, do not promote their nominal profile to a 3D clearance.
+  if(!chassis||!cabMount||!mirrorMotion)return null;
+  return {
+   min:range.min+chassis.min+cabMount.min+mirrorMotion.min,
+   max:range.max+chassis.max+cabMount.max+mirrorMotion.max,
+   suspensionStatus:chassis.status,
+   suspensionDisplacement:{min:chassis.min,max:chassis.max},
+   cabMountStatus:'configured-relative-vertical-travel',
+   cabMountDisplacement:{min:cabMount.min,max:cabMount.max},
+   ...(mirrorSide?{
+    mirrorDeflectionStatus:'configured-relative-vertical-deflection',
+    mirrorDeflection:{min:mirrorMotion.min,max:mirrorMotion.max}
+   }:{})
+  };
+ }
+
  function vehicleGeometryCalibrationStatus(params){
   const missingBounds=[];
   const axleSpacingResolution=params&&typeof params==='object'?
@@ -806,6 +875,18 @@
    check('mirrorOutboard','mirrorOutboardUncertainty','вынос зеркал');
    check('mirrorLongitudinal','mirrorLongitudinalUncertainty','продольное положение зеркал');
    check('mirrorLength','mirrorLengthUncertainty','длина оболочки зеркал');
+  }
+  const verticalProfiles=params&&params.vehicleVerticalProfiles||{};
+  const cabProfile=!!verticalProfiles['tractor-cab'];
+  const mirrorProfile=!!verticalProfiles.mirror&&params&&params.mirrorOutboard>0;
+  if((cabProfile||mirrorProfile)&&!params?.suspensionTravel){
+   missingBounds.push({parameter:'suspensionTravel',uncertainty:'suspensionTravel',label:'ход подвески шасси для вертикальной оболочки кабины/зеркал'});
+  }
+  if((cabProfile||mirrorProfile)&&!params?.cabMountVerticalTravel){
+   missingBounds.push({parameter:'cabMountVerticalTravel',uncertainty:'cabMountVerticalTravel.uncertainty',label:'отдельный вертикальный ход крепления кабины'});
+  }
+  if(mirrorProfile&&!params?.mirrorVerticalDeflection){
+   missingBounds.push({parameter:'mirrorVerticalDeflection',uncertainty:'mirrorVerticalDeflection.left/right.uncertainty',label:'отдельная вертикальная податливость левого и правого зеркал'});
   }
   if(params&&params.tractorRearTireCenterSpacing>0){
    check('tractorRearTireCenterSpacing','tractorRearTireCenterSpacingUncertainty','расстояние между центрами сдвоенных шин тягача');
@@ -1191,6 +1272,7 @@
   errors.push(...validateVehicleVerticalProfiles(params.vehicleVerticalProfiles));
   errors.push(...validateRoadSurface(params.roadSurface));
   errors.push(...validateSuspensionTravel(params.suspensionTravel,params));
+  errors.push(...validateCabMirrorVerticalMotion(params));
   return errors;
  }
 
@@ -1316,10 +1398,12 @@
   return [1,-1].map((side,index)=>{
    const center=localPoint(q,q.psi,longitudinal,side*(cabWidth/2+outboard/2));
    const polygon=bodyCorners(center,q.psi,length/2+uncertainty,-length/2-uncertainty,outboard+2*uncertainty);
+   const sideKey=index===0?'left':'right';
    return {
     name:index===0?'левое зеркало':'правое зеркало',
+    sideKey,
     polygon,
-    verticalRange:applySuspensionTravelToVerticalRange(vehicleVerticalRange(params,'mirror'),polygon,q,params,'tractor')
+    verticalRange:applyCabAndMirrorVerticalMotion(vehicleVerticalRange(params,'mirror'),polygon,q,params,sideKey)
    };
   });
  }
@@ -1419,7 +1503,7 @@
    ))
   );
   const tractorBodyRange=applySuspensionTravelToVerticalRange(vehicleVerticalRange(params,'tractor-body'),bodies[0],q,params,'tractor');
-  const tractorCabRange=applySuspensionTravelToVerticalRange(vehicleVerticalRange(params,'tractor-cab'),bodies[1],q,params,'tractor');
+  const tractorCabRange=applyCabAndMirrorVerticalMotion(vehicleVerticalRange(params,'tractor-cab'),bodies[1],q,params);
   const trailerBodyRange=applySuspensionTravelToVerticalRange(vehicleVerticalRange(params,'trailer-body'),bodies[2],q,params,'trailer');
   return [
    {vehiclePart:'тягач',bodyIndex:0,components:[
