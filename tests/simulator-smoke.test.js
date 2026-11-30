@@ -2701,7 +2701,7 @@ test('route control metadata reports complete forward/reverse and steering metri
  const summarize=simulator.windowObject.TruckVisionRouteControlMetadata;
  assert.equal(typeof summarize,'function');
  const result=summarize([
-  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,gearKnown:false,steerKnown:false,stepDistance:0},
   {x:1,y:0,psi:0,psiT:0,gear:1,steer:0.2,stepDistance:1},
   {x:2,y:0,psi:0,psiT:0,gear:-1,steer:0.2,stepDistance:1},
   {x:1,y:0,psi:0,psiT:0,gear:-1,steer:0.4,stepDistance:1}
@@ -2758,8 +2758,8 @@ test('route control metadata withholds steering complexity when steer is absent,
  assert.equal(invalid.steeringChanges,null);
 
  const flaggedUnknown=summarize([
-  {x:0,y:0,gear:1,steer:0,gearKnown:false,steerKnown:false,stepDistance:0},
-  {x:1,y:0,gear:-1,steer:0.2,stepDistance:1}
+  {x:0,y:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,gear:-1,steer:0.2,gearKnown:false,steerKnown:false,stepDistance:1}
  ]);
  assert.equal(flaggedUnknown.missingGearStateCount,1);
  assert.equal(flaggedUnknown.missingSteeringStateCount,1);
