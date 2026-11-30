@@ -1519,3 +1519,7 @@ Acceptance boundary: this is validation of planner inputs and PWA resource consi
 - [ ] Verify all 17 pose scenarios retain the unknown initial gear/steering flags and report the orientation-independent front-tire envelope when obstacles are present.
 - [ ] Verify the first moving segment is reported as an initial gear/steering selection, not as a measured prior-state change.
 - [ ] Mark a moving segment's gear or steering unknown and verify pose replay is rejected rather than filling it with forward/zero defaults.
+
+## Калибровка конкретного Volvo FH и полуприцепа
+
+Перед полевым тестом камеры и виртуального манёвра заполнить [VEHICLE-CALIBRATION-CHECKLIST.md](./VEHICLE-CALIBRATION-CHECKLIST.md). Особенно проверить, что эталон камеры и измеряемая плоскость ворот копланарны, а размеры проёма независимо подтверждены рулеткой/лазерным дальномером. Пиксельная повторяемость не заменяет полную границу оптической и геометрической неопределённости.
