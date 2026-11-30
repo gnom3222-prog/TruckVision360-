@@ -2108,7 +2108,7 @@ test('swept cab rate includes bounded horizontal cab and nested mirror envelopes
   'swept cab rate must cover every vertex of the same expanded cab/mirror polygons used for collision checks');
 });
 
-test('precomputed cab/mirror radius preserves the direct swept-rate result',()=>{
+test('public swept-rate and scalar APIs use the bounded cab/mirror envelope',()=>{
  const q={x:0.4,y:-0.7,psi:0.31,psiT:-0.12};
  const p={
   ...params,cabOffset:2.1,cabFront:1.35,cabRear:0.9,cabWidth:2.25,
@@ -2135,9 +2135,11 @@ test('precomputed cab/mirror radius preserves the direct swept-rate result',()=>
  const radius=Math.max(...cabGroup.components.flatMap(component=>
   component.polygon.map(point=>Math.hypot(point.x-q.x,point.y-q.y))
  ));
- const direct=planner.sweptDisplacementRatesPerMeter(0.25,p,q,0.05);
- const precomputed=planner.sweptDisplacementRatesPerMeter(0.25,p,q,0.05,radius);
- assert.deepEqual(precomputed,direct);
+ const rates=planner.sweptDisplacementRatesPerMeter(0.25,p,q,0.05);
+ const scalar=planner.sweptDisplacementPerMeter(0.25,p,q,0.05);
+ const requiredCabRate=(1+radius*Math.abs(Math.tan(0.25)/p.wheelbase))*rates.roadSurfaceRateScale;
+ assert.ok(rates.cab>=requiredCabRate-1e-10);
+ assert.equal(scalar,Math.max(rates.tractor,rates.cab,rates.trailer));
 });
 
 
