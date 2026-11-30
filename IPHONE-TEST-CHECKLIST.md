@@ -1511,3 +1511,11 @@ Acceptance boundary: this is validation of planner inputs and PWA resource consi
 - [ ] Repeat with the same numeric initial angle marked `steerKnown:false`; verify the stale number is ignored and no measured initial steering transition is claimed.
 - [ ] Repeat with a confirmed neutral initial angle and a non-neutral first command; verify the heuristic change penalty is applied.
 - [ ] Confirm the UI continues to label the initial steering angle unknown when it is not measured. Do not interpret the route-search penalty as steering effort or a physical safety metric.
+
+## PWA v293 — initial-control provenance in pose sensitivity
+
+- [ ] Confirm Service Worker cache `truckvision360-v293`, `articulated-planner.js?v=20261130-21`, `truckvision.js?v=20261130-54`, and `planner-worker.js?v=20261130-30`.
+- [ ] Run a fixed route with `gearKnown:false` and `steerKnown:false` only at the stationary initial state; keep all moving states confirmed.
+- [ ] Verify all 17 pose scenarios retain the unknown initial gear/steering flags and report the orientation-independent front-tire envelope when obstacles are present.
+- [ ] Verify the first moving segment is reported as an initial gear/steering selection, not as a measured prior-state change.
+- [ ] Mark a moving segment's gear or steering unknown and verify pose replay is rejected rather than filling it with forward/zero defaults.
