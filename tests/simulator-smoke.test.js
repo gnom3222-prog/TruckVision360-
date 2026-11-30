@@ -2712,6 +2712,10 @@ test('route control metadata reports complete forward/reverse and steering metri
  assert.equal(result.reverseSegments,1);
  assert.equal(result.steeringChanges,2);
  assert.equal(result.turns,3);
+ assert.equal(result.initialGearKnown,false);
+ assert.equal(result.initialSteeringKnown,false);
+ assert.match(result.summary,/исходная передача не подтверждена/);
+ assert.match(result.summary,/исходный угол руля не подтверждён/);
 });
 
 test('route control metadata withholds reverse metrics when gear is absent or marked unknown',()=>{
