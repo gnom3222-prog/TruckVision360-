@@ -1715,10 +1715,79 @@ function assessRouteRangeCoverage(path){
 }
 window.TruckVisionAssessRouteCoverage=path=>assessRouteRangeCoverage(path);
 
+function summarizeRouteControlMetadata(path){
+ const states=Array.isArray(path)?path:[];
+ let missingGearStateCount=0,invalidGearStateCount=0;
+ let missingSteeringStateCount=0,invalidSteeringStateCount=0;
+ for(const state of states){
+  if(!state||state.gear===undefined||state.gear===null||state.gearKnown===false){
+   missingGearStateCount++;
+  }else if(state.gear!==1&&state.gear!==-1){
+   invalidGearStateCount++;
+  }
+  if(!state||state.steer===undefined||state.steer===null||state.steerKnown===false){
+   missingSteeringStateCount++;
+  }else if(!Number.isFinite(state.steer)||Math.abs(state.steer)>=Math.PI/2){
+   invalidSteeringStateCount++;
+  }
+ }
+ const gearComplete=states.length>0&&missingGearStateCount===0&&invalidGearStateCount===0;
+ const steeringComplete=states.length>0&&missingSteeringStateCount===0&&invalidSteeringStateCount===0;
+ let gearChanges=null,reverseDistance=null,reverseSegments=null;
+ if(gearComplete){
+  gearChanges=0;reverseDistance=0;reverseSegments=0;
+  let previousGear=states[0].gear;
+  let wasReverse=previousGear===-1;
+  for(let index=1;index<states.length;index++){
+   const current=states[index],previous=states[index-1];
+   const segmentDistance=planner.routeSegmentDistance(previous,current,index,'maneuver control metrics').distance;
+   if(current.gear===-1){
+    reverseDistance+=segmentDistance;
+    if(!wasReverse)reverseSegments++;
+   }
+   if(current.gear!==previousGear)gearChanges++;
+   wasReverse=current.gear===-1;
+   previousGear=current.gear;
+  }
+ }
+ let steeringChanges=null,initialSteeringActions=null;
+ if(steeringComplete){
+  steeringChanges=0;
+  initialSteeringActions=0;
+  for(let index=1;index<states.length;index++){
+   if(Math.abs(states[index].steer-states[index-1].steer)>0.12)steeringChanges++;
+  }
+ }
+ const complete=gearComplete&&steeringComplete;
+ const summary=[
+  gearComplete?'передача подтверждена':
+   'передача не подтверждена в '+(missingGearStateCount+invalidGearStateCount)+' узлах',
+  steeringComplete?'угол руля подтверждён':
+   'угол руля не подтверждён в '+(missingSteeringStateCount+invalidSteeringStateCount)+' узлах'
+ ].join('; ');
+ return {
+  complete,gearComplete,steeringComplete,
+  missingGearStateCount,invalidGearStateCount,
+  missingSteeringStateCount,invalidSteeringStateCount,
+  gearChanges,steeringChanges,initialSteeringActions,
+  reverseDistance,reverseSegments,
+  turns:complete?gearChanges+steeringChanges+initialSteeringActions:null,
+  summary
+ };
+}
+window.TruckVisionRouteControlMetadata=summarizeRouteControlMetadata;
+
 // Route states are sampled by the planner; this check screens declared sector ranges
 // from one fusion reference and does not claim physical sensor visibility.
 function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDetail=null,trajectoryClearance=null){
- let length=0,gearChanges=0,steeringChanges=0,initialSteeringActions=0,reverseDistance=0,reverseSegments=0;
+ const routeControlMetadata=summarizeRouteControlMetadata(path);
+ const routeControlMetadataComplete=routeControlMetadata.complete;
+ let length=0;
+ const gearChanges=routeControlMetadata.gearChanges;
+ const steeringChanges=routeControlMetadata.steeringChanges;
+ const initialSteeringActions=routeControlMetadata.initialSteeringActions;
+ const reverseDistance=routeControlMetadata.reverseDistance;
+ const reverseSegments=routeControlMetadata.reverseSegments;
  let minClearance=Infinity,minClearanceDetail=null,maxBeta=0,collision=false,clearanceError=null;
  const routeObstacles=showObstacles?sceneObstacles():[];
  const perceptionRouteCoverage=assessRouteRangeCoverage(path);
@@ -1738,34 +1807,14 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  if(clearanceGeometryCalibrationIncomplete){
   clearanceError='геометрия автопоезда для оценки зазора не подтверждена: '+clearanceGeometryCalibration.errors.join(' ');
  }
- let previousGear=path[0]?.gear||1,previousSteer=path[0]?.steer||0;
- let previousGearKnown=path[0]?.gearKnown!==false;
- let previousSteerKnown=path[0]?.steerKnown!==false,wasReverse=false;
  for(let i=0;i<path.length;i++){
   const q=path[i];
-  const currentGear=q.gear===-1?-1:1;
-  const currentSteer=Number.isFinite(q.steer)?q.steer:0;
   if(i>0){
    const prev=path[i-1];
    const segmentLength=planner.routeSegmentDistance(prev,q,i,'route metrics').distance;
    length+=segmentLength;
-   const reversing=currentGear<0;
-   if(reversing){
-    reverseDistance+=segmentLength;
-    if(!wasReverse)reverseSegments++;
-   }
-   if(previousGearKnown&&currentGear!==previousGear)gearChanges++;
-   if(Math.abs(currentSteer-previousSteer)>0.12){
-    if(previousSteerKnown)steeringChanges++;
-    else initialSteeringActions++;
-   }
-   wasReverse=reversing;
-   previousGearKnown=true;
-   previousSteerKnown=true;
-  }else wasReverse=currentGear<0;
-  previousGear=currentGear;
-  previousSteer=currentSteer;
-  if(showObstacles&&!clearanceError){
+  }
+  if(showObstacles&&!clearanceError){  if(showObstacles&&!clearanceError){
    try{
     const c=checkClearance(q);
     if(c.distance<minClearance){
@@ -1874,7 +1923,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  if(intermediateWheelContact)collision=true;
  const wheelLowerBounds=Array.isArray(wheelClearance?.wheels)?
   wheelClearance.wheels.map(wheel=>wheel.minimumClearanceLowerBound).filter(Number.isFinite):[];
- const turns=gearChanges+steeringChanges+initialSteeringActions;
+ const turns=routeControlMetadata.turns;
  const clearanceByPart=Array.isArray(trajectoryClearance?.parts)?trajectoryClearance.parts:[];
  const partLowerBounds=clearanceByPart.map(part=>part.minimumClearanceLowerBound).filter(Number.isFinite);
  const clearanceForAssessment=clearanceGeometryCalibrationIncomplete?
@@ -1892,14 +1941,17 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  const wheelClearanceIncomplete=!!wheelClearance&&wheelClearance.segmentsWithoutIntermediateKinematicSamples>0;
  const wheelClearanceSpacingUncertaintyIncomplete=!!wheelClearance&&routeObstacles.length>0&&
   wheelClearance.axleSpacingUncertaintyStatus!=='complete';
- const clearanceInsufficient=!!clearanceError||!!wheelClearanceError||wheelClearanceIncomplete||
+ const clearanceInsufficientForOtherReasons=!!clearanceError||!!wheelClearanceError||wheelClearanceIncomplete||
   wheelClearanceSpacingUncertaintyIncomplete||perceptionRouteCoverageIncomplete||articulationBoundIncomplete||
   (Number.isFinite(effectiveClearance)&&effectiveClearance<0.35);
+ const clearanceInsufficient=clearanceInsufficientForOtherReasons||!routeControlMetadataComplete;
  const articulationWarning=maxBeta>=ARTICULATION_WARNING_DEG;
  const articulationBlocked=maxBeta>=ARTICULATION_STOP_DEMO_DEG;
- const score=gearChanges*1.2+(steeringChanges+initialSteeringActions)*0.4+(reverseDistance>0?1.5:0)+(articulationWarning?3:maxBeta>30?1.5:0)+
-  (effectiveClearance<0.35?4:effectiveClearance<0.75?2:effectiveClearance<1.5?1:0)+(!reached?3:0)+(collision?8:0);
- const reasons=[];
+ const score=routeControlMetadataComplete?
+  gearChanges*1.2+(steeringChanges+initialSteeringActions)*0.4+(reverseDistance>0?1.5:0)+(articulationWarning?3:maxBeta>30?1.5:0)+
+   (effectiveClearance<0.35?4:effectiveClearance<0.75?2:effectiveClearance<1.5?1:0)+(!reached?3:0)+(collision?8:0):
+  null;
+ const reasons=[]; const reasons=[];
  const vehicleGeometryCalibration=typeof physics.vehicleGeometryCalibrationStatus==='function'?
   physics.vehicleGeometryCalibrationStatus(cfg):
   {status:'diagnostic-unavailable',missingBounds:[],positiveBoundsPresent:false,measurementProvenanceVerified:false};
@@ -1953,11 +2005,15 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
    reasons.push('горизонтальный зазор зеркал не подтверждён: требуются отдельные измеренные интервалы движения левого и правого кронштейнов относительно кабины');
   }
  }
- if(reverseDistance>0)reasons.push('задний ход: '+reverseSegments+' участков, '+reverseDistance.toFixed(1)+' м');
- if(gearChanges)reasons.push('переключений передачи: '+gearChanges);
- if(steeringChanges)reasons.push('изменений рулевого режима: '+steeringChanges);
- if(initialSteeringActions)reasons.push('первое рулевое действие при начале маршрута');
- if(clearanceGeometryCalibration.errors.length)reasons.push('Проверка геометрии для оценки зазора не выполнена: '+clearanceGeometryCalibration.errors.join(' '));
+ if(!routeControlMetadataComplete){
+  reasons.push('сложность манёвра не оценена: '+routeControlMetadata.summary+
+   '; значения передачи и рулевого угла не подставляются по умолчанию, виртуальный автопроезд заблокирован');
+ }
+ if(routeControlMetadata.gearComplete&&reverseDistance>0)reasons.push('задний ход: '+reverseSegments+' участков, '+reverseDistance.toFixed(1)+' м');
+ if(routeControlMetadata.gearComplete&&gearChanges)reasons.push('переключений передачи: '+gearChanges);
+ if(routeControlMetadata.steeringComplete&&steeringChanges)reasons.push('изменений рулевого режима: '+steeringChanges);
+ if(routeControlMetadata.steeringComplete&&initialSteeringActions)reasons.push('первое рулевое действие при начале маршрута');
+ if(clearanceGeometryCalibration.errors.length)reasons.push('Проверка геометрии для оценки зазора не выполнена: '+clearanceGeometryCalibration.errors.join(' ')); if(clearanceGeometryCalibration.errors.length)reasons.push('Проверка геометрии для оценки зазора не выполнена: '+clearanceGeometryCalibration.errors.join(' '));
  if(clearanceError)reasons.push('Проверка зазора по контуру не подтверждена: '+clearanceError+'; нижняя оценка зазора не считается действительной, виртуальный автопроезд заблокирован');
  if(collision)reasons.push('пересечение с препятствием');
  if(intermediateWheelContact)reasons.push('промежуточная RK4-выборка контура шины пересекает препятствие; виртуальный автопроезд заблокирован');
@@ -2050,7 +2106,11 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   wheelTrackSegmentsWithoutKinematicEstimate:wheelTrajectory.segmentsWithoutKinematicEstimate,
   wheelTrackSegmentsMissingControlMetadata:wheelTrajectory.segmentsMissingControlMetadata,
   wheelTrackSummary,tireTrajectory,tireTrajectoryError,
-  level:collision||!reached||articulationBlocked||clearanceInsufficient?'Не пройден':score>=7?'Высокая':score>=3?'Средняя':'Низкая',
+  level:collision||!reached||articulationBlocked||clearanceInsufficientForOtherReasons?'Не пройден':
+   !routeControlMetadataComplete?'Не определена':score>=7?'Высокая':score>=3?'Средняя':'Низкая',
+  maneuverControlMetadataComplete:routeControlMetadataComplete,
+  maneuverControlMetadata:routeControlMetadata,
+  maneuverControlMetadataSummary:routeControlMetadata.summary,
   maxBeta,articulationPeak,articulationWarning,
   articulationSampling:{
    sampleCount:articulationPeak.sampleCount,
@@ -3096,9 +3156,12 @@ const parameterAxleScrubNote=parameterAxleScrub.status==='sampled-envelope-compl
    'Начало манёвра: '+gearText+'; первое рулевое действие: '+firstTurnText+
    '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+jointAdviceNote+recommendationNote+selectionEvidenceText+axleScrubEvidenceText+sensitivityNote+parameterNote+parameterAxleScrubNote+' Маршрут до точки ('
    gx.toFixed(1)+', '+gy.toFixed(1)+') м; длина '+m.length.toFixed(1)+
-   ' м; переключений передачи: '+m.gearChanges+'; изменений руля: '+m.steeringChanges+
-   '; задний ход: '+m.reverseDistance.toFixed(1)+' м. Заданный конечный курс '+headingDegrees.toFixed(0)+
-   '°; ошибка курса '+m.finalHeadingErrorDeg.toFixed(1)+'°; угол сочленения у цели '+
+   ' м; '+(m.maneuverControlMetadataComplete?
+    'переключений передачи: '+m.gearChanges+'; изменений руля: '+m.steeringChanges+
+     '; задний ход: '+m.reverseDistance.toFixed(1)+' м':
+    'сложность управления не оценена ('+m.maneuverControlMetadataSummary+')')+
+   '. Заданный конечный курс '+headingDegrees.toFixed(0)+
+   '°; ошибка курса '+m.finalHeadingErrorDeg.toFixed(1)+'°; угол сочленения у цели '+   '°; ошибка курса '+m.finalHeadingErrorDeg.toFixed(1)+'°; угол сочленения у цели '+
    m.finalArticulationDeg.toFixed(1)+'° (допуск '+articulationLimitDegrees.toFixed(0)+'°); '+articulationPeakText+'.'+geometryNote+parameterNote+poseSensitivityNote+poseRecommendationNote+jointAdviceNote;
 
   const closestLocationText=m.clearanceDetail?
