@@ -2641,7 +2641,7 @@ test('vehicle collision parts use a circumscribed front-tire envelope when steer
   wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
   trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
   tractorFrontOverhang:4.0,tractorRearOverhang:1.0,tractorBodyWidth:2.3,
-  tractorFrontTrack:2.05,tireLength:0.72,tireWidth:0.44
+  tractorFrontTrack:2.05,tractorSteeringTrack:2.05,tireLength:0.72,tireWidth:0.44
  };
  const unknown={x:0,y:0,psi:0,psiT:0,steer:0,steerKnown:false};
  const groups=physics.vehicleCollisionParts(unknown,p);
