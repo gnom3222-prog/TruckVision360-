@@ -1755,6 +1755,9 @@ test('virtual playback stops at the last waypoint before a gear change and requi
  assert.match(block,/const gear=routePlayback\.currentGear/);
  assert.match(block,/nextGearTransition&&nextGearTransition.invalid/);
  assert.match(block,/routePlayback.currentGear!==1&&routePlayback.currentGear!==-1/);
+ assert.match(block,/const controlState=plannedRoute\[index\]/);
+ assert.match(block,/controlState\.gear!==routePlayback\.currentGear/);
+ assert.match(block,/controlState\.steerKnown===false/);
  const stopCheck=block.indexOf('if(Math.abs(speed)>0.02)');
  const hold=block.indexOf('routePlayback.awaitingGearConfirmation=true');
  assert.ok(stopCheck>=0&&hold>stopCheck);
@@ -1781,6 +1784,9 @@ test('virtual playback stops at the last waypoint before a gear change and requi
  assert.match(startHandler,/sample\.gearKnown===false/);
  assert.match(startHandler,/sample\.steerKnown===false/);
  assert.match(startHandler,/currentGear:initialPlaybackGear/);
+ const controlValidationIndex=startHandler.indexOf('const invalidControlIndex');
+ const resumeIndex=startHandler.indexOf('if(routePlayback.active&&routePlayback.paused)');
+ assert.ok(controlValidationIndex>=0&&resumeIndex>controlValidationIndex,'route controls must be revalidated before playback resume');
  assert.match(startHandler,/routePlayback.awaitingGearConfirmation/);
 });
 
