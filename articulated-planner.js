@@ -503,6 +503,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    let nearest=perPart[0];
    for(let i=1;i<perPart.length;i++)if(perPart[i].distance<nearest.distance)nearest=perPart[i];
    return {distance:nearest.distance,hit:nearest.obstacle,obstacle:nearest.obstacle,
+    steeringOrientationStatus:groups[0]?.steeringOrientationStatus||'unavailable',
     vehiclePart:nearest.vehiclePart,bodyIndex:nearest.bodyIndex,component:nearest.component,verticalStatus:nearest.verticalStatus,verticalGap:nearest.verticalGap,
     suspensionStatus:nearest.suspensionStatus,suspensionDisplacement:nearest.suspensionDisplacement,
     roadSurfaceStatus:nearest.roadSurfaceStatus||(
@@ -747,10 +748,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    const gearKnown=state.gearKnown!==false&&(gear===1||gear===-1);
    const steerKnown=state.steerKnown!==false&&Number.isFinite(steer)&&Math.abs(steer)<Math.PI/2;
    if(index>0&&!gearKnown){
-    throw new Error('Route state '+index+' has unknown or invalid gear for moving per-part clearance analysis.');
+    throw new Error('Route state '+index+' has an invalid or missing gear (or gearKnown:false) for moving per-part clearance analysis.');
    }
    if(index>0&&!steerKnown){
-    throw new Error('Route state '+index+' has unknown or invalid steering for moving per-part clearance analysis.');
+    throw new Error('Route state '+index+' has an invalid steering angle or unconfirmed steering (steerKnown:false) for moving per-part clearance analysis.');
    }
    if(index===0&&state.steerKnown===true&&!Number.isFinite(steer)){
     throw new Error('Initial route state declares steering known but has no finite angle for per-part clearance analysis.');
@@ -813,6 +814,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    item.minimumClearanceLowerBound<best.minimumClearanceLowerBound?item:best,parts[0]);
   return {
    statesAnalyzed:states.length,segmentsAnalyzed:Math.max(0,states.length-1),distanceAlongRoute,
+   initialSteeringOrientationStatus:states[0].steerKnown===false||!Number.isFinite(states[0].steer)?
+    'unknown-circumscribed-envelope':'confirmed-state-steering',
    parts,minimumClearanceLowerBound:limitingPart.minimumClearanceLowerBound,verticalUnverifiedChecks,verticalEvaluatedChecks,
    limitingPart:limitingPart.vehiclePart,limitingDetail:limitingPart.limitingDetail,
    method:'per-part Hausdorff displacement bound from each segment start pose',
