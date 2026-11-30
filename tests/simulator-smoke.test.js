@@ -120,12 +120,13 @@ function validGateMeasurementProvenance(){
  return {
   schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
   recordedAt:'2026-11-28T20:00:04.000Z',
+   coplanarity:{confirmed:true,source:'operator-checkbox',referenceAndTargetSamePlane:true,visionVerified:false},
   camera:{requestedFacingMode:'environment',reportedFacingMode:'environment',videoWidth:1920,videoHeight:1080,deviceLabelPresent:false},
   reference:{referenceWidth:0.297,referenceHeight:0.210,sigmaPixels:2,sigmaReference:0.002},
   samples:[1,2,3].map(index=>({
    frameId:index,capturedAt:'2026-11-28T20:00:0'+index+'.000Z',videoTimeSeconds:index,
    frameWidth:1920,frameHeight:1080,width:3.8+(index-2)*0.002,height:4.1+(index-2)*0.002,
-   sigmaWidth:0.01,sigmaHeight:0.01
+   sigmaWidth:0.01,sigmaHeight:0.01,coplanarityConfirmed:true
   })),
   measurement:{
    width:3.802,height:4.102,sigmaWidth:0.01,sigmaHeight:0.01,
@@ -156,13 +157,14 @@ function validCameraObstacleMeasurementProvenance({measurement,readings,repeatab
  return {
   schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
   recordedAt:'2026-11-28T20:00:04.000Z',
+  coplanarity:{confirmed:true,source:'operator-checkbox',referenceAndTargetSamePlane:true,visionVerified:false},
   camera:{requestedFacingMode:'environment',reportedFacingMode:'environment',videoWidth:1920,videoHeight:1080,deviceLabelPresent:false},
   reference,
   samples:readings.map((reading,index)=>({
    ...reading,frameId:index+1,capturedAt:'2026-11-28T20:00:0'+(index+1)+'.000Z',
    videoTimeSeconds:index+1,frameWidth:1920,frameHeight:1080,
    referenceWidth:reference.referenceWidth,referenceHeight:reference.referenceHeight,
-   sigmaPixels:reference.sigmaPixels,sigmaReference:reference.sigmaReference
+   sigmaPixels:reference.sigmaPixels,sigmaReference:reference.sigmaReference,coplanarityConfirmed:true
   })),
   measurement:{
    width:measurement.width,height:measurement.height,
@@ -870,7 +872,9 @@ test('camera obstacle registration records three-frame provenance with explicit 
  assert.equal(records[0].metadata.samples.length,3);
  assert.equal(records[0].metadata.mapRegistration.positionSource,'operator-manual');
  assert.equal(records[0].metadata.verticalMeasurement.source,'manual-independent-measurement');
- assert.equal(records[0].metadata.imagesStored,false);
+ assert.equal(records[0].metadata.coplanarity.confirmed,true);
+  assert.equal(records[0].metadata.coplanarity.visionVerified,false);
+  assert.equal(records[0].metadata.imagesStored,false);
  assert.equal(records[0].metadata.deviceIdentifiersStored,false);
  assert.equal(windowObject.TruckVisionClearCameraObstacles(),true);
  assert.equal(windowObject.TruckVisionAddCameraObstacle(measurement,anchor,heading,name,poseUncertainty,repeatability,verticalMeasurement),true);
@@ -901,6 +905,9 @@ test('camera obstacle registration rejects inconsistent provenance without addin
   datum:'local-road-surface',source:'manual-independent-measurement',confirmed:true
  };
  const mutations=[
+  provenance=>{provenance.coplanarity.confirmed=false;},
+  provenance=>{delete provenance.coplanarity;},
+  provenance=>{provenance.samples[0].coplanarityConfirmed=false;},
   provenance=>{provenance.samples[1].capturedAt=provenance.samples[0].capturedAt;},
   provenance=>{provenance.samples[2].frameWidth=1280;},
   provenance=>{provenance.repeatability.meanWidth+=0.1;},
@@ -999,6 +1006,9 @@ test('camera gate provenance rejects inconsistent timestamps, frame dimensions, 
   clearHeight:4.1,heightUncertaintyBound:0.12,measurementProvenance:provenance
  });
  const cases=[
+  provenance=>{provenance.coplanarity.confirmed=false;},
+  provenance=>{delete provenance.coplanarity;},
+  provenance=>{provenance.samples[0].coplanarityConfirmed=false;},
   provenance=>{provenance.samples[1].capturedAt=provenance.samples[0].capturedAt;},
   provenance=>{provenance.samples[2].frameWidth=1280;},
   provenance=>{provenance.repeatability.meanWidth+=0.1;},
@@ -1032,6 +1042,9 @@ test('camera measurement source records capture metadata without storing frames 
  const source=fs.readFileSync(path.join(__dirname,'..','camera-measure.js'),'utf8');
  assert.match(source,/frameId:frameCaptureId,capturedAt:frameCapturedAt,videoTimeSeconds:frameCaptureTime/);
  assert.match(source,/registration\.measurementProvenance=/);
+ assert.match(source,/planeConfirmationMode!==mode/);
+ assert.match(source,/coplanarity:\{confirmed:/);
+ assert.match(source,/operator-checkbox/);
  assert.match(source,/gateRepeatabilityComplete=true;\s+const anchor=gateRepeatabilityPose\.anchor/,
   'a failed registration must seal the three-frame series instead of accepting a fourth sample');
  assert.match(source,/imagesStored:false,deviceIdentifiersStored:false,independenceClaimed:false/);
@@ -2010,7 +2023,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v260 keeps the physics, articulated planner, app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
+test('PWA v262 keeps camera coplanarity validation and cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2019,13 +2032,19 @@ test('PWA v260 keeps the physics, articulated planner, app, perception adapter, 
  assert.match(index,/vehicle-physics\.js\?v=20261130-19/);
  assert.match(index,/articulated-planner\.js\?v=20261129-9/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261129-9/);
- assert.match(index,/truckvision\.js\?v=20261130-30/);
+ assert.match(index,/truckvision\.js\?v=20261130-31/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
+ assert.match(index,/camera-measure\.js\?v=20261130-8/);
+ assert.match(index,/id="cameraGateCoplanarConfirmed"/);
+ assert.match(index,/id="cameraObstacleCoplanarConfirmed"/);
  assert.match(app,/planner-worker\.js\?v=20261130-11/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v260'/);
+ assert.match(app,/coplanarity\.confirmed!==true/);
+ assert.match(app,/sample\.coplanarityConfirmed!==true/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v262'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-19/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-30/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-31/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
+ assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-8/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-11/);
 });
 

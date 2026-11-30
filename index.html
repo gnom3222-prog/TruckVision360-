@@ -501,6 +501,7 @@ main{padding:8px 8px calc(94px + env(safe-area-inset-bottom))}.cockpit{padding:8
 </div>
 <p class="small">Например, лист A4 в альбомной ориентации: 0,297 × 0,210 м. Значения неопределённости — вводимые предположения для оценки чувствительности, а не измеренные характеристики камеры.</p>
 <div class="camera-actions"><button id="cameraCalibrate">1 · Калибровать по 4 углам эталона</button><button id="cameraMeasureGate" class="primary">2 · Измерить 4 угла ворот</button><button id="cameraReset">Сбросить калибровку</button></div>
+<label class="small"><input id="cameraGateCoplanarConfirmed" type="checkbox"> Подтверждаю для следующего кадра, что эталон и все четыре угла проёма ворот лежат в одной физической плоскости. Гомография не исправляет параллакс, если плоскости различаются.</label>
 <div class="section">Повторяемость измерения ворот</div>
 <p class="small">Для переноса ширины на карту нужны минимум три отдельно зафиксированных кадра. После каждого измерения нажмите «Сбросить калибровку», дождитесь движения видеокадра, заново отметьте эталон и ворота. По возможности повторите съёмку с немного другого расстояния или ракурса, сохраняя эталон и проём в одной плоскости. Центр ворот и направление линии должны оставаться неизменными во всей серии; при изменении очистите серию. Это проверка разброса повторов, а не доказательство статистической независимости ошибок.</p>
 <div class="grid">
@@ -511,6 +512,7 @@ main{padding:8px 8px calc(94px + env(safe-area-inset-bottom))}.cockpit{padding:8
 <p id="cameraRepeatabilityStatus" class="small" aria-live="polite">Повторяемость не оценена. Нужны минимум три отдельно зафиксированных кадра.</p>
 <div class="section">Измерить отдельное препятствие</div>
 <p class="small">Для основания препятствия эталон должен находиться в той же плоскости пола. Если вы калибровали камеру по вертикальной плоскости ворот, сбросьте калибровку и выполните её заново с эталоном на полу. Центр X/Y задаётся относительно начала координат карты, направление — от оси +X; оба параметра вводятся вручную. Камера определяет только размеры основания.</p>
+<label class="small"><input id="cameraObstacleCoplanarConfirmed" type="checkbox"> Подтверждаю для следующего кадра, что эталон и четыре угла основания препятствия находятся в одной плоскости пола.</label>
 <div class="section">Повторяемость основания препятствия</div>
 <p class="small">На карту объект переносится только после трёх отдельных кадров. После каждого измерения сбросьте калибровку, дождитесь нового кадра, заново отметьте эталон и основание. Название, координаты, курс, допуски привязки, размеры эталона и допущения неопределённости должны оставаться неизменными. Это проверка разброса, а не доказательство независимости ошибок.</p>
 <div class="grid">
@@ -568,10 +570,10 @@ main{padding:8px 8px calc(94px + env(safe-area-inset-bottom))}.cockpit{padding:8
 <script src="vehicle-physics.js?v=20261130-19"></script>
 <script src="articulated-planner.js?v=20261129-9"></script>
 <script src="sensor-perception.js?v=20261129-16"></script>
-<script src="truckvision.js?v=20261130-30"></script>
+<script src="truckvision.js?v=20261130-31"></script>
 <script src="voice.js?v=20261123-4"></script>
 <script src="camera-geometry.js?v=20261128-7"></script>
-<script src="camera-measure.js?v=20261128-7"></script>
+<script src="camera-measure.js?v=20261130-8"></script>
 
 <script>
 // App-style section navigation. Existing controls remain in the DOM with their IDs.
