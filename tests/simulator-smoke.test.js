@@ -2062,7 +2062,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v280 validates requested parameter bounds before joint replay',()=>{
+test('PWA v280 verifies explicit wheel control metadata and resource alignment',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2081,6 +2081,10 @@ test('PWA v280 validates requested parameter bounds before joint replay',()=>{
  assert.match(index,/id="cameraObstacleIndependentCheckConfirmed"/);
  assert.match(index,/сверены отдельно рулеткой или лазерным дальномером/);
  assert.match(app,/planner-worker\.js\?v=20261130-23/);
+ assert.match(app,/wheelTrackSegmentsMissingControlMetadata/);
+ assert.match(app,/частично не определена: передача отсутствует в/);
+ assert.match(app,/передача и\\/или угол руля отсутствуют в/);
+ assert.match(app,/result.segmentsMissingControlMetadata>0/);
  assert.match(app,/coplanarity\.confirmed!==true/);
  assert.match(app,/sample\.coplanarityConfirmed!==true/);
  assert.match(app,/горизонтальный зазор кабины не подтверждён/);
