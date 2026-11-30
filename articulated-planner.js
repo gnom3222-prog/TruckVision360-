@@ -1447,7 +1447,9 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   }
   const requiredClearance=minClearance;
   const initial={
-   q:{...start},g:0,f:h(start),parent:null,gear:1,steer:0,samples:[],firstTurnChosen:false,
+   q:{...start},g:0,f:h(start),parent:null,
+   gear:startSnapshot.gear,steer:startSnapshot.steer,
+   samples:[],firstTurnChosen:false,
    clearance:startClearance,clearanceDetail:startDetail,
    sweptLowerBound:startClearance,sweptLowerBoundDetail:initialSweptDetail
   };
@@ -1556,7 +1558,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     if(!valid)continue;
     const nk=key(q);
     const gearPenalty=gear<0?0.55:0;
-    const steerPenalty=Math.abs(steer)*0.08+(cur.steer!==steer?0.10:0);
+    // Do not invent a neutral initial steering angle: only charge a change
+    // penalty when the previous steering command is actually known.
+    const steeringChangePenalty=Number.isFinite(cur.steer)&&cur.steer!==steer?0.10:0;
+    const steerPenalty=Math.abs(steer)*0.08+steeringChangePenalty;
     const ng=cur.g+primitive+gearPenalty+steerPenalty;
     if(ng>=(best.get(nk)??Infinity))continue;
     best.set(nk,ng);
