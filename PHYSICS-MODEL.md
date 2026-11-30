@@ -1494,3 +1494,11 @@ PWA v290 uses `articulated-planner.js?v=20261130-18`, `planner-worker.js?v=20261
 PWA v291 использует `articulated-planner.js?v=20261130-19`, `truckvision.js?v=20261130-52`, `planner-worker.js?v=20261130-28` и Service Worker cache `truckvision360-v291`. HTML, Worker imports, URL Planner Worker, precache и smoke assertions синхронизированы.
 
 Эти проверки подтверждают полноту метаданных виртуального маршрута, но не измеряют фактическое положение селектора КПП, включение сцепления или время переключения на Volvo FH. Стоимость маршрута остаётся эвристической, а виртуальное воспроизведение не управляет реальным автомобилем.
+
+## PWA v292 — steering-change cost requires a known previous angle
+
+The search node no longer seeds its previous steering command with an assumed zero. Its initial gear and steering metadata are copied from the validated initial-pose snapshot; unknown values remain `null`. The heuristic steering-change penalty is charged only when the previous steering angle is finite and known. The absolute steering-command magnitude penalty remains, so an unknown initial angle does not make a larger steering command free.
+
+This changes route-search preference only. It does not estimate steering actuator effort, steering-wheel torque, rack dynamics, tire force, or driver workload. If the initial angle is unknown, the first command is not counted as a measured steering transition.
+
+PWA v292 uses `articulated-planner.js?v=20261130-20`, `truckvision.js?v=20261130-53`, `planner-worker.js?v=20261130-29`, and Service Worker cache `truckvision360-v292`. Page, Planner Worker import, application Worker URL, precache, and smoke assertions are aligned.
