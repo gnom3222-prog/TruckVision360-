@@ -1503,3 +1503,11 @@ Acceptance boundary: this is validation of planner inputs and PWA resource consi
 - [ ] Поставить воспроизведение на паузу, сделать управляющие данные неполными и попробовать продолжить; убедиться, что повторная проверка блокирует продолжение.
 - [ ] После остановки подтвердить, что неактивное состояние не хранит фиктивную текущую передачу.
 - [ ] Не считать эти проверки подтверждением фактического включения КПП, сцепления или времени переключения на реальном Volvo FH.
+
+## PWA v292 — initial steering provenance in route scoring
+
+- [ ] Confirm Service Worker cache `truckvision360-v292` and resources `articulated-planner.js?v=20261130-20`, `truckvision.js?v=20261130-53`, and `planner-worker.js?v=20261130-29`.
+- [ ] Build a deterministic test route whose first commanded steering angle matches a confirmed initial steering angle; verify no steering-change penalty is added for that first command.
+- [ ] Repeat with the same numeric initial angle marked `steerKnown:false`; verify the stale number is ignored and no measured initial steering transition is claimed.
+- [ ] Repeat with a confirmed neutral initial angle and a non-neutral first command; verify the heuristic change penalty is applied.
+- [ ] Confirm the UI continues to label the initial steering angle unknown when it is not measured. Do not interpret the route-search penalty as steering effort or a physical safety metric.
