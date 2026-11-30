@@ -221,6 +221,18 @@ function calibrateSyntheticClearanceGeometry(elements){
   assert.ok(elements[id], 'Synthetic calibration input is missing: '+id);
   elements[id].value=value;
  }
+ const motionAxis=(min,max,uncertainty=0.005)=>({min,max,uncertainty});
+ elements.cabMountHorizontalMotion.value=JSON.stringify({
+  longitudinal:motionAxis(-0.02,0.02),lateral:motionAxis(-0.02,0.02),
+  headingDeg:motionAxis(-0.5,0.5,0.1)
+ });
+ const mirrorMotion=offset=>({
+  longitudinal:motionAxis(-0.01,0.01),lateral:motionAxis(-offset,offset),
+  headingDeg:motionAxis(-0.4,0.4,0.1)
+ });
+ elements.mirrorHorizontalDeflection.value=JSON.stringify({
+  left:mirrorMotion(0.02),right:mirrorMotion(0.025)
+ });
  elements.apply.onclick();
  assert.match(elements.routeAdvice.textContent,/Параметры модели изменены/,
   'Synthetic vehicle calibration must be accepted before a geometry test runs');
