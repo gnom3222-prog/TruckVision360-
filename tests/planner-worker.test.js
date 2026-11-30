@@ -750,3 +750,115 @@ test('planner worker validates pairwise endpoint coverage for four active geomet
  assert.equal(coverage.geometryScenarioCount,10);
  assert.equal(coverage.crossProductScenarioCount,170);
 });
+
+
+test('planner worker cross-checks sensitivity evidence against every requested active vehicle bound',()=>{
+ const messages=[];
+ let onMessage=null;
+ let currentEvidence=null;
+ const sandbox={};
+ sandbox.self=sandbox;
+ sandbox.postMessage=message=>messages.push(message);
+ sandbox.addEventListener=(type,handler)=>{if(type==='message')onMessage=handler;};
+ sandbox.importScripts=()=>{};
+ sandbox.TruckVisionPhysics={rk4:q=>({...q})};
+ const states=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:1}
+ ];
+ const params={
+  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
+  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
+  footprintUncertainty:0
+ };
+ const requestedBounds={
+  wheelbase:{min:3.7,max:3.9},
+  kingpinAxles:{min:7.8,max:8.2}
+ };
+ const makeEvidence=bounds=>{
+  const keys=Object.keys(bounds);
+  const completedScenarios=[];
+  for(let mask=0;mask<(1<<keys.length);mask++){
+   const parameterValues={},endpointSides={};
+   keys.forEach((key,index)=>{
+    const high=((mask>>index)&1)===1;
+    parameterValues[key]=high?bounds[key].max:bounds[key].min;
+    endpointSides[key]=high?'max':'min';
+   });
+   completedScenarios.push({
+    name:'endpoint-'+mask,kind:'endpoint-combination',parameterValues,endpointSides
+   });
+  }
+  return {
+   status:'stable-across-joint-endpoint-combinations',
+   coverage:'full-endpoint-combinations',
+   interiorCoverage:'one-factor-midpoints',
+   activeParameterCount:keys.length,
+   scenarioCount:completedScenarios.length,
+   testedScenarioCount:completedScenarios.length,
+   midpointScenarioCount:0,
+   testedMidpointScenarioCount:0,
+   allParameterCombinationsEvaluated:true,
+   pairwiseEndpointCoverage:keys.length>=2,
+   suppliedBounds:Object.fromEntries(keys.map(key=>[key,{
+    ...bounds[key],nominal:params[key]
+   }])),
+   kinematicParameterUncertaintyIncluded:true,
+   completedScenarios
+  };
+ };
+ sandbox.TruckVisionPlanner={
+  planAlternativesWithVehicleParameterBounds:()=>({
+   ok:true,states,selectedCandidate:0,parameterSensitivity:currentEvidence
+  }),
+  analyzeInitialPoseUncertainty:()=>({
+   ok:true,status:'stable-across-16-corners-plus-nominal',
+   scenarioCount:17,scenariosEvaluated:17,
+   scenarioResults:Array.from({length:17},(_,index)=>({name:index?'corner-'+index:'nominal'}))
+  }),
+  createGateObstacles:()=>[],
+  inflateConvexPolygon:polygon=>polygon
+ };
+ const context=vm.createContext(sandbox);
+ const workerSource=fs.readFileSync(path.join(__dirname,'..','planner-worker.js'),'utf8');
+ vm.runInContext(workerSource,context,{filename:'planner-worker.js'});
+ const options={
+  start:{x:0,y:0,psi:0,psiT:0},goal:{x:1,y:0},params,
+  obstacles:[],vehicleParameterBounds:requestedBounds,
+  initialPoseUncertainty:{
+   positionX:0.1,positionY:0.1,tractorHeadingDeg:1,trailerHeadingDeg:1
+  },
+  maxJointUncertaintyReplayStates:1000
+ };
+ const cases=[
+  {
+   evidence:makeEvidence({wheelbase:requestedBounds.wheelbase}),
+   expectedReason:'requested-parameter-bounds-mismatch'
+  },
+  {
+   evidence:makeEvidence({
+    wheelbase:{min:3.6,max:3.9},
+    kingpinAxles:requestedBounds.kingpinAxles
+   }),
+   expectedReason:'requested-parameter-bounds-mismatch'
+  },
+  {
+   evidence:null,
+   expectedReason:'parameter-bounds-missing'
+  }
+ ];
+ for(let index=0;index<cases.length;index++){
+  currentEvidence=cases[index].evidence;
+  const id=1200+index;
+  onMessage({data:{id,options}});
+  const message=messages.find(item=>item.id===id&&item.type==='result');
+  assert.ok(message,'worker should return a result for evidence case '+index);
+  const coverage=message.result.jointUncertaintyCoverage;
+  assert.equal(coverage.status,'not-evaluated');
+  assert.equal(coverage.evaluated,false);
+  assert.equal(coverage.reason,'parameter-scenarios-incomplete');
+  assert.equal(coverage.parameterScenarioEvidenceStatus,'incomplete');
+  assert.equal(coverage.parameterScenarioEvidenceReason,cases[index].expectedReason);
+  assert.equal(coverage.crossProductScenarioCount,0);
+ }
+});
