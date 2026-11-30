@@ -529,6 +529,8 @@ test('planner worker jointly screens manual candidates when the nominal first ac
    })),
    parameterSensitivity:{
     status:'stable-across-joint-endpoint-combinations',
+    coverage:'full-endpoint-combinations',
+    interiorCoverage:'one-factor-midpoints',
     activeParameterCount:1,scenarioCount:2,testedScenarioCount:2,
     midpointScenarioCount:0,testedMidpointScenarioCount:0,
     allParameterCombinationsEvaluated:true,pairwiseEndpointCoverage:false,
