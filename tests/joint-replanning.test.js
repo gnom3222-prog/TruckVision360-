@@ -73,12 +73,17 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,maxJ
      status:'stable-across-joint-endpoint-combinations',
      coverage:'full-endpoint-combinations',
      interiorCoverage:'one-factor-midpoints',
-     activeParameterCount:1,scenarioCount:1,testedScenarioCount:1,
+     activeParameterCount:1,scenarioCount:2,testedScenarioCount:2,
+     midpointScenarioCount:0,testedMidpointScenarioCount:0,
+     allParameterCombinationsEvaluated:true,pairwiseEndpointCoverage:false,
+     suppliedBounds:{wheelbase:{min:3.7,max:3.9,nominal:3.8}},
      kinematicParameterUncertaintyIncluded:true,
-     completedScenarios:[{
-      name:'wheelbase-max',kind:'endpoint-combination',
-      parameterValues:{wheelbase:3.9}
-     }]
+     completedScenarios:[
+      {name:'wheelbase-min',kind:'endpoint-combination',
+       parameterValues:{wheelbase:3.7},endpointSides:{wheelbase:'min'}},
+      {name:'wheelbase-max',kind:'endpoint-combination',
+       parameterValues:{wheelbase:3.9},endpointSides:{wheelbase:'max'}}
+     ]
     }
    };
    if(baseReason==='uncertainty-sensitive-start'){
