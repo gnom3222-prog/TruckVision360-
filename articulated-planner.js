@@ -823,8 +823,12 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   return Math.sqrt(Math.max(0,largestEigenvalue));
  }
  function wheelCenterDisplacementRatePerMeter(wheel,p,previousState,currentState){
-  const previousSteer=previousState.steer===undefined?0:previousState.steer;
-  const currentSteer=currentState.steer===undefined?0:currentState.steer;
+  if(!Number.isFinite(previousState.steer)||!Number.isFinite(currentState.steer)||
+     previousState.steerKnown===false||currentState.steerKnown===false){
+   throw new Error('Steering must be explicitly known to bound wheel-center displacement.');
+  }
+  const previousSteer=previousState.steer;
+  const currentSteer=currentState.steer;
   const maxAbsSteer=Math.max(Math.abs(previousSteer),Math.abs(currentSteer));
   const curvature=Math.abs(Math.tan(maxAbsSteer)/p.wheelbase);
   const sideSign=wheel.side==='left'?1:-1;
@@ -918,22 +922,36 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const baselineIntermediateSampleFractions=[0.25,0.5,0.75];
   const endpointTolerance={position:1e-5,heading:1e-6};
   const segmentDiagnostics=[];
+  const stateGearKnown=state=>state.gearKnown!==false&&(state.gear===1||state.gear===-1);
+  const stateSteerKnown=state=>state.steerKnown!==false&&Number.isFinite(state.steer)&&Math.abs(state.steer)<Math.PI/2;
   const snapshot=state=>({
    x:state.x,y:state.y,psi:state.psi,psiT:state.psiT,
-   gear:state.gear===-1?-1:1,steer:state.steer===undefined?0:state.steer,
-   gearKnown:state.gearKnown!==false,steerKnown:state.steerKnown!==false
+   gear:stateGearKnown(state)?state.gear:null,
+   steer:stateSteerKnown(state)?state.steer:null,
+   gearKnown:stateGearKnown(state),steerKnown:stateSteerKnown(state)
   });
   for(let index=0;index<states.length;index++){
    const state=states[index];
    if(!state||![state.x,state.y,state.psi,state.psiT].every(Number.isFinite)){
     throw new Error('Route state '+index+' is invalid for per-wheel clearance analysis.');
    }
-   const gear=state.gear===undefined?1:state.gear;
-   const steer=state.steer===undefined?0:state.steer;
-   if(gear!==1&&gear!==-1)throw new Error('Route state '+index+' has an invalid gear for per-wheel clearance analysis.');
-   if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2){
+   if(state.gearKnown!==false&&state.gear!==undefined&&state.gear!==1&&state.gear!==-1){
+    throw new Error('Route state '+index+' has an invalid gear for per-wheel clearance analysis.');
+   }
+   if(state.steerKnown!==false&&state.steer!==undefined&&
+      (!Number.isFinite(state.steer)||Math.abs(state.steer)>=Math.PI/2)){
     throw new Error('Route state '+index+' has an invalid steering angle for per-wheel clearance analysis.');
    }
+   const gearKnown=stateGearKnown(state);
+   const steerKnown=stateSteerKnown(state);
+   if(!steerKnown){
+    throw new Error('Route state '+index+' has unknown steering; per-wheel footprint orientation cannot be assessed.');
+   }
+   if(index>0&&!gearKnown){
+    throw new Error('Route state '+index+' has unknown gear; per-wheel trajectory direction cannot be assessed.');
+   }
+   const gear=gearKnown?state.gear:null;
+   const steer=state.steer;
    let segmentStartDistance=distanceAlongRoute,stepDistance=null;
    if(index>0){
     stepDistance=state.stepDistance;
@@ -1018,10 +1036,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     return {wheel,envelopeDistance,envelopeObstacle,envelopeVerticalStatus,envelopeVerticalGap,envelopeRoadSurfaceStatus,polygonDistance,polygonObstacle,polygonVerticalStatus,polygonVerticalGap,polygonRoadSurfaceStatus,tireRadius};
    });
    if(index>0){
-    const previousGear=previousState.gear===-1?-1:1;
-    const previousSteer=Number.isFinite(previousState.steer)?previousState.steer:0;
-    const previousGearKnown=previousState.gearKnown!==false;
-    const previousSteerKnown=previousState.steerKnown!==false;
+    const previousGearKnown=stateGearKnown(previousState);
+    const previousSteerKnown=stateSteerKnown(previousState);
+    const previousGear=previousGearKnown?previousState.gear:null;
+    const previousSteer=previousSteerKnown?previousState.steer:null;
     const initialGearSelectionAtSegmentStart=!previousGearKnown;
     const gearChangedAtSegmentStart=previousGearKnown&&previousGear!==gear;
     const initialSteeringSelectionAtSegmentStart=!previousSteerKnown;
