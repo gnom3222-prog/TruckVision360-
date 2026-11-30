@@ -1576,6 +1576,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    rootPhysics.validateVehicleParams(params):requested?['Проверка физических параметров недоступна.']:[];
   const canBound=requested&&validationErrors.length===0;
   const boundFailureReasons=validationErrors.slice(0,3);
+  const endpointAngleTolerance=1e-3;
   let distance=0,peak=null,maxSampleSpacing=0,maxSampleChordSpacing=0,maxAdjacentAngleChangeDegrees=0;
   let maxSampledAngleChangePerMeterDegrees=null;
   let maxSampledAngleChangePerMeterSegmentIndex=null;
@@ -1628,11 +1629,11 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
       const endpointChange=Math.abs(norm(currentBeta-previousBeta));
       if(!Number.isFinite(rateBound)||rateBound<0){
        failure='invalid-articulation-rate-bound';
-      }else if(endpointChange>rateBound*sampleSpacing+1e-3){
+      }else if(endpointChange>rateBound*sampleSpacing+endpointAngleTolerance){
        failure='endpoint-angle-change-exceeds-model-rate-bound';
       }else{
        const segmentUpperBound=Math.min(Math.PI,Math.max(
-        endpointMax,(Math.abs(previousBeta)+Math.abs(currentBeta)+rateBound*sampleSpacing)/2
+        endpointMax,(Math.abs(previousBeta)+Math.abs(currentBeta)+rateBound*sampleSpacing)/2+endpointAngleTolerance
        ));
        if(segmentUpperBound>conservativeUpperBoundRadians+1e-12){
         conservativeUpperBoundRadians=segmentUpperBound;
