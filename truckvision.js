@@ -1784,7 +1784,14 @@ function summarizeRouteControlMetadata(path){
  const steeringSummary=!hasSegments?'нет сегментов управления':
   steeringComplete?'рулевой угол на всех сегментах подтверждён':
    'рулевой угол не подтверждён в '+(missingSteeringStateCount+invalidSteeringStateCount)+' сегментах';
- const summary=[gearSummary,steeringSummary].join('; ');
+ const summaryParts=[gearSummary,steeringSummary];
+ if(hasSegments&&!initialGearKnown){
+  summaryParts.push('исходная передача не подтверждена; начальное включение не считается переключением');
+ }
+ if(hasSegments&&!initialSteeringKnown){
+  summaryParts.push('исходный угол руля не подтверждён; первое рулевое действие оценивается по абсолютной команде, а не по фактической разнице');
+ }
+ const summary=summaryParts.join('; ');
  return {
   complete,gearComplete,steeringComplete,hasSegments,
   initialGearKnown,initialSteeringKnown,
