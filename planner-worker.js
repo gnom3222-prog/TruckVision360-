@@ -1,5 +1,5 @@
 'use strict';
-importScripts('./vehicle-physics.js?v=20261130-23','./articulated-planner.js?v=20261130-16');
+importScripts('./vehicle-physics.js?v=20261130-23','./articulated-planner.js?v=20261130-17');
 
 
 function inspectRequestedParameterBounds(bounds,params){
