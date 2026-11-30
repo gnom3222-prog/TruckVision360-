@@ -2058,6 +2058,56 @@ test('swept displacement bound grows to include configured mirror corners',()=>{
  assert.equal(withMirrors.trailer,base.trailer);
 });
 
+test('swept cab rate includes bounded horizontal cab and nested mirror envelopes',()=>{
+ const q={x:0.4,y:-0.7,psi:0.31,psiT:-0.12};
+ const base={
+  ...params,cabOffset:2.1,cabFront:1.35,cabRear:0.9,cabWidth:2.25,
+  footprintUncertainty:0.02
+ };
+ const axis=(min,max,uncertainty)=>({min,max,uncertainty});
+ const cabMotion={
+  longitudinal:axis(-0.12,0.12,0.01),
+  lateral:axis(-0.15,0.15,0.01),
+  headingDeg:axis(-4,4,0.2)
+ };
+ const nominalRate=planner.sweptDisplacementRatesPerMeter(0.25,base,q,0.05);
+ const cabBounded={...base,cabMountHorizontalMotion:cabMotion};
+ const cabRate=planner.sweptDisplacementRatesPerMeter(0.25,cabBounded,q,0.05);
+ assert.ok(cabRate.cab>nominalRate.cab,
+  'cab translation and yaw intervals must enlarge the cab swept-rate radius');
+
+ const mirrorBase={
+  ...cabBounded,mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8
+ };
+ const mirrorBaseRate=planner.sweptDisplacementRatesPerMeter(0.25,mirrorBase,q,0.05);
+ const mirrorMotion={
+  left:{
+   longitudinal:axis(-0.03,0.03,0.003),
+   lateral:axis(-0.05,0.05,0.004),
+   headingDeg:axis(-2,2,0.1)
+  },
+  right:{
+   longitudinal:axis(-0.02,0.02,0.003),
+   lateral:axis(-0.04,0.04,0.004),
+   headingDeg:axis(-1.5,1.5,0.1)
+  }
+ };
+ const mirrorBounded={...mirrorBase,mirrorHorizontalDeflection:mirrorMotion};
+ const mirrorRate=planner.sweptDisplacementRatesPerMeter(0.25,mirrorBounded,q,0.05);
+ assert.ok(mirrorRate.cab>mirrorBaseRate.cab,
+  'independent mirror-bracket intervals must enlarge the cab-group swept rate');
+
+ const cabGroup=physics.vehicleCollisionParts(q,mirrorBounded,0,true)
+  .find(group=>group.vehiclePart==='кабина');
+ const maxEnvelopeRadius=Math.max(...cabGroup.components.flatMap(component=>
+  component.polygon.map(point=>Math.hypot(point.x-q.x,point.y-q.y))
+ ));
+ const requiredRate=(1+maxEnvelopeRadius*Math.abs(Math.tan(0.25)/mirrorBounded.wheelbase))*
+  mirrorRate.roadSurfaceRateScale;
+ assert.ok(mirrorRate.cab>=requiredRate-1e-10,
+  'swept cab rate must cover every vertex of the same expanded cab/mirror polygons used for collision checks');
+});
+
 
 test('trailer swept displacement bound follows the measured kingpin-to-front offset',()=>{
  const base=planner.sweptDisplacementRatesPerMeter(0.25,{
