@@ -1478,3 +1478,12 @@ Acceptance boundary: this is validation of planner inputs and PWA resource consi
 - [ ] Mark a moving route state `steerKnown:false` or `gearKnown:false`; confirm per-part route clearance and the planned swept corridor are withheld.
 - [ ] Reopen the installed PWA after Service Worker activation and verify the v289 resources are served consistently.
 - [ ] Complete the camera permission, rear-camera selection, stream recovery, and repeated gate-measurement checks on a physical iPhone only after actually testing in Safari. No physical iPhone test is claimed by this automation run.
+
+## PWA v290 — preserve unknown initial control metadata
+
+- [ ] Confirm Service Worker cache `truckvision360-v290`.
+- [ ] Confirm `articulated-planner.js?v=20261130-18`, `planner-worker.js?v=20261130-27`, `vehicle-physics.js?v=20261130-26`, and `truckvision.js?v=20261130-51`.
+- [ ] Confirm the main page and Planner Worker load the same articulated-planner version.
+- [ ] For an initial pose marked `gearKnown:false` and `steerKnown:false`, verify the articulation peak snapshot reports gear and steer as unknown/null rather than +1 and 0.
+- [ ] Confirm the articulation angle still derives from tractor and trailer headings and is not suppressed solely because gear/steering are unknown.
+- [ ] Re-run the v289 unknown-steering collision-envelope checks after the v290 Service Worker update.
