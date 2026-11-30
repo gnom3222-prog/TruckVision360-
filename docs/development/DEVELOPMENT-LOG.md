@@ -265,3 +265,21 @@ PWA v284 заменяет промежуточную v283: `truckvision.js?v=202
 - Aligned page, Planner Worker and Service Worker resources to physics v25, worker v25 and cache v288.
 - `voice.js` and `camera-measure.js` remain unchanged.
 - Full CI is required on the final PR head. No physical iPhone or vehicle test is claimed.
+
+### 2026-11-30 — PWA v289: unknown steering uses a conservative collision envelope
+
+PR #101 was rechecked against both required GitHub Actions runs on head fdb8b4aa3011064f788f6982188d934fa97e1562. Vehicle physics run #46503576721 and TruckVision checks run #46503576864 both completed successfully on that exact SHA. PR #101 was merged as 4a44d65fbf538f7f0b98429ce13b5f2e1a6b275d.
+
+The next audit found two remaining implicit-zero paths: vehicleCollisionParts() defaulted a missing angle to 0, and createClearanceChecker() did the same before calling it. The new branch fix-collision-clearance-unknown-steering-v289 removes both assumptions.
+
+- A static pose with unknown steering uses a 16-sided circumscribed envelope around each front-tire center. The neutral angle is used only to compute centers; no straight-ahead orientation is asserted.
+- Collision groups report unknown-circumscribed-envelope, and the app warns that front-wheel orientation is not confirmed.
+- createClearanceChecker() forwards an optional explicit override or lets the physics module resolve the state; it no longer inserts a zero fallback.
+- analyzeTrajectoryClearance() allows an unknown initial stationary pose via the envelope, but rejects missing/stale gear or steering metadata on every moving state.
+- Planner start clearance uses the unknown-pose envelope; candidate control-start clearance still uses the explicit candidate steering command.
+- Perception-derived poses mark steering unknown. The simulator stores explicit model commands in simulated states; oriented wheel outlines are omitted while the current pose steering is unknown.
+- Planned swept corridors and route-clearance summaries are withheld if a moving segment lacks confirmed controls.
+
+PWA resources are aligned to v289: vehicle-physics v26, articulated-planner v17, truckvision v51, planner-worker v26, Service Worker cache truckvision360-v289. Added tests for the conservative envelope, stale steering flags, initial unknown pose, and moving-state rejection. Updated physics documentation and iPhone checklist. voice.js and camera-measure.js were not changed.
+
+The new PR's full CI is pending. No Cloudflare Pages v289 publication, physical iPhone Safari test, vehicle calibration, or closed-course test is claimed.
