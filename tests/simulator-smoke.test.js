@@ -2106,8 +2106,8 @@ test('PWA v290 preserves unknown controls in collision and articulation diagnost
  assert.match(physicsSource,/unknown-circumscribed-envelope/);
  assert.match(physicsSource,/orientation-independent-circumscribed-envelope/);
  assert.match(plannerSource,/moving per-part clearance analysis/);
- assert.match(plannerSource,/stateGearKnown\(current\)/);
- assert.match(plannerSource,/stateSteerKnown\(current\)/);
+ assert.match(plannerSource,/current\.gearKnown!==false/);
+ assert.match(plannerSource,/current\.steerKnown!==false/);
  assert.equal(plannerSource.includes('current.gear??1'),false);
  assert.match(app,/moving-route-steering-unknown/);
  assert.match(app,/steeringOrientationWarning/);
