@@ -1502,3 +1502,11 @@ The search node no longer seeds its previous steering command with an assumed ze
 This changes route-search preference only. It does not estimate steering actuator effort, steering-wheel torque, rack dynamics, tire force, or driver workload. If the initial angle is unknown, the first command is not counted as a measured steering transition.
 
 PWA v292 uses `articulated-planner.js?v=20261130-20`, `truckvision.js?v=20261130-53`, `planner-worker.js?v=20261130-29`, and Service Worker cache `truckvision360-v292`. Page, Planner Worker import, application Worker URL, precache, and smoke assertions are aligned.
+
+## PWA v293 — preserve unknown initial controls during pose-uncertainty replay
+
+`analyzeInitialPoseUncertainty()` no longer substitutes forward gear and zero steering at the first route state. The initial snapshot keeps `gear:null` and/or `steer:null` when the corresponding metadata is unknown; moving route states still require confirmed gear and steering. The fixed-control replay passes these initial-known flags into body and per-wheel clearance analysis, allowing the orientation-independent stationary front-tire envelope and explicit initial gear/steering selection diagnostics to remain active in all 17 pose scenarios.
+
+This is a fixed-control replay of sampled initial-pose corners, not a continuous uncertainty proof or a replanning result. It does not cover kinematic parameter, tire, hitch, suspension, sensor, or integration uncertainty beyond the separately configured bounds.
+
+PWA v293 uses `articulated-planner.js?v=20261130-21`, `truckvision.js?v=20261130-54`, `planner-worker.js?v=20261130-30`, and Service Worker cache `truckvision360-v293`.
