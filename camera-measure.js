@@ -1,9 +1,19 @@
 (()=>{'use strict';
 const $=id=>document.getElementById(id),v=$('measureVideo'),c=$('measureOverlay'),ctx=c.getContext('2d'),status=$('cameraStatus'),streamInfo=$('cameraStreamInfo'),geometry=window.TruckVisionCameraGeometry;
 let stream=null,streamRequestId=0,startPending=false,mode=null,pts=[],Hcal=null,referencePoints=null,referenceWidth=0,referenceHeight=0,fw=0,fh=0,frameLocked=false,frameCaptureId=0,frameCaptureTime=null,lastGateMeasurementFrameId=-1,lastGateFrameTime=null,gateRepeatabilityTolerances=null,gateRepeatabilityPose=null,gateRepeatabilityMeasurementConfig=null,gateRepeatabilityComplete=false,lastObstacleMeasurementFrameId=-1,lastObstacleFrameTime=null,obstacleRepeatabilityTolerances=null,obstacleRepeatabilityPose=null,obstacleRepeatabilityMeasurementConfig=null,obstacleRepeatabilityVerticalMeasurement=null,obstacleRepeatabilityComplete=false;
-let cameraCaptureInfo=null,frameCapturedAt=null;
+let cameraCaptureInfo=null,frameCapturedAt=null,planeConfirmationMode=null,planeConfirmationFrameId=-1;
 const gateReadings=[],obstacleReadings=[];
 const say=s=>status.textContent=s,setStreamInfo=s=>{if(streamInfo)streamInfo.textContent=s;},dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function clearPlaneConfirmation(){planeConfirmationMode=null;planeConfirmationFrameId=-1;['cameraGateCoplanarConfirmed','cameraObstacleCoplanarConfirmed'].forEach(id=>{const input=$(id);if(input)input.checked=false;});}
+function requirePlaneConfirmation(target){
+ const id=target==='gate'?'cameraGateCoplanarConfirmed':'cameraObstacleCoplanarConfirmed';
+ const input=$(id);
+ if(!input||input.checked!==true){
+  say(target==='gate'?'Подтвердите, что эталон и все четыре угла ворот находятся в одной плоскости. Гомография не исправляет параллакс между разными плоскостями.':'Подтвердите, что эталон и четыре угла основания препятствия находятся в одной плоскости пола. Гомография не исправляет параллакс между разными плоскостями.');
+  return false;
+ }
+ planeConfirmationMode=target;planeConfirmationFrameId=frameCaptureId;input.checked=false;return true;
+}
 function readCameraTrackDiagnostics(mediaStream){
  const tracks=typeof mediaStream.getVideoTracks==='function'
   ?mediaStream.getVideoTracks()
@@ -240,7 +250,7 @@ function lockFrame(){
  v.pause();frameLocked=true;frameCaptureId++;frameCaptureTime=captureTime;frameCapturedAt=new Date().toISOString();return true;
 }
 function resumeFrame(){if(!frameLocked)return;frameLocked=false;if(stream)v.play().catch(()=>say('Не удалось возобновить видеопоток. Выключите и снова включите камеру.'));}
-function draw(){if(!v.videoWidth)return;const w=v.videoWidth,h=v.videoHeight;if(c.width!==w||c.height!==h){if(fw&&(w!==fw||h!==fh)){Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];clearGateRepeatability(true);clearObstacleRepeatability(true);resumeFrame();say('Изменился размер видеокадра. Калибровка и серия повторов сброшены; повторите её.');}c.width=w;c.height=h;fw=w;fh=h;}c.style.left=v.offsetLeft+'px';c.style.top=v.offsetTop+'px';c.style.width=v.clientWidth+'px';c.style.height=v.clientHeight+'px';ctx.clearRect(0,0,w,h);if(pts.length){ctx.strokeStyle='#ffe082';ctx.fillStyle='#ffe082';ctx.lineWidth=Math.max(3,w/500);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));if(pts.length===4)ctx.closePath();ctx.stroke();pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,Math.max(8,w/160),0,7);ctx.fill();ctx.fillStyle='#081321';ctx.font='bold '+Math.max(16,w/40)+'px system-ui';ctx.fillText((mode==='reference'?['1','2','3','4']:['A','B','C','D'])[i],p.x+8,p.y-8);ctx.fillStyle='#ffe082';});}}
+function draw(){if(!v.videoWidth)return;const w=v.videoWidth,h=v.videoHeight;if(c.width!==w||c.height!==h){if(fw&&(w!==fw||h!==fh)){Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];clearPlaneConfirmation();clearGateRepeatability(true);clearObstacleRepeatability(true);resumeFrame();say('Изменился размер видеокадра. Калибровка и серия повторов сброшены; повторите её.');}c.width=w;c.height=h;fw=w;fh=h;}c.style.left=v.offsetLeft+'px';c.style.top=v.offsetTop+'px';c.style.width=v.clientWidth+'px';c.style.height=v.clientHeight+'px';ctx.clearRect(0,0,w,h);if(pts.length){ctx.strokeStyle='#ffe082';ctx.fillStyle='#ffe082';ctx.lineWidth=Math.max(3,w/500);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));if(pts.length===4)ctx.closePath();ctx.stroke();pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,Math.max(8,w/160),0,7);ctx.fill();ctx.fillStyle='#081321';ctx.font='bold '+Math.max(16,w/40)+'px system-ui';ctx.fillText((mode==='reference'?['1','2','3','4']:['A','B','C','D'])[i],p.x+8,p.y-8);ctx.fillStyle='#ffe082';});}}
 async function start(){
  if(stream||startPending)return;
  if(document.visibilityState==='hidden'){say('Страница находится в фоне. Вернитесь в приложение и нажмите «Включить камеру».');return;}
@@ -274,7 +284,7 @@ async function start(){
   const invalidateMutedFrame=()=>{
    if(stream!==activeStream)return;
    trackMuted=true;
-   Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];frameLocked=false;
+   Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];frameLocked=false;clearPlaneConfirmation();
    clearGateRepeatability(true);
    clearObstacleRepeatability(true);
    v.pause();
@@ -311,6 +321,7 @@ async function start(){
    startPending=false;
    cameraReady=false;
    trackMuted=true;
+   clearPlaneConfirmation();
    v.pause();
    v.srcObject=null;
    setStreamInfo('Параметры потока недоступны: видеопоток завершён.');
@@ -368,7 +379,7 @@ async function start(){
   if(requestId===streamRequestId)startPending=false;
  }
 }
-function stop(){streamRequestId++;startPending=false;const activeStream=stream;stream=null;cameraCaptureInfo=null;frameCapturedAt=null;v.pause();activeStream?.getTracks().forEach(t=>t.stop());v.srcObject=null;setStreamInfo('Параметры потока недоступны: камера выключена.');Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];frameLocked=false;clearGateRepeatability(true);clearObstacleRepeatability(true);ctx.clearRect(0,0,c.width,c.height);say('Камера выключена. При следующем запуске нужна новая калибровка.');}
+function stop(){streamRequestId++;startPending=false;const activeStream=stream;stream=null;cameraCaptureInfo=null;frameCapturedAt=null;v.pause();activeStream?.getTracks().forEach(t=>t.stop());v.srcObject=null;setStreamInfo('Параметры потока недоступны: камера выключена.');Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];frameLocked=false;clearPlaneConfirmation();clearGateRepeatability(true);clearObstacleRepeatability(true);ctx.clearRect(0,0,c.width,c.height);say('Камера выключена. При следующем запуске нужна новая калибровка.');}
 function choose(m){
  if(!stream||!v.videoWidth){say('Сначала включите камеру.');return;}
  if((m==='gate'||m==='obstacle')&&!Hcal){say('Сначала выполните калибровку.');return;}
@@ -377,11 +388,11 @@ function choose(m){
  if(m==='obstacle'&&obstacleRepeatabilityComplete){say('Серия препятствия уже завершена. Очистите повторы для нового объекта.');return;}
  if(m==='obstacle'&&lastObstacleMeasurementFrameId===frameCaptureId){say('Этот кадр уже использован. Сбросьте калибровку, дождитесь нового кадра и повторите измерение.');return;}
  if(m==='reference'){
-  Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;
+  clearPlaneConfirmation();Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;
   if(!lockFrame())return;
  }else if(!frameLocked){
   say('Кадр измерения не зафиксирован. Сбросьте калибровку и выполните её заново.');return;
- }
+ }else if(!requirePlaneConfirmation(m))return;
  mode=m;pts=[];draw();
  say(m==='reference'
   ?'Кадр зафиксирован. Коснитесь четырёх углов эталона по часовой стрелке: верхний левый, верхний правый, нижний правый, нижний левый. Не перемещайте телефон.'
@@ -389,7 +400,7 @@ function choose(m){
    ?'Отметьте четыре угла основания препятствия на том же зафиксированном кадре. Эталон и основание должны находиться в одной плоскости пола.'
    :'Отметьте четыре угла проёма на том же зафиксированном кадре. Все точки эталона и ворот будут взяты из одного изображения.');
 }
-c.addEventListener('pointerdown',e=>{if(!stream||!mode)return;let r=c.getBoundingClientRect();pts.push({x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height});draw();if(pts.length!==4)return;try{if(mode==='reference'){let W=+$('cameraReferenceWidth').value,H=+$('cameraReferenceHeight').value;if(!(W>.05&&H>.05&&W<=20&&H<=20))throw Error('Введите ширину и высоту эталона от 0,05 до 20 м.');if(!geometry.validQuad(pts))throw Error('Углы эталона должны образовывать чёткий прямоугольник по часовой стрелке.');Hcal=geometry.homography(pts,W,H);referencePoints=pts.map(p=>({...p}));referenceWidth=W;referenceHeight=H;mode=null;pts=[];say('Плоскость откалибрована. Не двигайте телефон и эталон. Теперь выберите измерение ворот или основания препятствия в этой же плоскости.');}else if(mode==='obstacle'){
+c.addEventListener('pointerdown',e=>{if(!stream||!mode)return;let r=c.getBoundingClientRect();pts.push({x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height});draw();if(pts.length!==4)return;try{if(mode==='gate'||mode==='obstacle'){if(planeConfirmationMode!==mode||planeConfirmationFrameId!==frameCaptureId)throw Error('Подтверждение общей плоскости отсутствует или относится к другому кадру. Повторите калибровку и подтвердите плоскость заново.');}if(mode==='reference'){let W=+$('cameraReferenceWidth').value,H=+$('cameraReferenceHeight').value;if(!(W>.05&&H>.05&&W<=20&&H<=20))throw Error('Введите ширину и высоту эталона от 0,05 до 20 м.');if(!geometry.validQuad(pts))throw Error('Углы эталона должны образовывать чёткий прямоугольник по часовой стрелке.');Hcal=geometry.homography(pts,W,H);referencePoints=pts.map(p=>({...p}));referenceWidth=W;referenceHeight=H;mode=null;pts=[];say('Плоскость откалибрована. Не двигайте телефон и эталон. Теперь выберите измерение ворот или основания препятствия в этой же плоскости.');}else if(mode==='obstacle'){
 if(c.width!==fw||c.height!==fh)throw Error('Размер кадра изменился. Повторите калибровку.');
 if(!geometry.validQuad(pts,1000,20))throw Error('Четыре угла основания препятствия должны образовывать чёткий четырёхугольник по часовой стрелке.');
 if(obstacleRepeatabilityComplete)throw Error('Серия измерений препятствия уже завершена. Очистите её для нового объекта.');
@@ -438,7 +449,7 @@ if(obstacleRepeatabilityVerticalMeasurement&&(
 }
 if(!obstacleRepeatabilityVerticalMeasurement)obstacleRepeatabilityVerticalMeasurement=verticalMeasurement;
 if(!obstacleRepeatabilityMeasurementConfig)obstacleRepeatabilityMeasurementConfig=measurementConfig;
-obstacleReadings.push({frameId:frameCaptureId,capturedAt:frameCapturedAt,videoTimeSeconds:frameCaptureTime,frameWidth:v.videoWidth,frameHeight:v.videoHeight,referenceWidth,referenceHeight,sigmaPixels,sigmaReference,width:measurement.width,height:measurement.height,sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight});
+obstacleReadings.push({frameId:frameCaptureId,capturedAt:frameCapturedAt,videoTimeSeconds:frameCaptureTime,frameWidth:v.videoWidth,frameHeight:v.videoHeight,referenceWidth,referenceHeight,sigmaPixels,sigmaReference,width:measurement.width,height:measurement.height,sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight,coplanarityConfirmed:planeConfirmationMode==='obstacle'&&planeConfirmationFrameId===frameCaptureId});
 lastObstacleMeasurementFrameId=frameCaptureId;
 lastObstacleFrameTime=frameCaptureTime;
 if(obstacleReadings.length<3){
@@ -458,6 +469,7 @@ const applyObstacle=window.TruckVisionAddCameraObstacle;
 const obstacleMeasurementProvenance={
  schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
  recordedAt:new Date().toISOString(),
+ coplanarity:{confirmed:obstacleReadings.every(sample=>sample.coplanarityConfirmed===true),source:'operator-checkbox',referenceAndTargetSamePlane:true,visionVerified:false},
  camera:cameraCaptureInfo?{...cameraCaptureInfo,videoWidth:v.videoWidth,videoHeight:v.videoHeight}:null,
  reference:{...obstacleRepeatabilityMeasurementConfig},
  samples:obstacleReadings.map(sample=>({...sample})),
@@ -536,7 +548,7 @@ say('Основание добавлено после трёх отдельны�
  gateReadings.push({
   frameId:frameCaptureId,capturedAt:frameCapturedAt,videoTimeSeconds:frameCaptureTime,
   frameWidth:v.videoWidth,frameHeight:v.videoHeight,
-  width:w,height:h,sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight
+  width:w,height:h,sigmaWidth:measurement.sigmaWidth,sigmaHeight:measurement.sigmaHeight,coplanarityConfirmed:planeConfirmationMode==='gate'&&planeConfirmationFrameId===frameCaptureId
  });
  lastGateMeasurementFrameId=frameCaptureId;
  lastGateFrameTime=frameCaptureTime;
@@ -566,6 +578,7 @@ say('Основание добавлено после трёх отдельны�
  registration.measurementProvenance={
   schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
   recordedAt:new Date().toISOString(),
+  coplanarity:{confirmed:gateReadings.every(sample=>sample.coplanarityConfirmed===true),source:'operator-checkbox',referenceAndTargetSamePlane:true,visionVerified:false},
   camera:{...cameraCaptureInfo,videoWidth:v.videoWidth,videoHeight:v.videoHeight},
   reference:{...gateRepeatabilityMeasurementConfig},
   samples:gateReadings.map(sample=>({...sample})),
@@ -599,6 +612,6 @@ say('Основание добавлено после трёх отдельны�
  if(applyRegistration(registration)!==true)throw Error('Привязка ворот не прошла проверку. Координаты и ширина не применены.');
  $('gateResult').textContent=dimensions+repeatabilityText+' Измеренная средняя ширина, вручную заданные координаты центра ('+registration.centerX.toFixed(2)+', '+registration.centerY.toFixed(2)+' м) и курс линии ворот ('+registration.headingDeg.toFixed(1)+'°) перенесены в карту. Косяки ворот включены как препятствия. Ширина оболочки ±'+registration.widthUncertaintyBound.toFixed(3)+' м (наблюдаемый разброс плюс максимальная оценка 2σ на кадр, screening-оценка, не жёсткая граница); расчётный чистый проём сужен до '+(registration.clearWidth-registration.widthUncertaintyBound).toFixed(3)+' м. Центр и курс не определяются камерой — их нужно задать в разделе «Ворота» и указать их допуски. Перепроверьте рулеткой.';
  say('Измерение применено к карте: средняя ширина '+registration.clearWidth.toFixed(2)+' м; центр ('+registration.centerX.toFixed(2)+', '+registration.centerY.toFixed(2)+' м); направление линии '+registration.headingDeg.toFixed(1)+'°. Косяки включены. Оценка чувствительности (1σ): ширина ±'+measurement.sigmaWidth.toFixed(3)+' м; высота ±'+measurement.sigmaHeight.toFixed(3)+' м. Нелинейная осевая проверка ±1σ выполнена; расхождение ширины '+(100*Number(measurement.nonlinearMismatchWidth||0)).toFixed(1)+'%, асимметрия '+(100*Number(measurement.maxAxisAsymmetryRatio||0)).toFixed(1)+'%; совместный парный screen '+measurement.jointSensitivityChecks+' сценариев, расхождение ширины/высоты '+(100*Number(measurement.jointMismatchWidth||0)).toFixed(1)+'% / '+(100*Number(measurement.jointMismatchHeight||0)).toFixed(1)+'%. Для геометрии ворот применена отдельная оболочка ширины ±'+registration.widthUncertaintyBound.toFixed(3)+' м (наблюдаемый разброс плюс максимальная оценка 2σ на кадр; screening-оценка, не жёсткая граница); расчётный чистый проём сужен до '+(registration.clearWidth-registration.widthUncertaintyBound).toFixed(3)+' м. Повторяемая высота чистого проёма сохранена для необязательной модели верхней перемычки; верхняя перемычка включается в проверку только при активном переключателе и после ввода измеренных толщины, глубины и вертикального datum. Положение и курс введены вручную, их погрешность не определена камерой. Это не полная точность камеры и не гарантия безопасного проезда.');
-}mode=null;pts=[];}}catch(err){const failedMode=mode;mode=null;pts=[];const unchanged=failedMode==='obstacle'?'Препятствие не добавлено. Проверьте координаты и повторите измерение.':'Ширина ворот не обновлена; очистите серию и повторите три кадра после исправления настроек. Сверьте результат с рулеткой.';say((err.message||'Ошибка измерения. Повторите калибровку.')+' '+unchanged);}draw();});
-v.addEventListener('resize',draw);window.addEventListener('resize',draw);window.addEventListener('orientationchange',()=>{Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];clearGateRepeatability(true);clearObstacleRepeatability(true);resumeFrame();draw();say('Ориентация телефона изменилась. Калибровка и серия повторов сброшены. Повторите калибровку.');});['cameraReferenceWidth','cameraReferenceHeight'].forEach(id=>$(id).addEventListener('input',()=>{Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];clearGateRepeatability(false);clearObstacleRepeatability(false);if(frameLocked)resumeFrame();draw();say('Размер эталона изменён. Калибровка и серия повторов сброшены; дождитесь нового кадра и повторите калибровку.');}));['cameraPointSigma','cameraReferenceSigma'].forEach(id=>$(id).addEventListener('input',()=>{Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];clearGateRepeatability(false);clearObstacleRepeatability(false);if(frameLocked)resumeFrame();draw();say('Допущения неопределённости изменены. Калибровка и серия повторов сброшены; дождитесь нового кадра и повторите калибровку.');}));$('cameraStart').addEventListener('click',start);$('cameraStop').addEventListener('click',stop);$('cameraCalibrate').addEventListener('click',()=>choose('reference'));$('cameraMeasureGate').addEventListener('click',()=>choose('gate'));$('cameraClearGateRepeats')?.addEventListener('click',()=>{clearGateRepeatability(false);say('Серия повторных измерений очищена. Для нового кадра сбросьте калибровку и дождитесь обновления изображения.');});$('cameraClearObstacleRepeats')?.addEventListener('click',()=>{clearObstacleRepeatability(false);say('Серия повторов препятствия очищена. Для нового кадра сбросьте калибровку и дождитесь обновления изображения.');});$('cameraMeasureObstacle')?.addEventListener('click',()=>choose('obstacle'));$('cameraClearObstacles')?.addEventListener('click',()=>{const clear=window.TruckVisionClearCameraObstacles;if(typeof clear==='function'&&clear()===true)say('Добавленные камерой препятствия удалены с карты.');});$('cameraReset').addEventListener('click',()=>{Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];draw();resumeFrame();say(stream?'Калибровка сброшена; видеопоток возобновлён. Серия повторов сохранена. Дождитесь нового кадра и выполните калибровку заново.':'Калибровка сброшена.');});v.addEventListener('loadedmetadata',draw);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&(stream||startPending)){stop();say('Страница перешла в фон. Камера остановлена, калибровка сброшена; вернитесь и нажмите «Включить камеру».');}});window.addEventListener('pagehide',stop);
+}mode=null;pts=[];}}catch(err){const failedMode=mode;mode=null;pts=[];const unchanged=failedMode==='obstacle'?'Препятствие не добавлено. Проверьте координаты и повторите измерение.':'Ширина ворот не обновлена; очистите серию и повторите три кадра после исправления настроек. Сверьте результат с рулеткой.';say((err.message||'Ошибка измерения. Повторите калибровку.')+' '+unchanged);}finally{clearPlaneConfirmation();}draw();});
+v.addEventListener('resize',draw);window.addEventListener('resize',draw);window.addEventListener('orientationchange',()=>{Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];clearPlaneConfirmation();clearGateRepeatability(true);clearObstacleRepeatability(true);resumeFrame();draw();say('Ориентация телефона изменилась. Калибровка и серия повторов сброшены. Повторите калибровку.');});['cameraReferenceWidth','cameraReferenceHeight'].forEach(id=>$(id).addEventListener('input',()=>{Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];clearPlaneConfirmation();clearGateRepeatability(false);clearObstacleRepeatability(false);if(frameLocked)resumeFrame();draw();say('Размер эталона изменён. Калибровка и серия повторов сброшены; дождитесь нового кадра и повторите калибровку.');}));['cameraPointSigma','cameraReferenceSigma'].forEach(id=>$(id).addEventListener('input',()=>{Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];clearPlaneConfirmation();clearGateRepeatability(false);clearObstacleRepeatability(false);if(frameLocked)resumeFrame();draw();say('Допущения неопределённости изменены. Калибровка и серия повторов сброшены; дождитесь нового кадра и повторите калибровку.');}));$('cameraStart').addEventListener('click',start);$('cameraStop').addEventListener('click',stop);$('cameraCalibrate').addEventListener('click',()=>choose('reference'));$('cameraMeasureGate').addEventListener('click',()=>choose('gate'));$('cameraClearGateRepeats')?.addEventListener('click',()=>{clearGateRepeatability(false);say('Серия повторных измерений очищена. Для нового кадра сбросьте калибровку и дождитесь обновления изображения.');});$('cameraClearObstacleRepeats')?.addEventListener('click',()=>{clearObstacleRepeatability(false);say('Серия повторов препятствия очищена. Для нового кадра сбросьте калибровку и дождитесь обновления изображения.');});$('cameraMeasureObstacle')?.addEventListener('click',()=>choose('obstacle'));$('cameraClearObstacles')?.addEventListener('click',()=>{const clear=window.TruckVisionClearCameraObstacles;if(typeof clear==='function'&&clear()===true)say('Добавленные камерой препятствия удалены с карты.');});$('cameraReset').addEventListener('click',()=>{Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];clearPlaneConfirmation();draw();resumeFrame();say(stream?'Калибровка сброшена; видеопоток возобновлён. Серия повторов сохранена. Дождитесь нового кадра и выполните калибровку заново.':'Калибровка сброшена.');});v.addEventListener('loadedmetadata',draw);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&(stream||startPending)){stop();say('Страница перешла в фон. Камера остановлена, калибровка сброшена; вернитесь и нажмите «Включить камеру».');}});window.addEventListener('pagehide',stop);
 })();
