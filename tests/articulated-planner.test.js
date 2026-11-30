@@ -3801,6 +3801,38 @@ test('initial pose uncertainty replays the fixed route at nominal and all 16 ind
  assert.equal(result.goalFailures,0);
 });
 
+test('initial pose uncertainty replay preserves unknown initial gear and steering metadata',()=>{
+ const poseParams={
+  ...params,
+  trailerAxleSpacing12:1.3,trailerAxleSpacing23:1.3,
+  trailerAxleSpacing12Uncertainty:0.02,trailerAxleSpacing23Uncertainty:0.02
+ };
+ const states=[{
+  x:0,y:0,psi:0,psiT:0,gear:1,steer:0,
+  gearKnown:false,steerKnown:false,stepDistance:0
+ }];
+ let q={x:0,y:0,psi:0,psiT:0};
+ for(let index=0;index<4;index++){
+  q=physics.rk4(q,-0.7,0.12,0.05/0.7,poseParams);
+  states.push({...q,gear:-1,steer:0.12,gearKnown:true,steerKnown:true,stepDistance:0.05});
+ }
+ const result=planner.analyzeInitialPoseUncertainty(
+  states,[{x:50,y:50,w:0.2,h:0.2,name:'far pose replay obstacle'}],poseParams,
+  {positionX:0.02,positionY:0.02,tractorHeadingDeg:0.1,trailerHeadingDeg:0.1},
+  integrate,{minClearance:0.1}
+ );
+ assert.equal(result.ok,true,JSON.stringify(result));
+ assert.equal(result.scenariosEvaluated,17);
+ for(const scenario of result.scenarioResults){
+  assert.equal(scenario.initialGearKnown,false);
+  assert.equal(scenario.initialSteeringKnown,false);
+  assert.equal(scenario.wheelInitialSteeringOrientationUnknown,true);
+  assert.equal(scenario.segmentsWithInitialGearSelection,1);
+  assert.equal(scenario.segmentsWithInitialSteeringSelection,1);
+  assert.equal(scenario.wheelClearanceStatus,'complete');
+ }
+});
+
 test('initial pose uncertainty is not assessed when any required positive bound is missing',()=>{
  const states=[
   {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
