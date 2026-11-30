@@ -65,3 +65,14 @@ Gate and obstacle provenance validators require schema version 2 and these exact
 These fields describe known omissions; they do not add lens distortion, rolling shutter, autofocus breathing, electronic stabilization crop, or intrinsics error to the numerical uncertainty envelope. The existing 1σ/±2σ screening remains incomplete with respect to those systematic effects.
 
 PWA v271 uses camera-measure.js?v=20261130-9, truckvision.js?v=20261130-38 and Service Worker cache truckvision360-v271. No real iPhone Safari calibration or physical measurement is implied by automated tests.
+
+
+## Camera provenance schema v3 — independent dimension cross-check
+
+Every camera gate and obstacle series now requires an explicit operator checkbox confirming that the measured dimensions were independently checked with a tape measure or laser distance meter. The confirmation must remain checked throughout all three distinct frames. Each sample records `independentMeasurementConfirmed: true`; the provenance summary records `independentMeasurementVerification` with source `operator-checkbox`, method `tape-or-laser-cross-check`, and `visionVerified: false`.
+
+The checkbox is an operator attestation only. The app does not read the tape/laser, compare its value with the camera result, or prove that the independent measurement was performed correctly. It is a fail-closed workflow gate that makes the required external check explicit; it does not turn the camera estimate into a calibrated measurement. Clearing the repeatability series or successfully registering a result resets the checkbox, so a later series needs a new confirmation.
+
+Both gate and obstacle validators require provenance schema version 3, the independent-verification object, and confirmation on all three samples. Schema v2 records are not accepted for new registration because they do not include this independent-check attestation.
+
+PWA v272 uses `camera-measure.js?v=20261130-10`, `truckvision.js?v=20261130-39`, and Service Worker cache `truckvision360-v272`. No physical iPhone calibration, tape/laser comparison, or real-device Safari test is implied by automated tests.
