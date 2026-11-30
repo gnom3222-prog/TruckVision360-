@@ -1740,14 +1740,17 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
  function recommendStart(states,options={}){
   if(!Array.isArray(states)||states.length<2)return {ok:false,reason:'route-too-short'};
   const steeringThreshold=Number.isFinite(options.steeringThreshold)&&options.steeringThreshold>0?options.steeringThreshold:0.08;
+  for(let i=1;i<states.length;i++){
+   const sample=states[i];
+   if(!sample||(sample.gear!==1&&sample.gear!==-1)){
+    return {ok:false,reason:'invalid-route-gear',index:i};
+   }
+   if(typeof sample.steer!=='number'||!Number.isFinite(sample.steer)){
+    return {ok:false,reason:'invalid-route-steering',index:i};
+   }
+  }
   let distance=0;
   const first=states[1];
-  if(!first||(first.gear!==1&&first.gear!==-1)){
-   return {ok:false,reason:'invalid-route-gear',index:1};
-  }
-  if(typeof first.steer!=='number'||!Number.isFinite(first.steer)){
-   return {ok:false,reason:'invalid-route-steering',index:1};
-  }
   const initialGear=first.gear;
   let firstTurn=null;
   let firstTurnDistance=null;
@@ -1755,12 +1758,6 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   let tractorYawDirection=null;
   for(let i=1;i<states.length;i++){
    const previous=states[i-1],current=states[i];
-   if(!current||(current.gear!==1&&current.gear!==-1)){
-    return {ok:false,reason:'invalid-route-gear',index:i};
-   }
-   if(typeof current.steer!=='number'||!Number.isFinite(current.steer)){
-    return {ok:false,reason:'invalid-route-steering',index:i};
-   }
    try{
     distance+=routeSegmentDistance(previous,current,i,'start recommendation').distance;
    }catch(error){
