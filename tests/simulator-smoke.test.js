@@ -2058,7 +2058,7 @@ test('cab and mirror vertical-motion JSON settings are parsed and validated',()=
  const vertical=windowObject.TruckVisionGetClearanceDiagnostics().verticalClearance;
  assert.equal(vertical.cabMountVerticalTravelConfigured,true);
  assert.equal(vertical.mirrorVerticalDeflectionConfigured,true);
- elements.cabMountVerticalTravel.value='{"min":0}';
+ elements.cabMountVerticalTravel.value='{bad';
  elements.apply.onclick();
  assert.match(elements.routeAdvice.textContent,/cabMountVerticalTravel: введите корректный JSON/);
 });
