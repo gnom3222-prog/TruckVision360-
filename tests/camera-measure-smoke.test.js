@@ -1215,7 +1215,24 @@ test('camera gate registration rejects a three-frame series when one frame lacks
   await camera.tap(gatePoints);
  }
  assert.equal(camera.appliedRegistrations.length,0);
- assert.match(camera.elements.cameraStatus.textContent,/Привязка ворот не прошла проверку/);
+ assert.match(camera.elements.cameraStatus.textContent,/Независимая проверка ширины и высоты отсутствует хотя бы в одном кадре/);
+ camera.fire('cameraStop','click');
+});
+
+test('camera obstacle registration rejects a three-frame series when one frame lacks the independent cross-check',async()=>{
+ const camera=bootCamera();
+ await camera.fire('cameraStart','click');
+ for(const [index,time] of [0.1,0.2,0.3].entries()){
+  if(index)camera.fire('cameraReset','click');
+  camera.setVideoTime(time);
+  await camera.fire('cameraCalibrate','click');
+  await camera.tap(referenceFramePoints);
+  await camera.fire('cameraMeasureObstacle','click');
+  if(index===1)camera.elements.cameraObstacleIndependentCheckConfirmed.checked=false;
+  await camera.tap(defaultObstaclePoints);
+ }
+ assert.equal(camera.obstacleRegistrations.length,0);
+ assert.match(camera.elements.cameraObstacleRepeatabilityStatus.textContent,/Независимая проверка ширины и глубины отсутствует хотя бы в одном кадре/);
  camera.fire('cameraStop','click');
 });
 
