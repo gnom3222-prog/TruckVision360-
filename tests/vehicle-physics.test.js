@@ -1481,15 +1481,17 @@ test('independent trailer axle support intervals produce different vertical enve
  'moving a different axle support must change the trailer-body interval');
 });
 
-test('suspension travel expands measured body and cab profiles but leaves road-contact tire profiles unchanged',()=>{
+test('cab and mirror vertical clearance requires independent mount-motion bounds',()=>{
  const q={x:0,y:0,psi:0,psiT:0};
  const config=makeSuspensionTravelConfig(makeSuspensionTravelPoint(0.03,0.04,0.005));
  const p={
   ...suspensionGeometryParams,suspensionTravel:config,
+  mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8,
   vehicleVerticalProfiles:{
    'tractor-body':{zMin:0.8,zMax:1.2,uncertaintyMargin:0.02},
    'tractor-cab':{zMin:1.8,zMax:2.2,uncertaintyMargin:0.02},
    'trailer-body':{zMin:1,zMax:4,uncertaintyMargin:0.02},
+   'mirror':{zMin:2.1,zMax:2.4,uncertaintyMargin:0.02},
    'tractor-front-wheel':{zMin:0,zMax:0.9,uncertaintyMargin:0.02}
   }
  };
@@ -1497,14 +1499,44 @@ test('suspension travel expands measured body and cab profiles but leaves road-c
  const tractorBody=parts[0].components.find(component=>component.name==='основной контур тягача');
  const cab=parts[1].components.find(component=>component.name==='кабина');
  const trailer=parts[2].components.find(component=>component.name==='кузов полуприцепа');
+ const mirrors=parts[1].components.filter(component=>component.name.includes('зеркало'));
  assert.equal(tractorBody.verticalRange.suspensionStatus,'bounded-rigid-plane-support-envelope');
  assert.ok(tractorBody.verticalRange.min<0.8&&tractorBody.verticalRange.max>1.2);
- assert.ok(cab.verticalRange.min<1.8&&cab.verticalRange.max>2.2);
+ assert.equal(cab.verticalRange,null,'chassis suspension alone must not stand in for independent cab mounts');
+ assert.equal(trailer.verticalRange.suspensionStatus,'bounded-rigid-plane-support-envelope');
  assert.ok(trailer.verticalRange.min<1&&trailer.verticalRange.max>4);
+ assert.equal(mirrors.length,2);
+ assert.ok(mirrors.every(mirror=>mirror.verticalRange===null),
+  'mirror arms need their own vertical-deflection bounds');
  const frontWheel=physics.wheelFootprints(q,p,0).find(wheel=>
   wheel.vehiclePart==='тягач'&&wheel.axleIndex===1
  );
  assert.deepEqual(frontWheel.verticalRange,{min:-0.02,max:0.92});
+
+ const measured={
+  ...p,
+  cabMountVerticalTravel:{min:-0.03,max:0.04,uncertainty:0.005},
+  mirrorVerticalDeflection:{
+   left:{min:-0.01,max:0.02,uncertainty:0.004},
+   right:{min:-0.02,max:0.015,uncertainty:0.006}
+  }
+ };
+ const measuredParts=physics.vehicleCollisionParts(q,measured,0,true);
+ const measuredCab=measuredParts[1].components.find(component=>component.name==='кабина');
+ const measuredMirrors=measuredParts[1].components.filter(component=>component.name.includes('зеркало'));
+ assert.equal(measuredCab.verticalRange.cabMountStatus,'configured-relative-vertical-travel');
+ assert.equal(measuredCab.verticalRange.suspensionStatus,'bounded-rigid-plane-support-envelope');
+ assert.ok(measuredCab.verticalRange.min<1.8&&measuredCab.verticalRange.max>2.2);
+ assert.deepEqual(measuredMirrors.map(mirror=>mirror.sideKey),['left','right']);
+ assert.ok(measuredMirrors.every(mirror=>
+  mirror.verticalRange&&mirror.verticalRange.mirrorDeflectionStatus==='configured-relative-vertical-deflection'
+ ));
+ assert.ok(measuredMirrors[0].verticalRange.min<measuredMirrors[1].verticalRange.min);
+
+ const invalidCab={...measured,cabMountVerticalTravel:{min:0.1,max:-0.1,uncertainty:0.01}};
+ assert.ok(physics.validateVehicleParams(invalidCab).some(error=>error.includes('cabMountVerticalTravel')));
+ const incompleteMirrors={...measured,mirrorVerticalDeflection:{left:measured.mirrorVerticalDeflection.left}};
+ assert.ok(physics.validateVehicleParams(incompleteMirrors).some(error=>error.includes('mirrorVerticalDeflection.right')));
 });
 
 test('auxiliary envelopes move with suspension only when body attachment is explicit',()=>{
@@ -2099,11 +2131,9 @@ test('bounded suspension envelope contains sampled feasible rigid-plane poses ac
  const q={x:4.2,y:-3.1,psi:0.37,psiT:-0.22};
  assert.deepEqual(physics.validateSuspensionTravel(suspensionTravel,p),[]);
  const bodyPolygons=physics.vehiclePolygons(q,p);
- const tractorPolygons=[
-  {name:'tractor body',polygon:bodyPolygons[0]},
-  {name:'cab',polygon:bodyPolygons[1]},
-  ...physics.mirrorPolygons(q,p).map(mirror=>({name:mirror.name,polygon:mirror.polygon}))
- ];
+ // Cab and mirrors have independent mounts; this rigid-plane property test
+ // intentionally covers only the chassis and the trailer body.
+ const tractorPolygons=[{name:'tractor chassis',polygon:bodyPolygons[0]}];
  for(const vehiclePart of ['tractor','trailer']){
   const envelopes=vehiclePart==='tractor'?tractorPolygons:[{name:'trailer body',polygon:bodyPolygons[2]}];
   const origin=vehiclePart==='tractor'?q:physics.axlePoint(q,p);
