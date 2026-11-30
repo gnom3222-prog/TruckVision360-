@@ -3927,3 +3927,35 @@ test('articulation exposure keeps the legacy discrete result when no physical pa
  assert.equal(result.articulationUpperBoundStatus,'not-requested');
  assert.equal(result.conservativeUpperBoundRadians,null);
 });
+
+
+test('per-wheel clearance rejects moving segments whose numeric gear or steering is explicitly marked unknown',()=>{
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const unknownGear={...start,x:0.05,stepDistance:0.05,gearKnown:false};
+ assert.throws(
+  ()=>planner.analyzeWheelTrajectoryClearance([start,unknownGear],[],params),
+  /unknown gear/
+ );
+ const unknownSteer={...start,x:0.05,stepDistance:0.05,steerKnown:false};
+ assert.throws(
+  ()=>planner.analyzeWheelTrajectoryClearance([start,unknownSteer],[],params),
+  /unknown steering/
+ );
+});
+
+test('per-wheel clearance refuses unknown initial steering but records unknown initial gear without inventing forward',()=>{
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const unknownInitialSteer={...start,steerKnown:false};
+ assert.throws(
+  ()=>planner.analyzeWheelTrajectoryClearance([unknownInitialSteer],[],params),
+  /unknown steering/
+ );
+
+ const unknownInitialGear={...start,gearKnown:false};
+ const next={...start,x:0.05,stepDistance:0.05};
+ const result=planner.analyzeWheelTrajectoryClearance([unknownInitialGear,next],[],params);
+ assert.equal(result.segmentsWithInitialGearSelection,1);
+ assert.equal(result.segmentDiagnostics[0].gearTransition.kind,'initial-gear-selection');
+ assert.equal(result.segmentDiagnostics[0].gearTransition.from,null);
+ assert.equal(result.segmentDiagnostics[0].gearTransition.to,1);
+});
