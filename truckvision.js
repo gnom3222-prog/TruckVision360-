@@ -2037,6 +2037,10 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   reasons.push('сложность манёвра не оценена: '+routeControlMetadata.summary+
    '; значения передачи и рулевого угла не подставляются по умолчанию, виртуальный автопроезд заблокирован');
  }
+ else if(!routeControlMetadata.initialGearKnown||!routeControlMetadata.initialSteeringKnown){
+  reasons.push('исходное состояние управления частично неизвестно: '+routeControlMetadata.summary+
+   '; оценка отражает команды сегментов, но не подтверждает фактическое переключение или изменение от неизвестного начального состояния');
+ }
  if(routeControlMetadata.gearComplete&&reverseDistance>0)reasons.push('задний ход: '+reverseSegments+' участков, '+reverseDistance.toFixed(1)+' м');
  if(routeControlMetadata.gearComplete&&gearChanges)reasons.push('переключений передачи: '+gearChanges);
  if(routeControlMetadata.steeringComplete&&steeringChanges)reasons.push('изменений рулевого режима: '+steeringChanges);
