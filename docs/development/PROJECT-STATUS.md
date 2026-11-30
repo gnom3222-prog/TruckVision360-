@@ -459,3 +459,12 @@ PWA v283 подготовлена: `truckvision.js?v=20261130-47`, Service Worke
 ## PWA v285 — текущий cache-bust для исправленного route advice
 
 Промежуточный Preview v284 был опубликован до исправления повторённого фрагмента строки route advice. Чтобы браузер не сохранил старый `truckvision.js` под прежним URL в том же Service Worker cache, текущая ветка использует `truckvision.js?v=20261130-49` и `truckvision360-v285`. Ссылки согласованы в `index.html`, `sw.js`, smoke-тесте и iPhone checklist. Preview v284 подтверждён; публикация v285 и полные CI для актуального head ещё ожидаются. PR #98 остаётся открытым, merge не выполнялся.
+
+
+## 2026-11-30 — PR #99: явные неизвестные управляющие данные в диагностике колёс
+
+В vehicle-physics.js обновлены trailerAxleScrubExposure(), trailerWheelTrajectoryDiagnostics(), wheelTireTrajectoryDiagnostics() и wheelFootprints(): числовые gear/steer больше не считаются достоверными, если gearKnown:false или steerKnown:false. В articulated-planner.js per-wheel clearance теперь отклоняет движущийся сегмент с неизвестной передачей/рулём и исходную позу с неизвестным углом руля; неизвестная начальная передача сохраняется как null и оформляется как initial-gear-selection.
+
+Добавлены 6 регрессионных тестов в tests/vehicle-physics.test.js и tests/articulated-planner.test.js. PWA согласована как v286: vehicle-physics.js?v=20261130-24, Service Worker truckvision360-v286; страница и Planner Worker используют один URL физического модуля. PR #99 создан на основе PR #98, чтобы не дублировать изменения; после merge PR #98 его base следует переключить на main.
+
+Последний известный commit PR #99 на момент записи: 0cfdfd5ff0c113c93b61a3773fca7113e46ab99e. Полные CI и публикация Cloudflare Pages для v286 ещё не подтверждены. voice.js не менялся. Реальные измерения и испытания на iPhone/автопоезде не выполнялись.
