@@ -2923,13 +2923,16 @@ if(result.reason==='uncertainty-sensitive-start'){
   const jointRouteCoverageUnverified=jointRecommendationRequired&&
    !(jointCoverage.evaluated===true&&jointCoverage.passed===true);
   const jointRecommendationBlocked=jointRecommendationUnstable||jointRouteCoverageUnverified;
+  const routeControlMetadataComplete=routeAssessment?.maneuverControlMetadataComplete===true;
+  const routeControlMetadataSummary=routeAssessment?.maneuverControlMetadataSummary||
+   'передача и/или рулевой угол отсутствуют либо не подтверждены в движущихся сегментах';
   const legacyRecommendationUnstable=!recommendationPoseSensitivity.ok||
    ['changed','ambiguous','no-feasible-candidate-in-pose-scenario'].includes(recommendationPoseSensitivity.status);
-  const unstableRecommendation=!poseSensitivity.ok||jointRecommendationBlocked||
+  const unstableRecommendation=!routeControlMetadataComplete||!poseSensitivity.ok||jointRecommendationBlocked||
    (!jointRecommendationRequired&&legacyRecommendationUnstable);
   if(unstableRecommendation){
    if(routePlayback.active)stopRoutePlayback('Виртуальный автопроезд остановлен: первое действие меняется или неоднозначно при проверке исходной позы.');
-   const robustCandidates=Array.isArray(result.candidateRoutes)?
+   const robustCandidates=routeControlMetadataComplete&&Array.isArray(result.candidateRoutes)?
     result.candidateRoutes.filter(candidate=>
      Array.isArray(candidate?.states)&&candidate.states.length>=2&&candidate.initialPoseSensitivity?.ok===true&&
      (!jointRecommendationRequired||
@@ -2986,12 +2989,16 @@ if(result.reason==='uncertainty-sensitive-start'){
     jointRecommendationSensitivity.reason==='joint-replay-budget-exceeded'||
     jointCoverage.reason==='joint-replay-budget-exceeded';
    const selectedPoseFailed=!poseSensitivity.ok;
-   const instabilityReason=jointRecommendationBlocked?
+   const instabilityReason=!routeControlMetadataComplete?
+    'Сторона и направление начала манёвра не выдаются: '+routeControlMetadataSummary+'.':
+    jointRecommendationBlocked?
     'Единая сторона и направление начала манёвра не подтверждены: повторная оптимизация совместных сценариев геометрии и исходной позы не завершилась, изменила действие или не подтвердила зазор.':
     selectedPoseFailed?
      'Номинально выбранная траектория не прошла сценарную проверку исходной позы; автоматически её не запускаю.':
      'Единую сторону и направление начала манёвра автоматически не выбираю: сравнение фиксированных вариантов меняется или остаётся неоднозначным при изменении исходной позы.';
-   $('routeAdvice').textContent=robustCandidates.length?
+   $('routeAdvice').textContent=!routeControlMetadataComplete?
+    'Рекомендация стороны и направления заблокирована: '+routeControlMetadataSummary+'. Уточните и подтвердите управляющие данные каждого движущегося сегмента; значения по умолчанию не используются.':
+    robustCandidates.length?
     instabilityReason+nominalText+scenarioText+
      ' Выберите вручную вариант, который прошёл собственную проверку зазора и цели во всех 17 сценариях исходной позы и совместной геометрии.':
     jointBudgetExceeded?
@@ -3003,17 +3010,24 @@ if(result.reason==='uncertainty-sensitive-start'){
      selectedPoseFailed?
       'Номинально выбранная траектория не прошла сценарную проверку исходной позы, и ни один альтернативный вариант не прошёл все 17 сценариев. Уточните измерения или начальное положение и повторите расчёт.'+scenarioText:
       'Маршрут и рекомендация заблокированы: ни один найденный вариант не прошёл все 17 сценариев исходной позы. Уточните измерения или исходное положение и повторите расчёт.'+scenarioText;
-   $('difficultyAdvice').textContent='Для каждого конечного совместного сценария выполнен отдельный ограниченный поиск вариантов первых действий; сравнение использует эвристический балл длины, переключений, угла сочленения и зазора. Это не глобальный оптимум, не непрерывная граница и не доказательство безопасности.'+
-    (recommendationPoseSensitivity.note?' '+recommendationPoseSensitivity.note:'')+jointRecommendationNote+jointReplanNote;
+   $('difficultyAdvice').textContent=!routeControlMetadataComplete?
+    'Сложность манёвра и первое действие не оценены: '+routeControlMetadataSummary+'. Виртуальный автопроезд заблокирован до получения подтверждённых данных передачи и рулевого угла.'+
+     (routeAssessment?.reasons?.length?' '+routeAssessment.reasons.filter(reason=>reason.includes('сложность манёвра не оценена')).join(' '):''):
+    'Для каждого конечного совместного сценария выполнен отдельный ограниченный поиск вариантов первых действий; сравнение использует эвристический балл длины, переключений, угла сочленения и зазора. Это не глобальный оптимум, не непрерывная граница и не доказательство безопасности.'+
+     (recommendationPoseSensitivity.note?' '+recommendationPoseSensitivity.note:'')+jointRecommendationNote+jointReplanNote;
    updateRecommendationCard({
-    status:jointRecommendationBlocked?'Совместная рекомендация не подтверждена':
+    status:!routeControlMetadataComplete?'Управляющие данные неполные':
+     jointRecommendationBlocked?'Совместная рекомендация не подтверждена':
      !poseSensitivity.ok?'Номинальный маршрут не прошёл проверку':
      robustCandidates.length?'Рекомендация неоднозначна':'Нет подтверждённого варианта',
     level:'Не определена',
     start:'Сторона начала автоматически не выбрана',
-    turn:robustCandidates.length?'Выберите вариант вручную':'Ни один вариант не прошёл все сценарии',
-    reasons:(jointReplanSensitivity.note||jointRecommendationSensitivity.note||recommendationPoseSensitivity.note||'Сравнение первых действий не подтверждено')+scenarioText,
-    check:'Не выдаю единую рекомендацию. Даже ручной вариант остаётся только результатом ограниченной виртуальной проверки.'
+    turn:!routeControlMetadataComplete?'Подтвердите передачу и рулевой угол каждого движущегося сегмента':
+     robustCandidates.length?'Выберите вариант вручную':'Ни один вариант не прошёл все сценарии',
+    reasons:!routeControlMetadataComplete?routeControlMetadataSummary:
+     (jointReplanSensitivity.note||jointRecommendationSensitivity.note||recommendationPoseSensitivity.note||'Сравнение первых действий не подтверждено')+scenarioText,
+    check:!routeControlMetadataComplete?'Виртуальный автопроезд заблокирован: управляющие данные неполные.':
+     'Не выдаю единую рекомендацию. Даже ручной вариант остаётся только результатом ограниченной виртуальной проверки.'
    });
    draw();
    return;
