@@ -1617,6 +1617,18 @@ test('vehicle geometry calibration status accepts explicit bounds and checks ena
    lateral:{min:-0.01,max:0.01,uncertainty:0.002},
    headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
   },
+  mirrorHorizontalDeflection:{
+   left:{
+    longitudinal:{min:-0.01,max:0.01,uncertainty:0.003},
+    lateral:{min:-0.02,max:0.02,uncertainty:0.004},
+    headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
+   },
+   right:{
+    longitudinal:{min:-0.01,max:0.01,uncertainty:0.003},
+    lateral:{min:-0.02,max:0.02,uncertainty:0.004},
+    headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
+   }
+  },
   wheelbaseUncertainty:0.02,hitchOffsetUncertainty:0.02,kingpinAxlesUncertainty:0.05,
   trailerLengthUncertainty:0.03,trailerKingpinToFrontUncertainty:0.02,trailerWidthUncertainty:0.02,trailerAxleSpacingUncertainty:0.01,
   tractorSteeringTrackUncertainty:0.01,tractorFrontTrackUncertainty:0.01,tractorRearTrackUncertainty:0.01,
@@ -2062,6 +2074,16 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  const mirrorStatus=physics.obstacleClearanceGeometryStatus(missingMirror,[{steer:0}]);
  assert.equal(mirrorStatus.status,'incomplete');
  assert.match(mirrorStatus.errors.join(' '),/mirrorOutboard/);
+ const missingCabMotion={...calibrated};
+ delete missingCabMotion.cabMountHorizontalMotion;
+ const cabMotionStatus=physics.obstacleClearanceGeometryStatus(missingCabMotion,[{steer:0}]);
+ assert.equal(cabMotionStatus.status,'incomplete');
+ assert.match(cabMotionStatus.errors.join(' '),/cabMountHorizontalMotion/);
+ const missingMirrorMotion={...calibrated};
+ delete missingMirrorMotion.mirrorHorizontalDeflection;
+ const mirrorMotionStatus=physics.obstacleClearanceGeometryStatus(missingMirrorMotion,[{steer:0}]);
+ assert.equal(mirrorMotionStatus.status,'incomplete');
+ assert.match(mirrorMotionStatus.errors.join(' '),/mirrorHorizontalDeflection/);
  const individualTrailerGroups={
   ...calibrated,
   trailerAxle1TireGroupWidth:0.82,trailerAxle1TireGroupWidthUncertainty:0.02,
@@ -2076,6 +2098,7 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  },[{steer:0.2}]);
  assert.equal(turning.status,'bounded-operator-inputs',JSON.stringify(turning));
  const unboundedTurning={...calibrated,tractorSteeringTrack:2.12};
+ delete unboundedTurning.tractorSteeringTrackUncertainty;
  const turningStatus=physics.obstacleClearanceGeometryStatus(unboundedTurning,[{steer:0.2}]);
  assert.equal(turningStatus.status,'incomplete');
  assert.match(turningStatus.errors.join(' '),/tractorSteeringTrackUncertainty/);
