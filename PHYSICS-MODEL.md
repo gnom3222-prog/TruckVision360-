@@ -1481,3 +1481,16 @@ The circumscribed front-tire envelope is a conservative static-pose geometry for
 The initial state returned by the planner now preserves unknown gear and steering as `null` with `gearKnown: false` and `steerKnown: false`, instead of retaining placeholder numbers. `articulationExposure()` also reports the peak state's gear and steering only when their state metadata is known; it no longer labels an unknown initial gear as forward or an unknown initial steering angle as zero. The articulation angle itself remains calculable from tractor and trailer headings, because it does not depend on gear or steering.
 
 PWA v290 uses `articulated-planner.js?v=20261130-18`, `planner-worker.js?v=20261130-27`, `vehicle-physics.js?v=20261130-26`, `truckvision.js?v=20261130-51`, and Service Worker cache `truckvision360-v290`. Page, worker imports, app worker URL and Service Worker precache are aligned. Tests assert that unknown initial control metadata remains unknown in articulation peak snapshots. This does not add steering dynamics or prove a continuous articulation bound.
+
+
+## PWA v291 — строгая проверка передачи при оценке и виртуальном воспроизведении
+
+`nextGearTransitionBoundary()` больше не трактует неизвестную текущую передачу или неизвестную передачу будущего узла как движение вперёд. Для таких входов возвращается явный результат `invalid` с причиной и индексом узла; виртуальное воспроизведение останавливается, а не предполагает отсутствие переключения.
+
+`scoreCandidateRoute()` проверяет каждый движущийся узел на конечную подтверждённую передачу (+1/−1) и конечный подтверждённый угол руля в допустимом диапазоне. При неполных управляющих данных возвращается `status: 'not-evaluated'`; фиктивная стоимость маршрута не вычисляется. `planAlternatives()` исключает такую кандидатуру и блокирует рекомендацию, если управляющие данные неполны хотя бы у одного из четырёх ограниченных первых действий.
+
+Виртуальное воспроизведение запускается только после проверки всех движущихся узлов. При каждом обновлении дополнительно проверяется текущий узел и его управляющие данные; проверка повторяется и перед возобновлением паузы. Неизвестная передача в будущем сегменте приводит к остановке. В неактивном состоянии `routePlayback.currentGear` равен `null`.
+
+PWA v291 использует `articulated-planner.js?v=20261130-19`, `truckvision.js?v=20261130-52`, `planner-worker.js?v=20261130-28` и Service Worker cache `truckvision360-v291`. HTML, Worker imports, URL Planner Worker, precache и smoke assertions синхронизированы.
+
+Эти проверки подтверждают полноту метаданных виртуального маршрута, но не измеряют фактическое положение селектора КПП, включение сцепления или время переключения на Volvo FH. Стоимость маршрута остаётся эвристической, а виртуальное воспроизведение не управляет реальным автомобилем.
