@@ -306,3 +306,9 @@ The next audit found remaining forward-gear assumptions in `nextGearTransitionBo
 Regression tests cover unknown current/future gear, stale `gearKnown:false`, unknown moving steering, valid candidate scoring, playback stop behavior, resume validation, and PWA resource alignment. PWA v291 uses `articulated-planner.js?v=20261130-19`, `truckvision.js?v=20261130-52`, `planner-worker.js?v=20261130-28`, and Service Worker cache `truckvision360-v291`.
 
 The v291 branch is open for review. Full CI on the final head and Cloudflare Pages Preview are pending. `voice.js` and `camera-measure.js` are unchanged. No physical iPhone, actual Volvo FH, gearbox, or closed-course test is claimed.
+
+### 2026-11-30 — PR #103: preserve unknown initial steering in route-search cost
+
+A further audit of `plan()` found that the internal A* start node still seeded `steer: 0` even though the returned initial pose correctly marked steering unknown. That placeholder affected the heuristic by charging a steering-change penalty as if the wheel angle had been measured neutral. The initial search node now copies `gear` and `steer` from the validated initial snapshot, preserving unknown values as `null`; the change penalty is applied only when the previous angle is finite and known.
+
+Added a deterministic regression test comparing unknown initial steering, a confirmed aligned angle, and a confirmed neutral angle. The test verifies the stale numeric angle is ignored and the neutral-to-turn penalty remains. PWA resources were bumped to v292: articulated planner v20, app v53, planner worker v29, Service Worker cache v292. This remains a heuristic cost correction, not a model of steering effort or vehicle dynamics. `voice.js` and `camera-measure.js` remain unchanged; full CI on the latest head is required before merge.
