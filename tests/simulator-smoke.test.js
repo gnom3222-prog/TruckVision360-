@@ -2031,6 +2031,7 @@ test('PWA v264 keeps camera warnings and horizontal-envelope cache keys aligned'
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  assert.match(index,/vehicle-physics\.js\?v=20261130-20/);
  assert.match(index,/articulated-planner\.js\?v=20261129-9/);
+ assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-20/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261129-9/);
  assert.match(index,/truckvision\.js\?v=20261130-32/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
@@ -2040,6 +2041,8 @@ test('PWA v264 keeps camera warnings and horizontal-envelope cache keys aligned'
  assert.match(app,/planner-worker\.js\?v=20261130-12/);
  assert.match(app,/coplanarity\.confirmed!==true/);
  assert.match(app,/sample\.coplanarityConfirmed!==true/);
+ assert.match(app,/горизонтальный зазор кабины не подтверждён/);
+ assert.match(app,/горизонтальный зазор зеркал не подтверждён/);
  assert.match(serviceWorker,/const CACHE = 'truckvision360-v264'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-20/);
  assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-32/);
