@@ -397,7 +397,7 @@ self.addEventListener('message',event=>{
     !parameterScenariosComplete?'parameter-scenarios-incomplete':
      result.reason==='ambiguous-start'?'candidate-routes-unavailable':'base-plan-not-successful',
     !parameterScenariosComplete?
-     'Совместная проверка не выполнена: набор завершённых геометрических сценариев неполон.':
+     'Совместная проверка не выполнена: плановое и завершённое число геометрических сценариев не совпадает либо полнота параметрических доказательств не подтверждена.':
      result.reason==='ambiguous-start'?
       'Совместная проверка не выполнена: нет прошедших начальную проверку фиксированных кандидатных траекторий.':
       'Совместная проверка не выполнена: основной поиск не завершился успешно.'
@@ -641,7 +641,7 @@ self.addEventListener('message',event=>{
    }
    if(!parameterScenariosComplete){
     return jointReplanNotAssessed('parameter-scenarios-incomplete',
-     'Повторная оптимизация не выполнена: конечный набор геометрических сценариев неполон.');
+     'Повторная оптимизация не выполнена: плановое и завершённое число геометрических сценариев не совпадает либо полнота параметрических доказательств не подтверждена.');
    }
    if(!result.ok&&!['ambiguous-start','uncertainty-sensitive-start'].includes(result.reason)){
     return jointReplanNotAssessed('base-plan-unavailable',
