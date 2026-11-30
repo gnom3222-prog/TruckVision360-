@@ -2062,7 +2062,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v274 validates strict start-action controls and camera provenance and keeps articulation diagnostics aligned',()=>{
+test('PWA v275 validates strict start-action controls and complete parameter evidence',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2072,7 +2072,7 @@ test('PWA v274 validates strict start-action controls and camera provenance and 
  assert.match(index,/articulated-planner\.js\?v=20261130-15/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-21/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261130-15/);
- assert.match(index,/truckvision\.js\?v=20261130-40/);
+ assert.match(index,/truckvision\.js\?v=20261130-41/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261130-11/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
@@ -2080,7 +2080,7 @@ test('PWA v274 validates strict start-action controls and camera provenance and 
  assert.match(index,/id="cameraGateIndependentCheckConfirmed"/);
  assert.match(index,/id="cameraObstacleIndependentCheckConfirmed"/);
  assert.match(index,/сверены отдельно рулеткой или лазерным дальномером/);
- assert.match(app,/planner-worker\.js\?v=20261130-19/);
+ assert.match(app,/planner-worker\.js\?v=20261130-20/);
  assert.match(app,/coplanarity\.confirmed!==true/);
  assert.match(app,/sample\.coplanarityConfirmed!==true/);
  assert.match(app,/горизонтальный зазор кабины не подтверждён/);
@@ -2089,12 +2089,12 @@ test('PWA v274 validates strict start-action controls and camera provenance and 
  assert.match(app,/articulationBoundIncomplete/);
  assert.match(app,/articulationUpperBoundComplete/);
  assert.match(app,/Lipschitz-границе/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v274'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v275'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-21/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-40/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-41/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-11/);
- assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-19/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-20/);
 });
 
 test('cab and mirror vertical-motion bounds are explicit PWA settings',()=>{
