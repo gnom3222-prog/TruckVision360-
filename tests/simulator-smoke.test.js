@@ -1032,7 +1032,7 @@ test('camera measurement source records capture metadata without storing frames 
  const source=fs.readFileSync(path.join(__dirname,'..','camera-measure.js'),'utf8');
  assert.match(source,/frameId:frameCaptureId,capturedAt:frameCapturedAt,videoTimeSeconds:frameCaptureTime/);
  assert.match(source,/registration\.measurementProvenance=/);
- assert.match(source,/planeConfirmationMode===mode/);
+ assert.match(source,/planeConfirmationMode!==mode/);
  assert.match(source,/coplanarity:\{confirmed:/);
  assert.match(source,/operator-checkbox/);
  assert.match(source,/gateRepeatabilityComplete=true;\s+const anchor=gateRepeatabilityPose\.anchor/,
