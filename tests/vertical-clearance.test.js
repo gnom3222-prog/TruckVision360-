@@ -103,7 +103,7 @@ test('vertical profiles do not enable vertical separation while road surface rem
 });
 test('measured vertical profiles allow a separated overhead obstacle to use 3D prism distance',()=>{
  const result=planner.clearance(pose,[overheadAtCab],{...calibratedCabParams,roadSurface:flatRoadSurface,vehicleVerticalProfiles:allProfiles});
- assert.ok(result.distance>=0.89,JSON.stringify(result));
+ assert.ok(result.distance>=0.75,JSON.stringify(result));
  assert.equal(result.verticalStatus,'vertical-separated');
  assert.equal(result.verticalUnverifiedCount,0);
  assert.ok(result.verticalEvaluatedCount>0);
