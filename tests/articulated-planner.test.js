@@ -3952,6 +3952,7 @@ test('per-wheel clearance uses an orientation-independent envelope for unknown i
   [unknownInitialSteer,next],[farObstacle],params
  );
  assert.equal(steeringResult.initialSteeringOrientationUnknown,true);
+ assert.match(steeringResult.minimumClearanceLowerBoundScope,/initial tire orientation was unknown.*circumscribed envelope/);
  assert.equal(steeringResult.segmentDiagnostics[0].initialSteeringSelectionAtSegmentStart,true);
  assert.equal(steeringResult.segmentDiagnostics[0].controlStartPoseChecked,true);
  assert.ok(steeringResult.wheels.every(wheel=>wheel.polygonOrientationUnverifiedSamples===1));
