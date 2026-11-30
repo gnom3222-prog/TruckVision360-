@@ -792,6 +792,35 @@ test('start recommendation rejects a route without movement samples',()=>{
 });
 
 
+test('start recommendation rejects missing or invalid gear instead of assuming forward',()=>{
+ const base=[{x:0,y:0,gear:1,steer:0},{x:0.5,y:0,gear:1,steer:0.12}];
+ const missing=base.map(state=>({...state}));
+ delete missing[1].gear;
+ assert.equal(planner.recommendStart(missing).reason,'invalid-route-gear');
+ for(const gear of [0,2,'1',NaN]){
+  const states=base.map(state=>({...state,gear}));
+  assert.equal(planner.recommendStart(states).reason,'invalid-route-gear');
+ }
+});
+
+test('start recommendation rejects missing or non-finite steering instead of assuming straight',()=>{
+ const base=[{x:0,y:0,gear:1,steer:0},{x:0.5,y:0,gear:1,steer:0.12}];
+ const missing=base.map(state=>({...state}));
+ delete missing[1].steer;
+ assert.equal(planner.recommendStart(missing).reason,'invalid-route-steering');
+ for(const steer of [NaN,Infinity,'0.12',null]){
+  const states=base.map(state=>({...state,steer}));
+  assert.equal(planner.recommendStart(states).reason,'invalid-route-steering');
+ }
+});
+
+test('candidate comparison rejects a route with incomplete first-action controls',()=>{
+ const states=[{x:0,y:0,gear:1,steer:0},{x:0.5,y:0,gear:1}];
+ const result=planner.compareStartCandidates([{states,cost:1}]);
+ assert.equal(result.ok,false);
+ assert.equal(result.reason,'invalid-candidate-route');
+});
+
 test('start recommendation ignores zero and invalid steering thresholds',()=>{
  const states=[{x:0,y:0,gear:1,steer:0},{x:0.5,y:0,gear:1,steer:0}];
  assert.equal(planner.recommendStart(states,{steeringThreshold:0}).firstTurn,null);
