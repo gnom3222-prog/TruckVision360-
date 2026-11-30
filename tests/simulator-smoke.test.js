@@ -118,10 +118,12 @@ function bootSimulator(options={}){
 
 function validGateMeasurementProvenance(){
  return {
-  schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
+  schemaVersion:2,source:'browser-camera',method:'planar-homography-four-corner-reference',
   recordedAt:'2026-11-28T20:00:04.000Z',
    coplanarity:{confirmed:true,source:'operator-checkbox',referenceAndTargetSamePlane:true,visionVerified:false},
-  camera:{requestedFacingMode:'environment',reportedFacingMode:'environment',videoWidth:1920,videoHeight:1080,deviceLabelPresent:false},
+  camera:{requestedFacingMode:'environment',reportedFacingMode:'environment',videoWidth:1920,videoHeight:1080,deviceLabelPresent:false,
+    lensModuleIdentification:'unverified',opticalZoomVerification:'unverified',lensDistortionCorrection:'not-applied',
+    rollingShutterCorrection:'not-applied',intrinsicsCalibration:'not-calibrated'},
   reference:{referenceWidth:0.297,referenceHeight:0.210,sigmaPixels:2,sigmaReference:0.002},
   samples:[1,2,3].map(index=>({
    frameId:index,capturedAt:'2026-11-28T20:00:0'+index+'.000Z',videoTimeSeconds:index,
@@ -155,10 +157,12 @@ function validGateMeasurementProvenance(){
 function validCameraObstacleMeasurementProvenance({measurement,readings,repeatability,anchor,headingRadians,name,poseUncertainty,verticalMeasurement}){
  const reference={referenceWidth:0.297,referenceHeight:0.210,sigmaPixels:2,sigmaReference:0.002};
  return {
-  schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
+  schemaVersion:2,source:'browser-camera',method:'planar-homography-four-corner-reference',
   recordedAt:'2026-11-28T20:00:04.000Z',
   coplanarity:{confirmed:true,source:'operator-checkbox',referenceAndTargetSamePlane:true,visionVerified:false},
-  camera:{requestedFacingMode:'environment',reportedFacingMode:'environment',videoWidth:1920,videoHeight:1080,deviceLabelPresent:false},
+  camera:{requestedFacingMode:'environment',reportedFacingMode:'environment',videoWidth:1920,videoHeight:1080,deviceLabelPresent:false,
+    lensModuleIdentification:'unverified',opticalZoomVerification:'unverified',lensDistortionCorrection:'not-applied',
+    rollingShutterCorrection:'not-applied',intrinsicsCalibration:'not-calibrated'},
   reference,
   samples:readings.map((reading,index)=>({
    ...reading,frameId:index+1,capturedAt:'2026-11-28T20:00:0'+(index+1)+'.000Z',
@@ -930,7 +934,12 @@ test('camera obstacle registration rejects inconsistent provenance without addin
   provenance=>{provenance.samples[1].referenceWidth+=0.01;},
   provenance=>{provenance.camera.reportedWidth=0;},
   provenance=>{provenance.mapRegistration.anchor.x+=0.1;},
-  provenance=>{provenance.verticalMeasurement.height+=0.1;}
+  provenance=>{provenance.verticalMeasurement.height+=0.1;},
+  provenance=>{delete provenance.camera.rollingShutterCorrection;},
+  provenance=>{provenance.camera.rollingShutterCorrection='applied';},
+  provenance=>{provenance.camera.opticalZoomVerification='confirmed-1x';},
+  provenance=>{provenance.camera.deviceLabel='private-camera-name';},
+  provenance=>{provenance.schemaVersion=1;}
  ];
  for(const mutate of mutations){
   const {windowObject}=bootSimulator();
@@ -1024,7 +1033,13 @@ test('camera gate provenance rejects inconsistent timestamps, frame dimensions, 
   provenance=>{provenance.samples[1].capturedAt=provenance.samples[0].capturedAt;},
   provenance=>{provenance.samples[2].frameWidth=1280;},
   provenance=>{provenance.repeatability.meanWidth+=0.1;},
-  provenance=>{provenance.mapRegistration.anchor.x+=0.1;}
+  provenance=>{provenance.mapRegistration.anchor.x+=0.1;},
+  provenance=>{delete provenance.camera.lensDistortionCorrection;},
+  provenance=>{provenance.camera.lensDistortionCorrection='applied';},
+  provenance=>{provenance.camera.intrinsicsCalibration='calibrated';},
+  provenance=>{provenance.camera.deviceId='private-device-id';},
+  provenance=>{provenance.camera.reportedWidth=0;},
+  provenance=>{provenance.schemaVersion=1;}
  ];
  for(const mutate of cases){
   const {elements,windowObject}=bootSimulator();
@@ -1060,6 +1075,10 @@ test('camera measurement source records capture metadata without storing frames 
  assert.match(source,/gateRepeatabilityComplete=true;\s+const anchor=gateRepeatabilityPose\.anchor/,
   'a failed registration must seal the three-frame series instead of accepting a fourth sample');
  assert.match(source,/imagesStored:false,deviceIdentifiersStored:false,independenceClaimed:false/);
+ assert.match(source,/lensDistortionCorrection:'not-applied'/);
+ assert.match(source,/rollingShutterCorrection:'not-applied'/);
+ assert.match(source,/intrinsicsCalibration:'not-calibrated'/);
+ assert.match(source,/Дисторсия объектива и rolling shutter не корректируются/);
 });
 
 test('camera gate registration activates a measured lintel only with explicit thickness and depth',()=>{
@@ -2035,7 +2054,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v270 keeps articulation upper-bound diagnostics and guarded cab/mirror resources aligned',()=>{
+test('PWA v271 keeps camera lens-limit provenance and articulation diagnostics aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2045,9 +2064,9 @@ test('PWA v270 keeps articulation upper-bound diagnostics and guarded cab/mirror
  assert.match(index,/articulated-planner\.js\?v=20261130-14/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-21/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261130-14/);
- assert.match(index,/truckvision\.js\?v=20261130-37/);
+ assert.match(index,/truckvision\.js\?v=20261130-38/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
- assert.match(index,/camera-measure\.js\?v=20261130-8/);
+ assert.match(index,/camera-measure\.js\?v=20261130-9/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
  assert.match(index,/id="cameraObstacleCoplanarConfirmed"/);
  assert.match(app,/planner-worker\.js\?v=20261130-18/);
@@ -2059,11 +2078,11 @@ test('PWA v270 keeps articulation upper-bound diagnostics and guarded cab/mirror
  assert.match(app,/articulationBoundIncomplete/);
  assert.match(app,/articulationUpperBoundComplete/);
  assert.match(app,/Lipschitz-границе/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v270'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v271'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-21/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-37/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-38/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
- assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-8/);
+ assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-9/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-18/);
 });
 
