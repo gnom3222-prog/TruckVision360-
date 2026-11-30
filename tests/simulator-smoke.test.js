@@ -2062,7 +2062,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v273 rejects incomplete camera cross-check series and keeps articulation diagnostics aligned',()=>{
+test('PWA v274 validates strict start-action controls and camera provenance and keeps articulation diagnostics aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2089,7 +2089,7 @@ test('PWA v273 rejects incomplete camera cross-check series and keeps articulati
  assert.match(app,/articulationBoundIncomplete/);
  assert.match(app,/articulationUpperBoundComplete/);
  assert.match(app,/Lipschitz-границе/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v273'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v274'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-21/);
  assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-39/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
