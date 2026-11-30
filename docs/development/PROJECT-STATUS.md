@@ -492,3 +492,12 @@ PWA v290: articulated-planner.js?v=20261130-18, planner-worker.js?v=20261130-27,
 ### PR #102 — validation state on head e4d7d59892541c311c6b6d3a914ede0057d2f9ee
 
 Cloudflare Pages Preview for v290 is deployed successfully: https://2f81de39.truckvision360.pages.dev. The first test attempt found two test-fixture issues (gate-envelope comparison tolerance after the conservative start envelope, and missing test-only steering-track input for an explicit Ackermann override); both fixtures were corrected. The articulation snapshot test was also adjusted to avoid calling helpers scoped inside per-wheel analysis. Final Vehicle physics run #46518618653 and TruckVision checks run #46518618629 remain in progress. Cloudflare Workers build status is in progress; no production deployment or PR merge is claimed.
+
+
+### 2026-11-30 — строгая проверка передачи и виртуального воспроизведения
+
+PR #102 объединён в main коммитом `1b9b14c857032665bf6f2a3f50b3f541dcc519c9` после успешных Vehicle physics #1909 и TruckVision checks #1501 на его точном HEAD `1e63d5271edfe990e7a4de1368e06fb1aea3a19a`.
+
+В следующем аудите обнаружены fallback-предположения о передаче в `nextGearTransitionBoundary()`, `scoreCandidateRoute()` и виртуальном воспроизведении. Ветка v291 блокирует оценку кандидатного маршрута при неполных управляющих данных, не выдаёт неизвестную передачу за +1, блокирует запуск воспроизведения без подтверждённых передач и рулевых углов во всех движущихся узлах и останавливает воспроизведение при потере этих данных. Неактивное состояние хранения передачи теперь `null`.
+
+PWA v291: `articulated-planner.js?v=20261130-19`, `truckvision.js?v=20261130-52`, `planner-worker.js?v=20261130-28`, Service Worker `truckvision360-v291`. Добавлены регрессионные тесты и обновлены smoke assertions. PR v291 и полные CI ожидают завершения. Реальный iPhone Safari, фактическая КПП/рулевое управление Volvo FH и испытания на закрытой площадке остаются непроверенными.
