@@ -1032,6 +1032,9 @@ test('camera measurement source records capture metadata without storing frames 
  const source=fs.readFileSync(path.join(__dirname,'..','camera-measure.js'),'utf8');
  assert.match(source,/frameId:frameCaptureId,capturedAt:frameCapturedAt,videoTimeSeconds:frameCaptureTime/);
  assert.match(source,/registration\.measurementProvenance=/);
+ assert.match(source,/planeConfirmationMode===mode/);
+ assert.match(source,/coplanarity:\{confirmed:/);
+ assert.match(source,/operator-checkbox/);
  assert.match(source,/gateRepeatabilityComplete=true;\s+const anchor=gateRepeatabilityPose\.anchor/,
   'a failed registration must seal the three-frame series instead of accepting a fourth sample');
  assert.match(source,/imagesStored:false,deviceIdentifiersStored:false,independenceClaimed:false/);
@@ -2010,7 +2013,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v260 keeps the physics, articulated planner, app, perception adapter, planner worker and Service Worker cache keys aligned',()=>{
+test('PWA v261 keeps camera coplanarity controls and cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2021,11 +2024,15 @@ test('PWA v260 keeps the physics, articulated planner, app, perception adapter, 
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261129-9/);
  assert.match(index,/truckvision\.js\?v=20261130-30/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
+ assert.match(index,/camera-measure\.js\?v=20261130-8/);
+ assert.match(index,/id="cameraGateCoplanarConfirmed"/);
+ assert.match(index,/id="cameraObstacleCoplanarConfirmed"/);
  assert.match(app,/planner-worker\.js\?v=20261130-11/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v260'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v261'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-19/);
  assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-30/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
+ assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-8/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-11/);
 });
 
