@@ -397,3 +397,11 @@ Planner Worker теперь должен сверять `parameterSensitivity.su
 PWA подготовлена как v278: `truckvision.js?v=20261130-44`, `planner-worker.js?v=20261130-23`, Service Worker `truckvision360-v278`. Ручная проверка установленной PWA на iPhone не выполнена. PR #94 остаётся открытым до завершения двух полных CI на последнем SHA.
 
 Текущий предел: конечная endpoint/pairwise выборка и однофакторные midpoint-проверки не являются непрерывной worst-case оценкой. Реальные размеры Volvo FH и полуприцепа, динамика шин/подвески, оптическая калибровка iPhone и закрытые испытания остаются незавершёнными.
+
+## 2026-11-30 — обновление после PR #94 и PWA v279
+
+PR #94 объединён в `main`: `3ea78e6c2f7207e542ffc6fd83b81cf7a2ffad83`. Проверка `vehicleParameterBounds` теперь сверяет полный набор ключей, min/max и номиналы исходного запроса с `parameterSensitivity` перед joint geometry × initial-pose replay. Финальные GitHub Actions на SHA `46bd58b2bb5aa27fddf0cd801a7dc6c53c785fe8` завершились успешно: 645/645 в Vehicle physics и 645/645 в TruckVision checks.
+
+Следующий аудит выявил, что две функции диагностики колёс подставляли отсутствующие `gear` и `steer` как forward/straight, в отличие от более строгого `trailerAxleScrubExposure`. В рабочей ветке `fix/explicit-control-metadata-wheel-diagnostics` добавлена fail-closed обработка отсутствующих полей, отрицательные тесты и PWA v279 (`vehicle-physics.js?v=20261130-22`, `truckvision360-v279`). Изменения ещё не объединены; полные CI на последнем SHA ожидаются.
+
+Реальные размеры Volvo FH/полуприцепа, калибровка iPhone-камеры и испытания на закрытой площадке остаются незавершёнными.
