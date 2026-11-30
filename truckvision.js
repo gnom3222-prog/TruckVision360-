@@ -1717,9 +1717,10 @@ window.TruckVisionAssessRouteCoverage=path=>assessRouteRangeCoverage(path);
 
 function summarizeRouteControlMetadata(path){
  const states=Array.isArray(path)?path:[];
+ const segmentStates=states.slice(1);
  let missingGearStateCount=0,invalidGearStateCount=0;
  let missingSteeringStateCount=0,invalidSteeringStateCount=0;
- for(const state of states){
+ for(const state of segmentStates){
   if(!state||state.gear===undefined||state.gear===null||state.gearKnown===false){
    missingGearStateCount++;
   }else if(state.gear!==1&&state.gear!==-1){
@@ -1731,42 +1732,62 @@ function summarizeRouteControlMetadata(path){
    invalidSteeringStateCount++;
   }
  }
- const gearComplete=states.length>0&&missingGearStateCount===0&&invalidGearStateCount===0;
- const steeringComplete=states.length>0&&missingSteeringStateCount===0&&invalidSteeringStateCount===0;
+ const hasSegments=segmentStates.length>0;
+ const gearComplete=hasSegments&&missingGearStateCount===0&&invalidGearStateCount===0;
+ const steeringComplete=hasSegments&&missingSteeringStateCount===0&&invalidSteeringStateCount===0;
+ const initial=states[0]||null;
+ const initialGearKnown=!!initial&&initial.gearKnown!==false&&(initial.gear===1||initial.gear===-1);
+ const initialSteeringKnown=!!initial&&initial.steerKnown!==false&&
+  Number.isFinite(initial.steer)&&Math.abs(initial.steer)<Math.PI/2;
  let gearChanges=null,reverseDistance=null,reverseSegments=null;
  if(gearComplete){
   gearChanges=0;reverseDistance=0;reverseSegments=0;
-  let previousGear=states[0].gear;
-  let wasReverse=previousGear===-1;
+  let previousSegmentGear=null;
   for(let index=1;index<states.length;index++){
    const current=states[index],previous=states[index-1];
    const segmentDistance=planner.routeSegmentDistance(previous,current,index,'maneuver control metrics').distance;
    if(current.gear===-1){
     reverseDistance+=segmentDistance;
-    if(!wasReverse)reverseSegments++;
+    if(previousSegmentGear!==-1)reverseSegments++;
    }
-   if(current.gear!==previousGear)gearChanges++;
-   wasReverse=current.gear===-1;
-   previousGear=current.gear;
+   if(index===1){
+    if(initialGearKnown&&current.gear!==initial.gear)gearChanges++;
+   }else if(current.gear!==previousSegmentGear){
+    gearChanges++;
+   }
+   previousSegmentGear=current.gear;
   }
  }
  let steeringChanges=null,initialSteeringActions=null;
  if(steeringComplete){
   steeringChanges=0;
   initialSteeringActions=0;
+  let previousSegmentSteer=null;
   for(let index=1;index<states.length;index++){
-   if(Math.abs(states[index].steer-states[index-1].steer)>0.12)steeringChanges++;
+   const currentSteer=states[index].steer;
+   if(index===1){
+    if(initialSteeringKnown){
+     if(Math.abs(currentSteer-initial.steer)>0.12)steeringChanges++;
+    }else if(Math.abs(currentSteer)>0.12){
+     initialSteeringActions++;
+    }
+   }else if(Math.abs(currentSteer-previousSegmentSteer)>0.12){
+    steeringChanges++;
+   }
+   previousSegmentSteer=currentSteer;
   }
  }
  const complete=gearComplete&&steeringComplete;
- const summary=[
-  gearComplete?'передача подтверждена':
-   'передача не подтверждена в '+(missingGearStateCount+invalidGearStateCount)+' узлах',
-  steeringComplete?'угол руля подтверждён':
-   'угол руля не подтверждён в '+(missingSteeringStateCount+invalidSteeringStateCount)+' узлах'
- ].join('; ');
+ const gearSummary=!hasSegments?'нет сегментов управления':
+  gearComplete?'передача на всех сегментах подтверждена':
+   'передача не подтверждена в '+(missingGearStateCount+invalidGearStateCount)+' сегментах';
+ const steeringSummary=!hasSegments?'нет сегментов управления':
+  steeringComplete?'рулевой угол на всех сегментах подтверждён':
+   'рулевой угол не подтверждён в '+(missingSteeringStateCount+invalidSteeringStateCount)+' сегментах';
+ const summary=[gearSummary,steeringSummary].join('; ');
  return {
-  complete,gearComplete,steeringComplete,
+  complete,gearComplete,steeringComplete,hasSegments,
+  initialGearKnown,initialSteeringKnown,
   missingGearStateCount,invalidGearStateCount,
   missingSteeringStateCount,invalidSteeringStateCount,
   gearChanges,steeringChanges,initialSteeringActions,
