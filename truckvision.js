@@ -3742,7 +3742,7 @@ function startDrive(direction){
 }
 
 function validateGateMeasurementProvenance(provenance){
- if(!provenance||typeof provenance!=='object'||provenance.schemaVersion!==1||
+ if(!provenance||typeof provenance!=='object'||provenance.schemaVersion!==2||
     provenance.source!=='browser-camera'||provenance.method!=='planar-homography-four-corner-reference'||
     !Number.isFinite(Date.parse(provenance.recordedAt)))return false;
  const recordedAt=Date.parse(provenance.recordedAt);
@@ -3753,7 +3753,16 @@ function validateGateMeasurementProvenance(provenance){
     (camera.reportedFacingMode&&camera.reportedFacingMode!=='environment')||
     !Number.isFinite(camera.videoWidth)||camera.videoWidth<=0||
     !Number.isFinite(camera.videoHeight)||camera.videoHeight<=0||
-    typeof camera.deviceLabelPresent!=='boolean')return false;
+    typeof camera.deviceLabelPresent!=='boolean'||
+    camera.lensModuleIdentification!=='unverified'||camera.opticalZoomVerification!=='unverified'||
+    camera.lensDistortionCorrection!=='not-applied'||camera.rollingShutterCorrection!=='not-applied'||
+    camera.intrinsicsCalibration!=='not-calibrated'||
+    Object.prototype.hasOwnProperty.call(camera,'deviceId')||
+    Object.prototype.hasOwnProperty.call(camera,'deviceLabel'))return false;
+ if((camera.reportedWidth!=null&&(!Number.isInteger(camera.reportedWidth)||camera.reportedWidth<=0))||
+    (camera.reportedHeight!=null&&(!Number.isInteger(camera.reportedHeight)||camera.reportedHeight<=0))||
+    ((camera.reportedWidth==null)!==(camera.reportedHeight==null))||
+    (camera.reportedFrameRate!=null&&(!Number.isFinite(camera.reportedFrameRate)||camera.reportedFrameRate<=0)))return false;
  if(!reference||![reference.referenceWidth,reference.referenceHeight,reference.sigmaPixels,reference.sigmaReference].every(Number.isFinite)||
     reference.referenceWidth<=0||reference.referenceHeight<=0||reference.sigmaPixels<0.5||reference.sigmaReference<=0)return false;
  if(!Array.isArray(provenance.samples)||provenance.samples.length!==3)return false;
@@ -3985,7 +3994,7 @@ window.TruckVisionApplyGateRegistration=applyCameraGateRegistration;
 window.TruckVisionGetGateMeasurementProvenance=()=>gateMeasurementProvenance?JSON.parse(JSON.stringify(gateMeasurementProvenance)):null;
 
 function validateCameraObstacleMeasurementProvenance(provenance,measurement,anchor,headingRadians,name,poseUncertainty,repeatability,verticalMeasurement){
- if(!provenance||typeof provenance!=='object'||provenance.schemaVersion!==1||
+ if(!provenance||typeof provenance!=='object'||provenance.schemaVersion!==2||
     provenance.source!=='browser-camera'||provenance.method!=='planar-homography-four-corner-reference'||
     !Number.isFinite(Date.parse(provenance.recordedAt)))return false;
  const recordedAt=Date.parse(provenance.recordedAt);
@@ -3997,6 +4006,9 @@ function validateCameraObstacleMeasurementProvenance(provenance,measurement,anch
     !Number.isFinite(camera.videoWidth)||camera.videoWidth<=0||
     !Number.isFinite(camera.videoHeight)||camera.videoHeight<=0||
     typeof camera.deviceLabelPresent!=='boolean'||
+    camera.lensModuleIdentification!=='unverified'||camera.opticalZoomVerification!=='unverified'||
+    camera.lensDistortionCorrection!=='not-applied'||camera.rollingShutterCorrection!=='not-applied'||
+    camera.intrinsicsCalibration!=='not-calibrated'||
     Object.prototype.hasOwnProperty.call(camera,'deviceId')||
     Object.prototype.hasOwnProperty.call(camera,'deviceLabel'))return false;
  if(!reference||![reference.referenceWidth,reference.referenceHeight,reference.sigmaPixels,reference.sigmaReference].every(Number.isFinite)||

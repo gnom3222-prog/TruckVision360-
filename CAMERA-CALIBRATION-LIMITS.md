@@ -47,3 +47,21 @@ On successful map registration, the local width sensitivity estimate is passed t
 8. Use a reference that occupies a substantial portion of the image. If the calibration conditioning warning appears, the provisional result must not be used; reposition the reference and repeat calibration.
 
 No real-device iPhone test is implied by passing automated geometry tests.
+
+## Camera provenance schema v2 — uncorrected optics are explicit
+
+The browser-camera provenance now records the following fixed limitations for every gate and obstacle measurement:
+
+- lensModuleIdentification = "unverified" — Safari's facingMode = environment confirms direction, not which physical iPhone lens module is active.
+- opticalZoomVerification = "unverified" — the app does not claim that the main 1× lens is selected.
+- lensDistortionCorrection = "not-applied" — radial/tangential lens distortion is not calibrated or corrected.
+- rollingShutterCorrection = "not-applied" — rolling-shutter motion distortion is not corrected.
+- intrinsicsCalibration = "not-calibrated" — camera focal length, principal point and intrinsics are not calibrated.
+
+The measurement UI explicitly warns that the primary 1× lens is not confirmed, advises avoiding the 0.5× ultra-wide view, and requires independent tape/laser verification. This is an operator warning, not automatic lens detection. Do not infer a 1× lens from the reported environment facing mode.
+
+Gate and obstacle provenance validators require schema version 2 and these exact limitation fields. They also reject raw deviceId/deviceLabel properties; only a boolean indicating whether a label existed is retained. Older schema-version-1 records are not accepted for new registration because they do not contain the explicit optics limitation metadata.
+
+These fields describe known omissions; they do not add lens distortion, rolling shutter, autofocus breathing, electronic stabilization crop, or intrinsics error to the numerical uncertainty envelope. The existing 1σ/±2σ screening remains incomplete with respect to those systematic effects.
+
+PWA v271 uses camera-measure.js?v=20261130-9, truckvision.js?v=20261130-38 and Service Worker cache truckvision360-v271. No real iPhone Safari calibration or physical measurement is implied by automated tests.

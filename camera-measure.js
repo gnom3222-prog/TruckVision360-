@@ -45,8 +45,11 @@ function readCameraTrackDiagnostics(mediaStream){
   reportedWidth:Number.isFinite(width)&&width>0?Math.round(width):null,
   reportedHeight:Number.isFinite(height)&&height>0?Math.round(height):null,
   reportedFrameRate:Number.isFinite(frameRate)&&frameRate>0?frameRate:null,
-  deviceLabelPresent:!!label};
- setStreamInfo('Параметры активной камеры: '+parts.join(' · ')+'. Объектив 1×/0,5× и точность геометрии этими данными не подтверждаются.');
+  deviceLabelPresent:!!label,
+  lensModuleIdentification:'unverified',opticalZoomVerification:'unverified',
+  lensDistortionCorrection:'not-applied',rollingShutterCorrection:'not-applied',
+  intrinsicsCalibration:'not-calibrated'};
+ setStreamInfo('Параметры активной камеры: '+parts.join(' · ')+'. Safari не подтверждает основной объектив 1×. Дисторсия объектива и rolling shutter не корректируются; используйте основной объектив, избегайте 0,5× и сверяйте размеры с рулеткой.');
  return track;
 }
 function readMeasurementUncertainty(){
@@ -468,7 +471,7 @@ if(!repeatability.withinTolerance){
 }
 const applyObstacle=window.TruckVisionAddCameraObstacle;
 const obstacleMeasurementProvenance={
- schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
+ schemaVersion:2,source:'browser-camera',method:'planar-homography-four-corner-reference',
  recordedAt:new Date().toISOString(),
  coplanarity:{confirmed:obstacleReadings.every(sample=>sample.coplanarityConfirmed===true),source:'operator-checkbox',referenceAndTargetSamePlane:true,visionVerified:false},
  camera:cameraCaptureInfo?{...cameraCaptureInfo,videoWidth:v.videoWidth,videoHeight:v.videoHeight}:null,
@@ -577,7 +580,7 @@ say('Основание добавлено после трёх отдельны�
   throw Error('Происхождение серии камерных измерений неполное. Очистите серию и выполните три новых отдельных кадра.');
  }
  registration.measurementProvenance={
-  schemaVersion:1,source:'browser-camera',method:'planar-homography-four-corner-reference',
+  schemaVersion:2,source:'browser-camera',method:'planar-homography-four-corner-reference',
   recordedAt:new Date().toISOString(),
   coplanarity:{confirmed:gateReadings.every(sample=>sample.coplanarityConfirmed===true),source:'operator-checkbox',referenceAndTargetSamePlane:true,visionVerified:false},
   camera:{...cameraCaptureInfo,videoWidth:v.videoWidth,videoHeight:v.videoHeight},
