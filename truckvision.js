@@ -1807,11 +1807,33 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   const missingGearSegments=wheelTrajectory.segments.filter(segment=>
    segment?.missingControlFields?.includes('gear')
   ).length;
-  const innerSideSummary=missingGearSegments>0?
-   (innerSides.length===0?'не определена: передача отсутствует':
-    'частично не определена: передача отсутствует в '+missingGearSegments+' сегментах'):
-   (innerSides.length===0?'не определяется на прямых сегментах':
-    (innerSides.length===1?(innerSides[0]==='left'?'слева':'справа'):'меняется по участкам'));
+  const undeterminedTurnSegments=segmentAxles.filter(segment=>
+   segment?.turnDirection==='undetermined'
+  ).length;
+  const stationaryTurnSegments=segmentAxles.filter(segment=>
+   segment?.turnDirection==='stationary'
+  ).length;
+  const straightTurnSegments=segmentAxles.filter(segment=>
+   segment?.turnDirection==='straight'
+  ).length;
+  let innerSideSummary;
+  if(missingGearSegments>0){
+   innerSideSummary=innerSides.length===0?
+    'не определена: передача отсутствует':
+    'частично не определена: передача отсутствует в '+missingGearSegments+' сегментах';
+  }else if(undeterminedTurnSegments>0){
+   innerSideSummary=(innerSides.length===0?'не определена':'частично не определена')+
+    ': геометрия не позволяет классифицировать поворот в '+undeterminedTurnSegments+' сегментах';
+  }else if(wheelTrajectory.segments.length===0){
+   innerSideSummary='нет сегментов для классификации';
+  }else if(innerSides.length===0){
+   innerSideSummary=stationaryTurnSegments===wheelTrajectory.segments.length?
+    'не определяется: сегменты без перемещения':
+    'не определяется на прямых/неподвижных сегментах';
+  }else{
+   innerSideSummary=innerSides.length===1?
+    (innerSides[0]==='left'?'слева':'справа'):'меняется по участкам';
+  }
   return {
    axleIndex:axle.axleIndex,
    centerDistance:axle.center.sampledTravel,
@@ -1821,7 +1843,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
    integratedLeftWheelDistance:axle.left.integratedTravelEstimate,
    integratedRightWheelDistance:axle.right.integratedTravelEstimate,
    integratedCoveredDistance:axle.center.integratedTravelCoveredDistance,
-   innerSideSummary,
+   innerSideSummary,undeterminedTurnSegments,stationaryTurnSegments,straightTurnSegments,
    maxOuterMinusInnerPerSample:differences.length?Math.max(0,...differences):0
   };
  });
@@ -2214,7 +2236,7 @@ function runPlannerWorker(options,onProgress){
   };
   const cancel=reason=>finish(new Error(reason));
   try{
-   worker=new Worker('./planner-worker.js?v=20261130-23');
+   worker=new Worker('./planner-worker.js?v=20261130-24');
    plannerWorker=worker;
    plannerReject=cancel;
    timeout=setTimeout(()=>finish(new Error('Фоновый расчёт превысил 90 секунд и был остановлен. Попробуйте более близкую конечную точку.')),90000);

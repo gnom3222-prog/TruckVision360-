@@ -2262,10 +2262,27 @@
      const previous=previousTracks[axleIndex];
      const leftWheelDistance=Math.hypot(sample.left.x-previous.left.x,sample.left.y-previous.left.y);
      const rightWheelDistance=Math.hypot(sample.right.x-previous.right.x,sample.right.y-previous.right.y);
-     const centerDistance=Math.hypot(sample.center.x-previous.center.x,sample.center.y-previous.center.y);
-     const turnDirection=centerDistance<1e-9||Math.abs(deltaHeading)<1e-8?
-      'straight':(deltaHeading>0?'left':'right');
-     const innerSide=turnDirection==='straight'||!state.gearDeclared?null:
+     const dx=sample.center.x-previous.center.x;
+     const dy=sample.center.y-previous.center.y;
+     const centerDistance=Math.hypot(dx,dy);
+     const referenceDistance=Math.hypot(
+      state.q.x-previousState.q.x,state.q.y-previousState.q.y
+     );
+     const lateralChordDisplacement=
+      -Math.sin(previousState.q.psiT)*dx+Math.cos(previousState.q.psiT)*dy;
+     const straightLateralTolerance=Math.max(1e-9,centerDistance*1e-8);
+     let turnDirection;
+     if(referenceDistance<1e-9||centerDistance<1e-9){
+      turnDirection=referenceDistance<1e-9&&centerDistance<1e-9&&
+       Math.abs(deltaHeading)<1e-8?'stationary':'undetermined';
+     }else if(Math.abs(deltaHeading)>=1e-8){
+      turnDirection=deltaHeading>0?'left':'right';
+     }else if(Math.abs(lateralChordDisplacement)<=straightLateralTolerance){
+      turnDirection='straight';
+     }else{
+      turnDirection='undetermined';
+     }
+     const innerSide=(turnDirection!=='left'&&turnDirection!=='right')||!state.gearDeclared?null:
       (turnDirection==='left'?
        (state.gear===1?'left':'right'):
        (state.gear===1?'right':'left'));
@@ -2279,6 +2296,7 @@
      const integratedOuter=outerSide?integrated?.[outerSide]:null;
      return {
       axleIndex:axleIndex+1,centerDistance,leftWheelDistance,rightWheelDistance,
+      referenceDistance,lateralChordDisplacement,straightLateralTolerance,
       turnDirection,innerSide,outerSide,innerWheelDistance,outerWheelDistance,
       outerMinusInner:innerWheelDistance===null?null:outerWheelDistance-innerWheelDistance,
       integratedCenterDistance:integrated?.center??null,
