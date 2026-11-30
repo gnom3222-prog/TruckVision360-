@@ -2072,7 +2072,7 @@ test('PWA v276 validates strict start-action controls and complete parameter evi
  assert.match(index,/articulated-planner\.js\?v=20261130-15/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-21/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261130-15/);
- assert.match(index,/truckvision\.js\?v=20261130-42/);
+ assert.match(index,/truckvision\.js\?v=20261130-43/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261130-11/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
@@ -2089,12 +2089,12 @@ test('PWA v276 validates strict start-action controls and complete parameter evi
  assert.match(app,/articulationBoundIncomplete/);
  assert.match(app,/articulationUpperBoundComplete/);
  assert.match(app,/Lipschitz-границе/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v276'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v277'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-21/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-42/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-43/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-11/);
- assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-21/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-22/);
 });
 
 test('cab and mirror vertical-motion bounds are explicit PWA settings',()=>{
