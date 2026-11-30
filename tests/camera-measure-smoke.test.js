@@ -403,6 +403,7 @@ test('camera-measured obstacle is registered only after three distinct frames an
  assert.equal(registration.provenance.independentMeasurementVerification.method,'tape-or-laser-cross-check');
  assert.ok(registration.provenance.samples.every(sample=>sample.coplanarityConfirmed===true&&sample.independentMeasurementConfirmed===true));
  assert.match(camera.elements.cameraStatus.textContent,/Высота 2.50 м введена вручную/);
+ assert.equal(camera.elements.cameraObstacleIndependentCheckConfirmed.checked,false,'successful obstacle registration must consume the series-level cross-check');
  await camera.fire('cameraClearObstacles','click');
  assert.equal(camera.clearCalls,1);
  assert.match(camera.elements.cameraStatus.textContent,/препятствия удалены с карты/);
@@ -806,6 +807,7 @@ test('camera gate is registered only after three independent frames within opera
  assert.equal(camera.appliedRegistrations[0].measurementProvenance.independentMeasurementVerification.method,'tape-or-laser-cross-check');
  assert.ok(camera.appliedRegistrations[0].measurementProvenance.samples.every(sample=>sample.coplanarityConfirmed===true&&sample.independentMeasurementConfirmed===true));
  assert.match(camera.elements.cameraRepeatabilityStatus.textContent,/Допуск повторяемости выполнен/);
+ assert.equal(camera.elements.cameraGateIndependentCheckConfirmed.checked,false,'successful gate registration must consume the series-level cross-check');
  camera.fire('cameraStop','click');
 });
 
