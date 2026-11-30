@@ -1612,6 +1612,11 @@ test('vehicle geometry calibration status accepts explicit bounds and checks ena
   tireLength:0.72,tireWidth:0.44,cabOffset:2.1,cabFront:1.35,cabRear:0.9,cabWidth:2.25,
   tractorFrontOverhang:5,tractorRearOverhang:1.2,tractorBodyWidth:2.55,
   mirrorOutboard:0,mirrorLongitudinal:3.0,mirrorLength:0.8,vehicleFootprintUncertainty:0.03,
+  cabMountHorizontalMotion:{
+   longitudinal:{min:-0.01,max:0.01,uncertainty:0.002},
+   lateral:{min:-0.01,max:0.01,uncertainty:0.002},
+   headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
+  },
   wheelbaseUncertainty:0.02,hitchOffsetUncertainty:0.02,kingpinAxlesUncertainty:0.05,
   trailerLengthUncertainty:0.03,trailerKingpinToFrontUncertainty:0.02,trailerWidthUncertainty:0.02,trailerAxleSpacingUncertainty:0.01,
   tractorSteeringTrackUncertainty:0.01,tractorFrontTrackUncertainty:0.01,tractorRearTrackUncertainty:0.01,
@@ -1997,6 +2002,23 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
   mirrorOutboard:0.35,mirrorOutboardUncertainty:0.02,
   mirrorLongitudinal:3.0,mirrorLongitudinalUncertainty:0.02,
   mirrorLength:0.8,mirrorLengthUncertainty:0.02,
+  cabMountHorizontalMotion:{
+   longitudinal:{min:-0.02,max:0.02,uncertainty:0.005},
+   lateral:{min:-0.02,max:0.02,uncertainty:0.005},
+   headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
+  },
+  mirrorHorizontalDeflection:{
+   left:{
+    longitudinal:{min:-0.01,max:0.01,uncertainty:0.003},
+    lateral:{min:-0.02,max:0.02,uncertainty:0.004},
+    headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
+   },
+   right:{
+    longitudinal:{min:-0.01,max:0.01,uncertainty:0.003},
+    lateral:{min:-0.02,max:0.02,uncertainty:0.004},
+    headingDeg:{min:-0.5,max:0.5,uncertainty:0.1}
+   }
+  },
   vehicleFootprintUncertainty:0.05,
   tractorFrontTrack:2.05,tractorFrontTrackUncertainty:0.02,
   tractorRearTrack:2.05,tractorRearTrackUncertainty:0.02,
