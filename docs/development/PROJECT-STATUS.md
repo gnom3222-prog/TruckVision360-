@@ -463,7 +463,7 @@ PWA v283 подготовлена: `truckvision.js?v=20261130-47`, Service Worke
 
 ## 2026-11-30 — PR #99: явные неизвестные управляющие данные в диагностике колёс
 
-В vehicle-physics.js обновлены trailerAxleScrubExposure(), trailerWheelTrajectoryDiagnostics(), wheelTireTrajectoryDiagnostics() и wheelFootprints(): числовые gear/steer больше не считаются достоверными, если gearKnown:false или steerKnown:false. В articulated-planner.js per-wheel clearance теперь отклоняет движущийся сегмент с неизвестной передачей/рулём и исходную позу с неизвестным углом руля; неизвестная начальная передача сохраняется как null и оформляется как initial-gear-selection.
+В vehicle-physics.js обновлены trailerAxleScrubExposure(), trailerWheelTrajectoryDiagnostics(), wheelTireTrajectoryDiagnostics() и wheelFootprints(): числовые gear/steer больше не считаются достоверными, если gearKnown:false или steerKnown:false. В articulated-planner.js per-wheel clearance теперь отклоняет движущийся сегмент с неизвестной передачей/рулём; неизвестная начальная передача сохраняется как null и оформляется как initial-gear-selection. Неизвестный начальный угол руля не используется как числовая команда: исходная неподвижная поза проверяется через ориентационно-независимую описанную оболочку, а первое подтверждённое рулевое воздействие — отдельно на границе движения.
 
 Добавлены 6 регрессионных тестов в tests/vehicle-physics.test.js и tests/articulated-planner.test.js. PWA согласована как v286: vehicle-physics.js?v=20261130-24, Service Worker truckvision360-v286; страница и Planner Worker используют один URL физического модуля. PR #99 создан на основе PR #98, чтобы не дублировать изменения; после merge PR #98 его base следует переключить на main.
 
