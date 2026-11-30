@@ -2108,6 +2108,38 @@ test('swept cab rate includes bounded horizontal cab and nested mirror envelopes
   'swept cab rate must cover every vertex of the same expanded cab/mirror polygons used for collision checks');
 });
 
+test('precomputed cab/mirror radius preserves the direct swept-rate result',()=>{
+ const q={x:0.4,y:-0.7,psi:0.31,psiT:-0.12};
+ const p={
+  ...params,cabOffset:2.1,cabFront:1.35,cabRear:0.9,cabWidth:2.25,
+  mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8,
+  cabMountHorizontalMotion:{
+   longitudinal:{min:-0.12,max:0.12,uncertainty:0.01},
+   lateral:{min:-0.15,max:0.15,uncertainty:0.01},
+   headingDeg:{min:-4,max:4,uncertainty:0.2}
+  },
+  mirrorHorizontalDeflection:{
+   left:{
+    longitudinal:{min:-0.03,max:0.03,uncertainty:0.003},
+    lateral:{min:-0.05,max:0.05,uncertainty:0.004},
+    headingDeg:{min:-2,max:2,uncertainty:0.1}
+   },
+   right:{
+    longitudinal:{min:-0.02,max:0.02,uncertainty:0.003},
+    lateral:{min:-0.04,max:0.04,uncertainty:0.004},
+    headingDeg:{min:-1.5,max:1.5,uncertainty:0.1}
+   }
+  }
+ };
+ const cabGroup=physics.vehicleCollisionParts(q,p,0,true).find(group=>group.vehiclePart==='кабина');
+ const radius=Math.max(...cabGroup.components.flatMap(component=>
+  component.polygon.map(point=>Math.hypot(point.x-q.x,point.y-q.y))
+ ));
+ const direct=planner.sweptDisplacementRatesPerMeter(0.25,p,q,0.05);
+ const precomputed=planner.sweptDisplacementRatesPerMeter(0.25,p,q,0.05,radius);
+ assert.deepEqual(precomputed,direct);
+});
+
 
 test('trailer swept displacement bound follows the measured kingpin-to-front offset',()=>{
  const base=planner.sweptDisplacementRatesPerMeter(0.25,{
