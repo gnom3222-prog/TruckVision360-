@@ -1515,18 +1515,20 @@
    const sideKey=index===0?'left':'right';
    let horizontalMotionStatus='not-assessed';
    let horizontalMotionModel='nominal-static-polygon-only';
+   const mirrorConfig=params.mirrorHorizontalDeflection&&params.mirrorHorizontalDeflection[sideKey];
+   if(mirrorConfig){
+    const mirrorEnvelope=horizontalMotionEnvelope(polygon,center,q.psi,mirrorConfig,'mirrorHorizontalDeflection.'+sideKey);
+    polygon=mirrorEnvelope.polygon;
+    horizontalMotionStatus='partial-mirror-motion-only';
+    horizontalMotionModel=mirrorEnvelope.model;
+   }
    if(params.cabMountHorizontalMotion){
     const cabEnvelope=horizontalMotionEnvelope(polygon,cabCenter,q.psi,params.cabMountHorizontalMotion,'cabMountHorizontalMotion');
     polygon=cabEnvelope.polygon;
-    horizontalMotionStatus='partial-cab-motion-only';
-    horizontalMotionModel=cabEnvelope.model;
-    const mirrorConfig=params.mirrorHorizontalDeflection&&params.mirrorHorizontalDeflection[sideKey];
-    if(mirrorConfig){
-     const mirrorEnvelope=horizontalMotionEnvelope(polygon,polygonCentroid(polygon),q.psi,mirrorConfig,'mirrorHorizontalDeflection.'+sideKey);
-     polygon=mirrorEnvelope.polygon;
-     horizontalMotionStatus='bounded-composed-cab-and-mirror-motion-envelope';
-     horizontalMotionModel='sequential-conservative-local-bounds';
-    }
+    horizontalMotionStatus=mirrorConfig?
+     'bounded-composed-cab-and-mirror-motion-envelope':'partial-cab-motion-only';
+    horizontalMotionModel=mirrorConfig?
+     'sequential-local-bounds-mirror-then-cab':cabEnvelope.model;
    }
    return {
     name:index===0?'левое зеркало':'правое зеркало',
