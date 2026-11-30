@@ -2625,9 +2625,9 @@ test('cab and mirror horizontal-motion JSON settings are parsed and validated',(
  });
  elements.apply.onclick();
  assert.doesNotMatch(elements.routeAdvice.textContent,/Параметры не применены/);
- const vertical=windowObject.TruckVisionGetClearanceDiagnostics().verticalClearance;
- assert.equal(vertical.cabMountHorizontalMotionConfigured,true);
- assert.equal(vertical.mirrorHorizontalDeflectionConfigured,true);
+ const horizontal=windowObject.TruckVisionGetClearanceDiagnostics().horizontalClearance;
+ assert.equal(horizontal.cabMountHorizontalMotionConfigured,true);
+ assert.equal(horizontal.mirrorHorizontalDeflectionConfigured,true);
  elements.mirrorHorizontalDeflection.value=JSON.stringify({left:side(0.02)});
  elements.apply.onclick();
  assert.match(elements.routeAdvice.textContent,/mirrorHorizontalDeflection.right/);
