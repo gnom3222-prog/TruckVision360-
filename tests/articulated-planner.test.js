@@ -447,6 +447,52 @@ test('gate lintel never claims vertical separation for a cab with unmeasured ind
  assert.equal(cab.distance,0);
 });
 
+test('gate lintel requires separate left and right mirror deflection bounds',()=>{
+ const q={x:0,y:0,psi:0,psiT:0};
+ const axle=()=>({left:{compression:0.03,rebound:0.04,uncertainty:0.005},right:{compression:0.03,rebound:0.04,uncertainty:0.005}});
+ const geometry={
+  ...params,wheelbaseUncertainty:0.02,
+  tractorFrontTrack:2.05,tractorFrontTrackUncertainty:0.02,
+  tractorRearTrack:2.05,tractorRearTrackUncertainty:0.02,
+  trailerAxleSpacing:1.3,trailerAxleSpacingUncertainty:0.02,
+  trailerTrack:2.11,trailerTrackUncertainty:0.02,
+  suspensionTravel:{tractor:{front:axle(),rear:axle()},trailer:{axle1:axle(),axle2:axle(),axle3:axle()}},
+  cabMountVerticalTravel:{min:-0.01,max:0.01,uncertainty:0.005},
+  mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8
+ };
+ const gate=planner.createGateObstacles({widthUncertainty:0.001,positionUncertainty:0.001,headingUncertaintyDeg:0.001,
+  postWidthUncertainty:0.01,depthUncertainty:0.02,
+  centerX:0,centerY:0,clearWidth:8,postWidth:0.2,depth:8,heading:0,
+  lintel:{clearHeight:3.8,clearHeightUncertainty:0.03,floorDatumUncertainty:0.02,
+   thickness:0.25,thicknessUncertainty:0.01,span:8.01,spanUncertainty:0.01,depth:8,depthUncertainty:0.01}
+ });
+ const profiles={
+  'tractor-body':{zMin:0,zMax:3.5,uncertaintyMargin:0.02},
+  'tractor-cab':{zMin:0,zMax:3.5,uncertaintyMargin:0.02},
+  'trailer-body':{zMin:0,zMax:3.5,uncertaintyMargin:0.02},
+  'mirror':{zMin:0,zMax:3.5,uncertaintyMargin:0.02}
+ };
+ const unbounded=planner.createClearanceChecker([gate[2]],{
+  ...geometry,roadSurface:flatRoadSurface,vehicleVerticalProfiles:profiles
+ })(q).perPart.find(item=>item.vehiclePart==='кабина');
+ assert.ok(unbounded);
+ assert.ok(unbounded.verticalUnverifiedObstacleCount>0);
+ assert.equal(unbounded.verticalStatus,'vehicle-height-unverified');
+ assert.equal(unbounded.distance,0);
+ const bounded=planner.createClearanceChecker([gate[2]],{
+  ...geometry,roadSurface:flatRoadSurface,vehicleVerticalProfiles:profiles,
+  mirrorVerticalDeflection:{
+   left:{min:-0.01,max:0.01,uncertainty:0.005},
+   right:{min:-0.02,max:0.015,uncertainty:0.006}
+  }
+ })(q).perPart.find(item=>item.vehiclePart==='кабина');
+ assert.ok(bounded);
+ assert.equal(bounded.verticalUnverifiedObstacleCount,0);
+ assert.ok(bounded.verticalEvaluatedObstacleCount>0);
+ assert.equal(bounded.verticalStatus,'vertical-separated');
+ assert.ok(bounded.verticalGap>0);
+});
+
 test('gate lintel never claims vertical separation when vehicle height profiles are missing',()=>{
  const q={x:0,y:0,psi:0,psiT:0};
  const gate=planner.createGateObstacles({widthUncertainty:0.001,positionUncertainty:0.001,headingUncertaintyDeg:0.001,
