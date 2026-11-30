@@ -1792,11 +1792,17 @@
   return wheels;
  }
 
- function wheelFootprints(q,params,steer=Number.isFinite(q&&q.steer)?q.steer:0){
+ function wheelFootprints(q,params,steer){
   const errors=validateVehicleParams(params);
   if(errors.length)throw new Error('Некорректные параметры колёс: '+errors.join(' '));
   if(!q||![q.x,q.y,q.psi,q.psiT].every(Number.isFinite)){
    throw new Error('Положение автопоезда для геометрии колёс некорректно.');
+  }
+  if(steer===undefined){
+   if(q.steerKnown===false){
+    throw new Error('Угол поворота передних колёс не подтверждён для состояния автопоезда.');
+   }
+   steer=Number.isFinite(q.steer)?q.steer:0;
   }
   if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2){
    throw new Error('Угол поворота передних колёс некорректен.');
@@ -1906,10 +1912,12 @@
    if(!q||![q.x,q.y,q.psi,q.psiT].every(Number.isFinite)){
     throw new Error('Состояние траектории '+(index+1)+' содержит некорректные координаты или углы.');
    }
-   const gear=q.gear===undefined?1:q.gear;
-   const steer=q.steer===undefined?0:q.steer;
-   if(gear!==1&&gear!==-1)throw new Error('Передача в состоянии '+(index+1)+' должна быть +1 или -1.');
-   if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2){
+   const gearDeclared=q.gear!==undefined&&q.gearKnown!==false;
+   const steerDeclared=q.steer!==undefined&&q.steerKnown!==false;
+   const gear=gearDeclared?q.gear:null;
+   const steer=steerDeclared?q.steer:null;
+   if(gearDeclared&&gear!==1&&gear!==-1)throw new Error('Передача в состоянии '+(index+1)+' должна быть +1 или -1.');
+   if(steerDeclared&&(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2)){
     throw new Error('Угол руля в состоянии '+(index+1)+' некорректен.');
    }
    if(q.stepDistance!==undefined&&(
@@ -1918,7 +1926,7 @@
    )){
     throw new Error('stepDistance в состоянии '+(index+1)+' должен быть конечным; для начального состояния — 0, для следующих — положительным.');
    }
-   return {q,gear,steer,gearDeclared:q.gear!==undefined,steerDeclared:q.steer!==undefined};
+   return {q,gear,steer,gearDeclared,steerDeclared};
   };
   const offsets=trailerAxleOffsets(params);
   const spacingUncertainty=trailerAxleSpacingUncertaintyInfo(params);
@@ -2091,8 +2099,8 @@
    if(!state||![state.x,state.y,state.psi,state.psiT].every(Number.isFinite)){
     throw new Error('Состояние траектории колёс '+(index+1)+' содержит некорректные координаты или углы.');
    }
-   const gearDeclared=state.gear!==undefined;
-   const steerDeclared=state.steer!==undefined;
+   const gearDeclared=state.gear!==undefined&&state.gearKnown!==false;
+   const steerDeclared=state.steer!==undefined&&state.steerKnown!==false;
    const gear=gearDeclared?state.gear:null;
    const steer=steerDeclared?state.steer:null;
    if(gearDeclared&&gear!==1&&gear!==-1)throw new Error('Передача в состоянии траектории колёс '+(index+1)+' должна быть +1 или -1.');
@@ -2377,12 +2385,13 @@
    if(!state||![state.x,state.y,state.psi,state.psiT].every(Number.isFinite)){
     throw new Error('Состояние траектории покрышек '+(index+1)+' содержит некорректные координаты или углы.');
    }
-   const gearDeclared=state.gear!==undefined;
+   const gearDeclared=state.gear!==undefined&&state.gearKnown!==false;
    const gear=gearDeclared?state.gear:null;
-   const steer=state.steer;
+   const steerDeclared=state.steer!==undefined&&state.steerKnown!==false;
+   const steer=steerDeclared?state.steer:null;
    if(gearDeclared&&gear!==1&&gear!==-1)throw new Error('Передача в состоянии траектории покрышек '+(index+1)+' должна быть +1 или -1.');
-   if(state.steer===undefined){
-    throw new Error('Угол руля в состоянии траектории покрышек '+(index+1)+' не задан: ориентация передних покрышек не может быть рассчитана.');
+   if(!steerDeclared){
+    throw new Error('Угол руля в состоянии траектории покрышек '+(index+1)+' не подтверждён: ориентация передних покрышек не может быть рассчитана.');
    }
    if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2){
     throw new Error('Угол руля в состоянии траектории покрышек '+(index+1)+' некорректен.');
@@ -2509,7 +2518,10 @@
    }
 
    if(index>0){
-    const missingControlFields=state.gearDeclared?[]:['gear'];
+    const missingControlFields=[
+     ...(!state.gearDeclared?['gear']:[]),
+     ...(!state.steerDeclared?['steer']:[])
+    ];
     if(missingControlFields.length)segmentsMissingControlMetadata++;
     let integrationStatus=!usesStepDistance?'step-distance-missing':
      (missingControlFields.length?'control-metadata-missing':'kinematic-endpoint-mismatch');

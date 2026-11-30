@@ -2545,5 +2545,70 @@ test('per-tire diagnostics never assume forward gear and require steering for fr
 
  assert.throws(()=>physics.wheelTireTrajectoryDiagnostics([
   start,{...end,gear:1,steer:undefined,stepDistance}
- ],p),/Угол руля .* не задан/);
+ ],p),/Угол руля .* не подтверждён/);
+});
+
+
+test('three-axle scrub exposure treats explicit unknown control flags as missing even when stale numeric values are present',()=>{
+ const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0.18,gearKnown:false,steerKnown:false,stepDistance:0};
+ const end=physics.rk4(start,0.7,0.18,0.5/0.7,p);
+ const result=physics.trailerAxleScrubExposure([
+  start,{...end,gear:1,steer:0.18,gearKnown:false,steerKnown:false,stepDistance:0.5}
+ ],p,0.7);
+ assert.equal(result.segmentsMissingControlMetadata,1);
+ assert.equal(result.segmentsWithoutKinematicEstimate,1);
+ assert.equal(result.integratedExposureComplete,false);
+ assert.equal(result.totalAbsoluteLateralTravel,null);
+ assert.deepEqual(result.segmentDiagnostics[0].missingControlFields,['gear','steer']);
+});
+
+test('trailer wheel diagnostics respects gearKnown and steerKnown flags even when values are present',()=>{
+ const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0.18,stepDistance:0};
+ const end=physics.rk4(start,0.7,0.18,0.5/0.7,p);
+ const unknownGear=physics.trailerWheelTrajectoryDiagnostics([
+  start,{...end,gear:1,steer:0.18,gearKnown:false,stepDistance:0.5}
+ ],p);
+ assert.deepEqual(unknownGear.segments[0].missingControlFields,['gear']);
+ assert.equal(unknownGear.segments[0].gear,null);
+ assert.equal(unknownGear.segments[0].axles[0].innerSide,null);
+ assert.equal(unknownGear.segments[0].integrationStatus,'control-metadata-missing');
+ assert.equal(unknownGear.axles[0].center.integratedTravelEstimate,null);
+
+ const unknownSteer=physics.trailerWheelTrajectoryDiagnostics([
+  start,{...end,gear:1,steer:0.18,steerKnown:false,stepDistance:0.5}
+ ],p);
+ assert.deepEqual(unknownSteer.segments[0].missingControlFields,['steer']);
+ assert.equal(unknownSteer.segments[0].integrationStatus,'control-metadata-missing');
+ assert.equal(unknownSteer.axles[0].center.integratedTravelEstimate,null);
+});
+
+test('per-tire diagnostics rejects unknown steering and withholds integration for gear marked unknown',()=>{
+ const p={
+  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
+  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
+  tractorFrontTrack:2.05,tractorSteeringTrack:2.05,tractorRearTrack:2.05,trailerTrack:2.11
+ };
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0.18,stepDistance:0};
+ const end=physics.rk4(start,0.7,0.18,0.5/0.7,p);
+ const unknownGear=physics.wheelTireTrajectoryDiagnostics([
+  start,{...end,gear:1,steer:0.18,gearKnown:false,stepDistance:0.5}
+ ],p);
+ assert.equal(unknownGear.segmentsMissingControlMetadata,1);
+ assert.deepEqual(unknownGear.segmentDiagnostics[0].missingControlFields,['gear']);
+ assert.equal(unknownGear.integratedTravelComplete,false);
+ assert.ok(unknownGear.tires.every(tire=>tire.integratedTravelEstimate===null));
+ assert.ok(unknownGear.tires.every(tire=>tire.points[1].gear===null));
+
+ assert.throws(()=>physics.wheelTireTrajectoryDiagnostics([
+  {...start,steerKnown:false},{...end,gear:1,steer:0.18,stepDistance:0.5}
+ ],p),/не подтверждён/);
+});
+
+test('wheel footprint helper does not silently use zero steering when the state marks steering unknown',()=>{
+ const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
+ assert.throws(()=>physics.wheelFootprints({
+  x:0,y:0,psi:0,psiT:0,steer:0,steerKnown:false
+ },p),/не подтверждён/);
 });

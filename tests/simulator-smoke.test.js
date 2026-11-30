@@ -2062,17 +2062,17 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v285 keeps route-control maneuver metrics resources aligned',()=>{
+test('PWA v287 explains unknown initial steering envelope',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
  const plannerWorker=fs.readFileSync(path.join(root,'planner-worker.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(index,/vehicle-physics\.js\?v=20261130-23/);
+ assert.match(index,/vehicle-physics\.js\?v=20261130-24/);
  assert.match(index,/articulated-planner\.js\?v=20261130-16/);
- assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-23/);
+ assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-24/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261130-16/);
- assert.match(index,/truckvision\.js\?v=20261130-49/);
+ assert.match(index,/truckvision\.js\?v=20261130-50/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261130-11/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
@@ -2099,11 +2099,13 @@ test('PWA v285 keeps route-control maneuver metrics resources aligned',()=>{
  assert.match(app,/Lipschitz-границе/);
  assert.match(app,/TruckVisionRouteControlMetadata=summarizeRouteControlMetadata/);
  assert.match(app,/сложность управления не оценена/);
+ assert.match(app,/wheelClearance\.initialSteeringOrientationUnknown/);
+ assert.match(app,/Исходная ориентация передних покрышек не подтверждена/);
  assert.equal(app.includes('path[0]?.gear||1'),false);
  assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v285'/);
- assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-23/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-49/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v287'/);
+ assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-24/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-50/);
  assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261130-16/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-11/);

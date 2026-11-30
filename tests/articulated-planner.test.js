@@ -3927,3 +3927,62 @@ test('articulation exposure keeps the legacy discrete result when no physical pa
  assert.equal(result.articulationUpperBoundStatus,'not-requested');
  assert.equal(result.conservativeUpperBoundRadians,null);
 });
+
+
+test('per-wheel clearance rejects moving segments whose numeric gear or steering is explicitly marked unknown',()=>{
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const unknownGear={...start,x:0.05,stepDistance:0.05,gearKnown:false};
+ assert.throws(
+  ()=>planner.analyzeWheelTrajectoryClearance([start,unknownGear],[],params),
+  /unknown gear/
+ );
+ const unknownSteer={...start,x:0.05,stepDistance:0.05,steerKnown:false};
+ assert.throws(
+  ()=>planner.analyzeWheelTrajectoryClearance([start,unknownSteer],[],params),
+  /unknown steering/
+ );
+});
+
+test('per-wheel clearance uses an orientation-independent envelope for unknown initial steering and preserves unknown initial gear',()=>{
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const next={...start,x:0.05,stepDistance:0.05};
+ const farObstacle={x:50,y:50,w:0.2,h:0.2,name:'unknown initial control far obstacle'};
+ const unknownInitialSteer={...start,steerKnown:false};
+ const steeringResult=planner.analyzeWheelTrajectoryClearance(
+  [unknownInitialSteer,next],[farObstacle],params
+ );
+ assert.equal(steeringResult.initialSteeringOrientationUnknown,true);
+ assert.match(steeringResult.minimumClearanceLowerBoundScope,/initial tire orientation was unknown.*circumscribed envelope/);
+ assert.equal(steeringResult.segmentDiagnostics[0].initialSteeringSelectionAtSegmentStart,true);
+ assert.equal(steeringResult.segmentDiagnostics[0].controlStartPoseChecked,true);
+ assert.ok(steeringResult.wheels.every(wheel=>wheel.polygonOrientationUnverifiedSamples===1));
+
+ const unknownInitialGear={...start,gearKnown:false};
+ const gearResult=planner.analyzeWheelTrajectoryClearance([unknownInitialGear,next],[],params);
+ assert.equal(gearResult.segmentsWithInitialGearSelection,1);
+ assert.equal(gearResult.segmentDiagnostics[0].gearTransition.kind,'initial-gear-selection');
+ assert.equal(gearResult.segmentDiagnostics[0].gearTransition.from,null);
+ assert.equal(gearResult.segmentDiagnostics[0].gearTransition.to,1);
+});
+
+
+test('start recommendation rejects stale numeric gear and steering marked unknown on moving segments',()=>{
+ const initial={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,gearKnown:false,steerKnown:false,stepDistance:0};
+ const moving={x:0.5,y:0,psi:0.02,psiT:0.01,gear:1,steer:0.2,stepDistance:0.5};
+ const unknownGear={...moving,gearKnown:false};
+ const unknownSteer={...moving,steerKnown:false};
+ assert.deepEqual(planner.recommendStart([initial,unknownGear]),{
+  ok:false,reason:'invalid-route-gear',index:1
+ });
+ assert.deepEqual(planner.recommendStart([initial,unknownSteer]),{
+  ok:false,reason:'invalid-route-steering',index:1
+ });
+ assert.equal(
+  planner.compareStartCandidates([{states:[initial,unknownGear],cost:1}]).reason,
+  'invalid-candidate-route'
+ );
+ const valid=planner.recommendStart([initial,moving]);
+ assert.equal(valid.ok,true);
+ assert.equal(valid.initialGear,1);
+ assert.equal(valid.firstTurn,'left');
+});
