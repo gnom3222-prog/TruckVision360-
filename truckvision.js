@@ -1804,8 +1804,14 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   const segmentAxles=wheelTrajectory.segments.map(segment=>segment.axles[index]);
   const differences=segmentAxles.map(segment=>segment?.outerMinusInner).filter(Number.isFinite);
   const innerSides=[...new Set(segmentAxles.map(segment=>segment?.innerSide).filter(Boolean))];
-  const innerSideSummary=innerSides.length===0?'не определяется на прямых сегментах':
-   (innerSides.length===1?(innerSides[0]==='left'?'слева':'справа'):'меняется по участкам');
+  const missingGearSegments=wheelTrajectory.segments.filter(segment=>
+   segment?.missingControlFields?.includes('gear')
+  ).length;
+  const innerSideSummary=missingGearSegments>0?
+   (innerSides.length===0?'не определена: передача отсутствует':
+    'частично не определена: передача отсутствует в '+missingGearSegments+' сегментах'):
+   (innerSides.length===0?'не определяется на прямых сегментах':
+    (innerSides.length===1?(innerSides[0]==='left'?'слева':'справа'):'меняется по участкам'));
   return {
    axleIndex:axle.axleIndex,
    centerDistance:axle.center.sampledTravel,
@@ -2020,6 +2026,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   wheelTrackTravelMethod:wheelTrajectory.wheelTravelMethod,
   wheelTrackSegmentsWithKinematicEstimate:wheelTrajectory.segmentsWithKinematicEstimate,
   wheelTrackSegmentsWithoutKinematicEstimate:wheelTrajectory.segmentsWithoutKinematicEstimate,
+  wheelTrackSegmentsMissingControlMetadata:wheelTrajectory.segmentsMissingControlMetadata,
   wheelTrackSummary,tireTrajectory,tireTrajectoryError,
   level:collision||!reached||articulationBlocked||clearanceInsufficient?'Не пройден':score>=7?'Высокая':score>=3?'Средняя':'Низкая',
   maxBeta,articulationPeak,articulationWarning,
@@ -2132,9 +2139,11 @@ function wheelTrackSummaryText(metrics){
   [item.integratedCenterDistance,item.integratedLeftWheelDistance,item.integratedRightWheelDistance].every(Number.isFinite)
  );
  if(!integratedAvailable){
-  const reason=metrics.wheelTrackTravelMethod==='sampled-chords-only'?
-   'stepDistance отсутствует':
-   'не все сегменты прошли проверку реконструкции RK4';
+  const reason=metrics.wheelTrackSegmentsMissingControlMetadata>0?
+   'передача и/или угол руля отсутствуют в '+metrics.wheelTrackSegmentsMissingControlMetadata+' сегментах':
+   (metrics.wheelTrackTravelMethod==='sampled-chords-only'?
+    'stepDistance отсутствует':
+    'не все сегменты прошли проверку реконструкции RK4');
   return sampled+'; интегрированная оценка длины пути не выдана ('+reason+').';
  }
  const integrated='оценка длины пути по RK4 и Симпсону (центр/левое/правое, м): '+
@@ -2155,7 +2164,9 @@ function tireTrajectorySummaryText(metrics){
  });
  const integration=result.integratedTravelComplete?
   'RK4 + составной Симпсон, все сегменты реконструированы':
-  'интегральная оценка не выдана: не все сегменты прошли проверку RK4 или не имеют stepDistance';
+  (result.segmentsMissingControlMetadata>0?
+   'интегральная оценка не выдана: передача отсутствует в '+result.segmentsMissingControlMetadata+' сегментах':
+   'интегральная оценка не выдана: не все сегменты прошли проверку RK4 или не имеют stepDistance');
  return result.tires.length+' оболочек (выборочная хорда / интегральная оценка, м): '+tires.join('; ')+
   '; '+integration+'; максимальный индикатор уточнения Симпсона '+
   Number(result.maxSegmentRefinementDelta||0).toFixed(6)+' м (не граница ошибки).';

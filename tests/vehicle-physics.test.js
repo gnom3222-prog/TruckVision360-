@@ -2445,3 +2445,58 @@ test('composed mirror-local then cab-mount envelopes contain nested rigid transf
   }
  }
 });
+
+test('trailer wheel diagnostics withhold kinematic estimates and side classification when route controls are missing',()=>{
+ const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
+ const stepDistance=0.5,steer=0.18;
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer,stepDistance:0};
+ const end=physics.rk4(start,0.7,steer,stepDistance/0.7,p);
+ const missingGear=physics.trailerWheelTrajectoryDiagnostics([
+  start,{...end,gear:undefined,steer,stepDistance}
+ ],p);
+ assert.equal(missingGear.segmentsMissingControlMetadata,1);
+ assert.equal(missingGear.segments[0].integrationStatus,'control-metadata-missing');
+ assert.deepEqual(missingGear.segments[0].missingControlFields,['gear']);
+ assert.equal(missingGear.segments[0].controlMetadataComplete,false);
+ assert.equal(missingGear.segments[0].gear,null);
+ assert.equal(missingGear.segments[0].gearChanged,null);
+ assert.equal(missingGear.segments[0].axles[0].innerSide,null);
+ assert.equal(missingGear.segmentsWithoutKinematicEstimate,1);
+ assert.equal(missingGear.axles[0].center.integratedTravelEstimate,null);
+ assert.ok(missingGear.axles[0].center.sampledTravel>0);
+
+ const missingSteer=physics.trailerWheelTrajectoryDiagnostics([
+  start,{...end,gear:1,steer:undefined,stepDistance}
+ ],p);
+ assert.equal(missingSteer.segmentsMissingControlMetadata,1);
+ assert.equal(missingSteer.segments[0].integrationStatus,'control-metadata-missing');
+ assert.deepEqual(missingSteer.segments[0].missingControlFields,['steer']);
+ assert.notEqual(missingSteer.segments[0].turnDirection,'straight');
+ assert.equal(
+  missingSteer.segments[0].axles[0].innerSide,
+  missingSteer.segments[0].turnDirection==='left'?'left':'right'
+ );
+ assert.equal(missingSteer.axles[0].center.integratedTravelEstimate,null);
+});
+
+test('per-tire diagnostics never assume forward gear and require steering for front tire orientation',()=>{
+ const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,tractorSteeringTrack:2.05};
+ const stepDistance=0.5,steer=0.18;
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer,stepDistance:0};
+ const end=physics.rk4(start,0.7,steer,stepDistance/0.7,p);
+ const missingGear=physics.wheelTireTrajectoryDiagnostics([
+  start,{...end,gear:undefined,steer,stepDistance}
+ ],p);
+ assert.equal(missingGear.segmentsMissingControlMetadata,1);
+ assert.equal(missingGear.segmentDiagnostics[0].integrationStatus,'control-metadata-missing');
+ assert.deepEqual(missingGear.segmentDiagnostics[0].missingControlFields,['gear']);
+ assert.equal(missingGear.integratedTravelComplete,false);
+ assert.equal(missingGear.segmentsWithoutKinematicEstimate,1);
+ assert.ok(missingGear.tires.every(tire=>tire.integratedTravelEstimate===null));
+ assert.ok(missingGear.tires.every(tire=>tire.points[1].gear===null));
+ assert.ok(missingGear.tires.every(tire=>tire.sampledTravel>0));
+
+ assert.throws(()=>physics.wheelTireTrajectoryDiagnostics([
+  start,{...end,gear:1,steer:undefined,stepDistance}
+ ],p),/Угол руля .* не задан/);
+});

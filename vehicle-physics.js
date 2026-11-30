@@ -2091,13 +2091,15 @@
    if(!state||![state.x,state.y,state.psi,state.psiT].every(Number.isFinite)){
     throw new Error('Состояние траектории колёс '+(index+1)+' содержит некорректные координаты или углы.');
    }
-   const gear=state.gear===undefined?1:state.gear;
-   const steer=state.steer===undefined?0:state.steer;
-   if(gear!==1&&gear!==-1)throw new Error('Передача в состоянии траектории колёс '+(index+1)+' должна быть +1 или -1.');
-   if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2){
+   const gearDeclared=state.gear!==undefined;
+   const steerDeclared=state.steer!==undefined;
+   const gear=gearDeclared?state.gear:null;
+   const steer=steerDeclared?state.steer:null;
+   if(gearDeclared&&gear!==1&&gear!==-1)throw new Error('Передача в состоянии траектории колёс '+(index+1)+' должна быть +1 или -1.');
+   if(steerDeclared&&(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2)){
     throw new Error('Угол руля в состоянии траектории колёс '+(index+1)+' некорректен.');
    }
-   return {q:state,gear,steer};
+   return {q:state,gear,steer,gearDeclared,steerDeclared};
   };
   const states=Array.from(path,readState);
   const tracks=trailerAxleTracks(params);
@@ -2132,6 +2134,7 @@
   let previousState=null;
   let segmentsUsingStepDistance=0,segmentsUsingChordFallback=0;
   let segmentsWithKinematicEstimate=0,segmentsWithoutKinematicEstimate=0;
+  let segmentsMissingControlMetadata=0;
 
   // Speed of a trailer wheel center per metre travelled by the tractor rear axle.
   // The state derivative is evaluated at unit signed reference speed (+/-1 m/s).
@@ -2201,10 +2204,16 @@
 
    if(previousTracks){
     const deltaHeading=norm(state.q.psiT-previousState.q.psiT);
+    const missingControlFields=[
+     ...(!state.gearDeclared?['gear']:[]),
+     ...(!state.steerDeclared?['steer']:[])
+    ];
+    if(missingControlFields.length)segmentsMissingControlMetadata++;
     let integratedByAxle=null;
-    let integrationStatus=usesStepDistance?'kinematic-endpoint-mismatch':'step-distance-missing';
+    let integrationStatus=!usesStepDistance?'step-distance-missing':
+     (missingControlFields.length?'control-metadata-missing':'kinematic-endpoint-mismatch');
     let endpointResidual=null;
-    if(usesStepDistance){
+    if(usesStepDistance&&missingControlFields.length===0){
      // Parameterize the same RK4 bicycle-model segment by travelled distance.
      // With signed reference speed +/-1 m/s, dt numerically equals metres travelled.
      const reconstructed=sampleFractions.map(fraction=>
@@ -2256,7 +2265,7 @@
      const centerDistance=Math.hypot(sample.center.x-previous.center.x,sample.center.y-previous.center.y);
      const turnDirection=centerDistance<1e-9||Math.abs(deltaHeading)<1e-8?
       'straight':(deltaHeading>0?'left':'right');
-     const innerSide=turnDirection==='straight'?null:
+     const innerSide=turnDirection==='straight'||!state.gearDeclared?null:
       (turnDirection==='left'?
        (state.gear===1?'left':'right'):
        (state.gear===1?'right':'left'));
@@ -2280,7 +2289,11 @@
      };
     });
     segments.push({
-     fromSample:index-1,toSample:index,gear:state.gear,gearChanged:state.gear!==previousState.gear,
+     fromSample:index-1,toSample:index,gear:state.gear,
+     gearChanged:state.gearDeclared&&previousState.gearDeclared?
+      state.gear!==previousState.gear:null,
+     steer:state.steer,controlMetadataComplete:missingControlFields.length===0,
+     missingControlFields,
      tractorReferenceDistance:routeDistance,
      stepDistance:usesStepDistance?segmentDistance:null,
      trailerHeadingChange:deltaHeading,
@@ -2316,7 +2329,7 @@
     'step-distance-when-available-otherwise-chord':
     (segmentsUsingStepDistance?'planner-step-distance':'chord-fallback'),
    segmentsUsingStepDistance,segmentsUsingChordFallback,
-   segmentsWithKinematicEstimate,segmentsWithoutKinematicEstimate,
+   segmentsWithKinematicEstimate,segmentsWithoutKinematicEstimate,segmentsMissingControlMetadata,
    wheelTravelMethod:segmentsWithKinematicEstimate===0?'sampled-chords-only':
     (segmentsWithoutKinematicEstimate===0?
      'rk4-reconstructed-composite-simpson-4-subintervals':
@@ -2346,9 +2359,13 @@
    if(!state||![state.x,state.y,state.psi,state.psiT].every(Number.isFinite)){
     throw new Error('Состояние траектории покрышек '+(index+1)+' содержит некорректные координаты или углы.');
    }
-   const gear=state.gear===undefined?1:state.gear;
-   const steer=state.steer===undefined?0:state.steer;
-   if(gear!==1&&gear!==-1)throw new Error('Передача в состоянии траектории покрышек '+(index+1)+' должна быть +1 или -1.');
+   const gearDeclared=state.gear!==undefined;
+   const gear=gearDeclared?state.gear:null;
+   const steer=state.steer;
+   if(gearDeclared&&gear!==1&&gear!==-1)throw new Error('Передача в состоянии траектории покрышек '+(index+1)+' должна быть +1 или -1.');
+   if(state.steer===undefined){
+    throw new Error('Угол руля в состоянии траектории покрышек '+(index+1)+' не задан: ориентация передних покрышек не может быть рассчитана.');
+   }
    if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2){
     throw new Error('Угол руля в состоянии траектории покрышек '+(index+1)+' некорректен.');
    }
@@ -2358,7 +2375,7 @@
    )){
     throw new Error('stepDistance в состоянии траектории покрышек '+(index+1)+' некорректен.');
    }
-   return {q:state,gear,steer};
+   return {q:state,gear,steer,gearDeclared,steerDeclared:true};
   };
   const states=Array.from(path,readState);
   const axleOffsets=trailerAxleOffsets(params);
@@ -2369,6 +2386,7 @@
   let expectedNames=null,routeDistance=0,previousState=null,previousCenters=null;
   let segmentsUsingStepDistance=0,segmentsUsingChordFallback=0;
   let segmentsWithKinematicEstimate=0,segmentsWithoutKinematicEstimate=0;
+  let segmentsMissingControlMetadata=0;
   let maxSegmentRefinementDelta=0;
 
   const centerSpeedPerReferenceMetre=(q,wheel,gear,steer)=>{
@@ -2473,9 +2491,12 @@
    }
 
    if(index>0){
-    let integrationStatus=usesStepDistance?'kinematic-endpoint-mismatch':'step-distance-missing';
+    const missingControlFields=state.gearDeclared?[]:['gear'];
+    if(missingControlFields.length)segmentsMissingControlMetadata++;
+    let integrationStatus=!usesStepDistance?'step-distance-missing':
+     (missingControlFields.length?'control-metadata-missing':'kinematic-endpoint-mismatch');
     let endpointResidual=null,segmentRefinementDelta=0;
-    if(usesStepDistance){
+    if(usesStepDistance&&missingControlFields.length===0){
      // Unit signed reference speed makes elapsed time numerically equal to metres travelled.
      // The kinematic path is invariant to the planner's constant 0.7 m/s scaling.
      const reconstructed=sampleFractions.map(fraction=>
@@ -2520,6 +2541,7 @@
     }
     segments.push({
      fromSample:index-1,toSample:index,gear:state.gear,steer:state.steer,
+     controlMetadataComplete:missingControlFields.length===0,missingControlFields,
      routeDistance,stepDistance:usesStepDistance?segmentDistance:null,
      integrationStatus,endpointResidual,refinementIndicator:segmentRefinementDelta
     });
@@ -2543,7 +2565,7 @@
    samples:states.length,segments:segments.length,segmentDiagnostics:segments,totalRouteDistance:routeDistance,
    tires,totalSampledTireTravel,totalIntegratedTireTravel,longestSampledTire,longestIntegratedTire,
    segmentsUsingStepDistance,segmentsUsingChordFallback,
-   segmentsWithKinematicEstimate,segmentsWithoutKinematicEstimate,
+   segmentsWithKinematicEstimate,segmentsWithoutKinematicEstimate,segmentsMissingControlMetadata,
    integratedTravelComplete:complete,
    maxSegmentRefinementDelta,
    integration:complete?'rk4-reconstructed-composite-simpson-4-subintervals':'incomplete',
