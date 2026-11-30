@@ -152,7 +152,7 @@ test('per-wheel vertical clearance remains conservative when tire height is unkn
 });
 
 test('route clearance reports unverified vertical component profiles',()=>{
- const result=planner.analyzeTrajectoryClearance([pose],[overheadAtCab],{...params,roadSurface:flatRoadSurface});
+ const result=planner.analyzeTrajectoryClearance([{...pose,gear:1,steer:0,stepDistance:0}],[overheadAtCab],{...params,roadSurface:flatRoadSurface});
  assert.ok(result.verticalUnverifiedChecks>0);
  assert.equal(result.verticalEvaluatedChecks,0);
 });
