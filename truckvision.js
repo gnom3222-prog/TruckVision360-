@@ -3045,14 +3045,20 @@ const parameterAxleScrubNote=parameterAxleScrub.status==='sampled-envelope-compl
    'изменение на метр не оценено';
   const zeroDistanceAngleText=m.articulationPeak.zeroDistanceAngleChangeCount>0?
    '; изменения угла без перемещения: '+m.articulationPeak.zeroDistanceAngleChangeCount:'';
-  const articulationPeakText='пик угла сочленения '+m.articulationPeak.maxAngleDegrees.toFixed(1)+
+  const articulationUpperBoundText=m.articulationPeak.articulationUpperBoundComplete===true?
+   'межузловая верхняя оценка '+m.articulationPeak.conservativeUpperBoundDegrees.toFixed(1)+
+    '° около '+(Number.isFinite(m.articulationPeak.maxInterSegmentUpperBoundDistanceAlongRoute)?
+     m.articulationPeak.maxInterSegmentUpperBoundDistanceAlongRoute.toFixed(1):m.articulationPeak.distanceAlongRoute.toFixed(1))+
+    ' м пути; Lipschitz-граница предполагает постоянные передачу и рулевой угол, не включает ошибку интегрирования и физические отклонения':
+   'межузловая верхняя оценка не рассчитана; виртуальный автопроезд заблокирован';
+  const articulationPeakText='выборочный пик угла сочленения '+m.articulationPeak.maxAngleDegrees.toFixed(1)+
    '° на '+m.articulationPeak.distanceAlongRoute.toFixed(1)+' м пути (X '+
    m.articulationPeak.state.x.toFixed(1)+' м, Y '+m.articulationPeak.state.y.toFixed(1)+' м), '+peakGearText+
-   '; дискретная оценка по '+m.articulationPeak.sampleCount+' точкам, максимальная длина сегмента '+
+   '; узлов маршрута '+m.articulationPeak.sampleCount+', максимальный шаг '+
    m.articulationPeak.maxSampleSpacing.toFixed(3)+' м (источник: '+m.articulationPeak.distanceSource+'); максимальная хорда '+
-   m.articulationPeak.maxSampleChordSpacing.toFixed(3)+' м; максимальное изменение угла между соседними точками '+
+   m.articulationPeak.maxSampleChordSpacing.toFixed(3)+' м; максимальное изменение угла между соседними узлами '+
    m.articulationPeak.maxAdjacentAngleChangeDegrees.toFixed(1)+'°; '+sampledAngleGradientText+
-   zeroDistanceAngleText+'; непрерывный максимум между точками не подтверждён';
+   '; '+articulationUpperBoundText+zeroDistanceAngleText;
   $('routeAdvice').textContent=
    'Начало манёвра: '+gearText+'; первое рулевое действие: '+firstTurnText+
    '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+jointAdviceNote+recommendationNote+selectionEvidenceText+axleScrubEvidenceText+sensitivityNote+parameterNote+parameterAxleScrubNote+' Маршрут до точки ('
