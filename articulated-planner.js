@@ -1419,7 +1419,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const startSnapshot={
    x:start.x,y:start.y,psi:start.psi,psiT:start.psiT,
    gear:start.gearKnown!==false&&(start.gear===1||start.gear===-1)?start.gear:null,
-   steer:start.steerKnown!==false&&Number.isFinite(start.ster)&&Math.abs(start.steer)<Math.PI/2?start.steer:null,
+   steer:start.steerKnown!==false&&Number.isFinite(start.steer)&&Math.abs(start.steer)<Math.PI/2?start.steer:null,
    gearKnown:start.gearKnown!==false&&(start.gear===1||start.gear===-1),
    steerKnown:start.steerKnown!==false&&Number.isFinite(start.steer)&&Math.abs(start.steer)<Math.PI/2
   };
