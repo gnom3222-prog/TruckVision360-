@@ -2632,5 +2632,5 @@ test('wheel footprint helper does not silently use zero steering when the state 
  const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
  assert.throws(()=>physics.wheelFootprints({
   x:0,y:0,psi:0,psiT:0,steer:0,steerKnown:false
- },p),/не подтверждён/);
+ },p),/явно задан и подтверждён/);
 });
