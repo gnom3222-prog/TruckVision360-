@@ -513,6 +513,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   };
  }
  function horizontalCabMirrorRadiusFromRearAxle(p){
+  if(!p||typeof p!=='object'||Array.isArray(p))return NaN;
   if(!rootPhysics||typeof rootPhysics.vehiclePolygons!=='function'||
      typeof rootPhysics.horizontalMotionEnvelope!=='function'||
      typeof rootPhysics.mirrorPolygons!=='function')return NaN;
