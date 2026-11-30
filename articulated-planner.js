@@ -476,8 +476,9 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   });
   const includeInternalComponentsForVertical=prepared.some(obstacle=>obstacle.hasVerticalDefinition&&!!obstacle.verticalRange);
   return function(q,steerOverride){
-   const steer=steerOverride!==undefined?steerOverride:(q&&q.steer!==undefined?q.steer:0);
-   const groups=rootPhysics.vehicleCollisionParts(q,p,steer,includeInternalComponentsForVertical);
+   // Undefined override delegates to the state; unknown static steering is
+   // represented by the physics module's circumscribed front-tire envelope.
+   const groups=rootPhysics.vehicleCollisionParts(q,p,steerOverride,includeInternalComponentsForVertical);
    const perPart=groups.map(group=>({
     distance:Infinity,obstacle:null,vehiclePart:group.vehiclePart,bodyIndex:group.bodyIndex,component:null,
     horizontalDistance:Infinity,verticalGap:null,verticalStatus:null,roadSurfaceStatus:null,suspensionStatus:null,suspensionDisplacement:null,verticalUnverifiedObstacleCount:0,verticalEvaluatedObstacleCount:0
@@ -502,6 +503,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    let nearest=perPart[0];
    for(let i=1;i<perPart.length;i++)if(perPart[i].distance<nearest.distance)nearest=perPart[i];
    return {distance:nearest.distance,hit:nearest.obstacle,obstacle:nearest.obstacle,
+    steeringOrientationStatus:groups[0]?.steeringOrientationStatus||'unavailable',
     vehiclePart:nearest.vehiclePart,bodyIndex:nearest.bodyIndex,component:nearest.component,verticalStatus:nearest.verticalStatus,verticalGap:nearest.verticalGap,
     suspensionStatus:nearest.suspensionStatus,suspensionDisplacement:nearest.suspensionDisplacement,
     roadSurfaceStatus:nearest.roadSurfaceStatus||(
@@ -729,7 +731,13 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   }));
   let previousState=null,previousCheck=null,distanceAlongRoute=0;
   let verticalUnverifiedChecks=0,verticalEvaluatedChecks=0;
-  const snapshot=q=>({x:q.x,y:q.y,psi:q.psi,psiT:q.psiT,gear:q.gear,steer:q.steer});
+  const snapshot=q=>({
+   x:q.x,y:q.y,psi:q.psi,psiT:q.psiT,
+   gear:q.gearKnown===false||(q.gear!==1&&q.gear!==-1)?null:q.gear,
+   steer:q.steerKnown===false||!Number.isFinite(q.steer)||Math.abs(q.steer)>=Math.PI/2?null:q.steer,
+   gearKnown:q.gearKnown!==false&&(q.gear===1||q.gear===-1),
+   steerKnown:q.steerKnown!==false&&Number.isFinite(q.steer)&&Math.abs(q.steer)<Math.PI/2
+  });
   for(let index=0;index<states.length;index++){
    const state=states[index];
    if(!state||![state.x,state.y,state.psi,state.psiT].every(Number.isFinite)){
@@ -737,11 +745,19 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    }
    const gear=state.gear;
    const steer=state.steer;
-   if(gear!==1&&gear!==-1){
-    throw new Error('Route state '+index+' has an invalid or missing gear for per-part clearance analysis.');
+   const gearKnown=state.gearKnown!==false&&(gear===1||gear===-1);
+   const steerKnown=state.steerKnown!==false&&Number.isFinite(steer)&&Math.abs(steer)<Math.PI/2;
+   if(index>0&&!gearKnown){
+    throw new Error('Route state '+index+' has an invalid or missing gear (or gearKnown:false) for moving per-part clearance analysis.');
    }
-   if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2){
-    throw new Error('Route state '+index+' has an invalid steering angle for per-part clearance analysis.');
+   if(index>0&&!steerKnown){
+    throw new Error('Route state '+index+' has an invalid steering angle or unconfirmed steering (steerKnown:false) for moving per-part clearance analysis.');
+   }
+   if(index===0&&state.steerKnown===true&&!Number.isFinite(steer)){
+    throw new Error('Initial route state declares steering known but has no finite angle for per-part clearance analysis.');
+   }
+   if(index===0&&state.steerKnown!==false&&Number.isFinite(steer)&&Math.abs(steer)>=Math.PI/2){
+    throw new Error('Initial route state has an invalid steering angle for per-part clearance analysis.');
    }
    const currentCheck=check(state);
    verticalUnverifiedChecks+=currentCheck.verticalUnverifiedCount||0;
@@ -798,6 +814,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    item.minimumClearanceLowerBound<best.minimumClearanceLowerBound?item:best,parts[0]);
   return {
    statesAnalyzed:states.length,segmentsAnalyzed:Math.max(0,states.length-1),distanceAlongRoute,
+   initialSteeringOrientationStatus:states[0].steerKnown===false||!Number.isFinite(states[0].steer)?
+    'unknown-circumscribed-envelope':'confirmed-state-steering',
    parts,minimumClearanceLowerBound:limitingPart.minimumClearanceLowerBound,verticalUnverifiedChecks,verticalEvaluatedChecks,
    limitingPart:limitingPart.vehiclePart,limitingDetail:limitingPart.limitingDetail,
    method:'per-part Hausdorff displacement bound from each segment start pose',
@@ -1394,17 +1412,26 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    const e=goalErrors(q,goal);
    return e.position+0.45*(e.headingError??0)+0.35*e.articulation;
   };
-  const startCheck=checkClearance(start,0);
+  // Unknown initial steering is checked with the orientation-independent
+  // front-tire envelope; candidate controls are checked explicitly below.
+  const startCheck=checkClearance(start);
   const startClearance=startCheck.distance;
   const snapshot=(q,gear=1,steer=0)=>({
-   x:q.x,y:q.y,psi:q.psi,psiT:q.psiT,gear,steer
+   x:q.x,y:q.y,psi:q.psi,psiT:q.psiT,gear,steer,gearKnown:true,steerKnown:true
   });
+  const startSnapshot={
+   x:start.x,y:start.y,psi:start.psi,psiT:start.psiT,
+   gear:start.gearKnown!==false&&(start.gear===1||start.gear===-1)?start.gear:null,
+   steer:start.steerKnown!==false&&Number.isFinite(start.steer)&&Math.abs(start.steer)<Math.PI/2?start.steer:null,
+   gearKnown:start.gearKnown!==false&&(start.gear===1||start.gear===-1),
+   steerKnown:start.steerKnown!==false&&Number.isFinite(start.steer)&&Math.abs(start.steer)<Math.PI/2
+  };
   const startDetail=Number.isFinite(startClearance)?
-   {...startCheck,state:snapshot(start,1,0)}:null;
+   {...startCheck,state:startSnapshot}:null;
   const initialSweptDetail=Number.isFinite(startClearance)?{
    kind:'initial-pose',
    lowerBound:startClearance,
-   state:snapshot(start,1,0),
+   state:startSnapshot,
    referenceVehiclePart:startCheck.vehiclePart,
    referenceObstacle:startCheck.obstacle
   }:null;
@@ -1556,8 +1583,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   }
   const chain=[];for(let n=finish;n&&n.parent;n=n.parent)chain.push(n);
   chain.reverse();
-  const states=[{x:start.x,y:start.y,psi:start.psi,psiT:start.psiT,
-   gear:1,steer:0,gearKnown:false,steerKnown:false,stepDistance:0}];
+  const states=[{...startSnapshot,stepDistance:0}];
   for(const n of chain)states.push(...n.samples);
   let pathMinimum=startClearance;
   let minimumClearanceDetail=startDetail;
@@ -1700,7 +1726,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    previousSignedAngle=signedAngle;
    const magnitude=Math.abs(signedAngle);
    if(!peak||magnitude>peak.maxAngleRadians){
-    const gear=(current.gear??1)<0?-1:1;
+    const gearKnown=current.gearKnown!==false&&(current.gear===1||current.gear===-1);
+    const steerKnown=current.steerKnown!==false&&Number.isFinite(current.steer)&&Math.abs(current.steer)<Math.PI/2;
+    const gear=gearKnown?current.gear:null;
+    const steer=steerKnown?current.steer:null;
     peak={
      maxAngleRadians:magnitude,
      maxAngleDegrees:magnitude*180/Math.PI,
@@ -1710,9 +1739,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      segmentIndex:Math.max(0,i-1),
      distanceAlongRoute:distance,
      gear,
+     gearKnown,steerKnown,
      state:{
       x:current.x,y:current.y,psi:current.psi,psiT:current.psiT,
-      gear,steer:Number.isFinite(current.steer)?current.steer:0
+      gear,steer,gearKnown,steerKnown
      }
     };
    }

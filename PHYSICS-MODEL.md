@@ -1461,3 +1461,23 @@ analyzeWheelTrajectoryClearance() требует подтверждённый у
 Третий аргумент `steer` остаётся явным переопределением для вызывающего кода. Его разрешено передавать только когда угол действительно известен из подтверждённого управления или измерения. В per-wheel clearance нейтральное значение для неизвестной неподвижной начальной позы используется только для вычисления центров колёс; ориентированный полигон не оценивается, вместо него применяется описанная ориентационно-независимая оболочка. Это не означает, что фактический руль был выставлен прямо.
 
 Изменение закрывает только API-значение по умолчанию. Оно не подтверждает реальный угол передних колёс, не калибрует рулевую трапецию и не добавляет динамику рулевого привода.
+
+## PWA v289 — collision clearance without an invented steering angle
+
+`vehicleCollisionParts(q, params, steer)` no longer defaults a missing steering angle to zero. If a finite angle is present in the state and is not marked `steerKnown: false`, it is used. A finite explicit override is also accepted; the caller is responsible for supplying a confirmed model command or measurement.
+
+For a static pose with unknown steering, the function builds front-wheel centers without asserting their heading and replaces each front-tire rectangle with a 16-sided circumscribed envelope. Its radius is derived from the farthest corner of the original tire footprint; the polygon is expanded by `1 / cos(π/16)` so that the corresponding circle is contained. The returned collision groups expose `steeringOrientationStatus: 'unknown-circumscribed-envelope'`; front-wheel components carry `steeringOrientationModel: 'orientation-independent-circumscribed-envelope'`. The neutral angle is used only to locate wheel centers, never as the claimed wheel orientation. `wheelFootprints()` remains strict and still requires a confirmed angle for oriented tire polygons.
+
+`createClearanceChecker()` now passes an optional override through without inventing `0`. A static unknown pose is assessed with the conservative envelope. `analyzeTrajectoryClearance()` permits that unknown initial pose, but every moving state after index 0 must have a confirmed finite steering angle and a confirmed gear of `+1` or `-1`; stale numeric values with `steerKnown: false` or `gearKnown: false` are rejected. The planner's initial-pose check uses the unknown-orientation envelope, while each candidate control-start pose is checked with the explicit candidate steering command.
+
+The simulator marks a perception-derived pose as having unknown steering. A model command produced by the steering control or route playback is stored with its provenance. Oriented front-wheel outlines are omitted when the state angle is unknown; the collision envelope remains available and the map warning states that the front-wheel orientation is not confirmed. Planned swept corridors and route-clearance summaries are withheld if any moving segment lacks confirmed control metadata.
+
+PWA v289 uses `vehicle-physics.js?v=20261130-26`, `articulated-planner.js?v=20261130-17`, `truckvision.js?v=20261130-51`, `planner-worker.js?v=20261130-26` and Service Worker cache `truckvision360-v289`. The page, worker imports and Service Worker precache are aligned. `voice.js` and `camera-measure.js` were not changed.
+
+The circumscribed front-tire envelope is a conservative static-pose geometry for unknown steering orientation. It does not measure actual wheel angle, model steering-linkage dynamics, tire deformation, suspension motion beyond separately configured bounds, or certify continuous swept-volume safety. Real vehicle calibration and closed-course tests remain required.
+
+## PWA v290 — preserve unknown controls in articulation diagnostics
+
+The initial state returned by the planner now preserves unknown gear and steering as `null` with `gearKnown: false` and `steerKnown: false`, instead of retaining placeholder numbers. `articulationExposure()` also reports the peak state's gear and steering only when their state metadata is known; it no longer labels an unknown initial gear as forward or an unknown initial steering angle as zero. The articulation angle itself remains calculable from tractor and trailer headings, because it does not depend on gear or steering.
+
+PWA v290 uses `articulated-planner.js?v=20261130-18`, `planner-worker.js?v=20261130-27`, `vehicle-physics.js?v=20261130-26`, `truckvision.js?v=20261130-51`, and Service Worker cache `truckvision360-v290`. Page, worker imports, app worker URL and Service Worker precache are aligned. Tests assert that unknown initial control metadata remains unknown in articulation peak snapshots. This does not add steering dynamics or prove a continuous articulation bound.

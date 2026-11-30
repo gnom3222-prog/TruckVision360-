@@ -243,7 +243,8 @@ function updatePerceptionStatus(message){
  if(el)el.textContent=message;
 }
 function syncSimulatorPoseFromPerception(frame){
- const q={x:frame.vehiclePose.x,y:frame.vehiclePose.y,psi:frame.vehiclePose.heading,psiT:frame.trailerPose.heading};
+ const q={x:frame.vehiclePose.x,y:frame.vehiclePose.y,psi:frame.vehiclePose.heading,psiT:frame.trailerPose.heading,
+  steer:null,steerKnown:false};
  state=q;speed=0;drive=0;braking=false;distance=0;
  const axle=axlePoint(q);
  trace=[{...q,ax:axle.x,ay:axle.y}];
@@ -845,7 +846,7 @@ function invalidateRouteForSettingsChange(){
 }
 
 function resetState(){
- state={x:0,y:0,psi:0,psiT:0};
+ state={x:0,y:0,psi:0,psiT:0,steer,steerKnown:true};
  speed=0;
  drive=0;
  braking=false;
@@ -929,8 +930,7 @@ function bodyCorners(origin,angle,front,rear,width){
 
 function vehiclePolygons(q){return physics.vehiclePolygons(q,{...cfg,footprintUncertainty:cfg.vehicleFootprintUncertainty});}
 function nominalVehiclePolygons(q){return physics.vehiclePolygons(q,{...cfg,footprintUncertainty:0});}
-function vehicleCollisionParts(q,uncertainty=cfg.vehicleFootprintUncertainty,
- steeringAngle=Number.isFinite(q&&q.steer)?q.steer:steer){
+function vehicleCollisionParts(q,uncertainty=cfg.vehicleFootprintUncertainty,steeringAngle){
  return physics.vehicleCollisionParts(q,{...cfg,footprintUncertainty:uncertainty},steeringAngle);
 }
 
@@ -1238,6 +1238,7 @@ function clearanceForVehicleParts(q=state){
    distance:NaN,geometryLowerBound:NaN,effective:NaN,
    name,vehiclePart:group.vehiclePart||fallbackGroups[index]?.vehiclePart||'автопоезд',
    component:null,color:'#8795a4',
+   steeringOrientationStatus:group.steeringOrientationStatus||'unavailable',
    clearanceScope:'not-calculated',
    calibrationStatus:calibration.status,
    calibrationErrors:errors
@@ -1266,6 +1267,7 @@ function clearanceForVehicleParts(q=state){
    index,bodyIndex:group.bodyIndex,
    distance:Infinity,geometryLowerBound:Infinity,effective:Infinity,
    name,vehiclePart:group.vehiclePart,component:null,color:'#8ba5b8',
+   steeringOrientationStatus:group.steeringOrientationStatus,
    clearanceScope:'not-applicable',calibrationStatus:calibration.status
   }));
  }
@@ -1298,6 +1300,7 @@ function clearanceForVehicleParts(q=state){
   }
   const color=nearest.effective<0.45?'#ff6262':nearest.effective<1?'#ffc45f':'#42d6a0';
   return{index,bodyIndex:group.bodyIndex,...nearest,color,
+   steeringOrientationStatus:group.steeringOrientationStatus,
    clearanceScope:'nominal-current-pose',calibrationStatus:calibration.status};
  });
 }
@@ -1341,6 +1344,14 @@ window.TruckVisionGetClearanceDiagnostics=()=>({
 
 function drawSweptCorridor(path,kind){
  if(!Array.isArray(path)||path.length<2)return;
+ if(kind==='planned'&&path.slice(1).some(q=>
+  !q||q.steerKnown===false||!Number.isFinite(q.steer)||Math.abs(q.steer)>=Math.PI/2||
+  q.gearKnown===false||(q.gear!==1&&q.gear!==-1)
+ )){
+  const routeAdvice=$('routeAdvice');
+  if(routeAdvice)routeAdvice.textContent+=' Коридор не отрисован: управляющие данные одного из движущихся сегментов не подтверждены. Проверка зазора и виртуальный автопроезд заблокированы.';
+  return;
+ }
  if(kind==='planned'&&showObstacles&&sceneObstacles().length){
   const calibration=typeof physics.obstacleClearanceGeometryStatus==='function'?
    physics.obstacleClearanceGeometryStatus(cfg,path):
@@ -1611,8 +1622,12 @@ function assessRouteRangeCoverage(path){
  const samples=[];
  let maximumExtentM=0,maximumVertexStepM=0,previousPoints=null;
  try{
-  for(const q of path){
+  for(let routeIndex=0;routeIndex<path.length;routeIndex++){
+   const q=path[routeIndex];
    if(!q||![q.x,q.y,q.psi,q.psiT].every(Number.isFinite))return notAssessed('route-state-incomplete');
+   if(routeIndex>0&&(q.steerKnown===false||!Number.isFinite(q.steer)||Math.abs(q.steer)>=Math.PI/2)){
+    return notAssessed('moving-route-steering-unknown');
+   }
    const groups=vehicleCollisionParts(q,footprintExpansion);
    const points=groups.flatMap(group=>(group.components||[]).flatMap(component=>{
     const polygon=component.polygon;
@@ -1823,6 +1838,9 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  const checkClearance=showObstacles?planner.createClearanceChecker(routeObstacles,cfg):null;
  const hasTurningCommand=path.some(state=>Number.isFinite(state?.steer)&&Math.abs(state.steer)>1e-12);
  const steeringTrackAvailable=Number.isFinite(cfg.tractorSteeringTrack)&&cfg.tractorSteeringTrack>=1&&cfg.tractorSteeringTrack<=3.5;
+ if(routeObstacles.length&&!routeControlMetadataComplete){
+  clearanceError='управляющие данные передачи и рулевого угла не подтверждены на всех движущихся сегментах';
+ }
  if(hasTurningCommand&&!steeringTrackAvailable){
   clearanceError='для поворотной траектории требуется измеренное tractorSteeringTrack; колея шин не является заменой';
  }
@@ -2330,7 +2348,7 @@ function runPlannerWorker(options,onProgress){
   };
   const cancel=reason=>finish(new Error(reason));
   try{
-   worker=new Worker('./planner-worker.js?v=20261130-25');
+   worker=new Worker('./planner-worker.js?v=20261130-27');
    plannerWorker=worker;
    plannerReject=cancel;
    timeout=setTimeout(()=>finish(new Error('Фоновый расчёт превысил 90 секунд и был остановлен. Попробуйте более близкую конечную точку.')),90000);
@@ -3396,9 +3414,11 @@ function drawVehicleDetails(){
  // If steering geometry is unavailable, keep the map responsive and omit
  // the unverified wheel outlines instead of throwing during rendering.
  try{
-  physics.wheelFootprints(state,cfg,steer).forEach(wheel=>{
-   drawPolygon(wheel.polygon,'#050b11');
-  });
+  if(state.steerKnown!==false&&Number.isFinite(state.steer)){
+   physics.wheelFootprints(state,cfg,state.steer).forEach(wheel=>{
+    drawPolygon(wheel.polygon,'#050b11');
+   });
+  }
  }catch(_){}
  // Отдельные зеркальные оболочки отображаются только при введённом измеренном выносе.
  try{
@@ -3545,10 +3565,12 @@ function draw(){
  ctx.fillStyle=hasNumericClearance?
   (mapAlert.effective<0.45?'#ff7777':mapAlert.effective<1?'#ffd078':'#83e5bb'):
   '#d7b56d';
+ const steeringOrientationWarning=mapAlert.steeringOrientationStatus==='unknown-circumscribed-envelope'?
+  ' · ориентация передних шин не подтверждена; показана описанная оболочка':'';
  const clearanceLabel=hasNumericClearance?
   mapAlert.effective.toFixed(2)+' м · '+mapAlert.vehiclePart+
-  (mapAlert.component?' / '+mapAlert.component:'')+' / '+mapAlert.name:
-  (mapAlert.name==='нет препятствий'?'ПРЕПЯТСТВИЙ НЕТ':'ЗАЗОР НЕ РАССЧИТАН: '+mapAlert.name);
+  (mapAlert.component?' / '+mapAlert.component:'')+' / '+mapAlert.name+steeringOrientationWarning:
+  (mapAlert.name==='нет препятствий'?'ПРЕПЯТСТВИЙ НЕТ':'ЗАЗОР НЕ РАССЧИТАН: '+mapAlert.name)+steeringOrientationWarning;
  ctx.fillText(showObstacles?
   (hasNumericClearance?'НОМИНАЛЬНЫЙ ЗАЗОР: ':'')+clearanceLabel:
   'ПРЕПЯТСТВИЯ НЕ ПРОВЕРЯЮТСЯ',18,28);
@@ -3611,7 +3633,11 @@ function updateReadouts(){
    const effectiveClearance=nearestPart.effective;
    cockpitClearance.textContent=Number.isFinite(effectiveClearance)?effectiveClearance.toFixed(2)+' м':'—';
    cockpitClearance.style.color=!showObstacles?'#9bb2c3':assessment.collision||effectiveClearance<=0||effectiveClearance<0.45?'#ff6262':effectiveClearance<1?'#ffc45f':'#42d6a0';
-   if(nearestLabel)nearestLabel.textContent=showObstacles&&Number.isFinite(effectiveClearance)?nearestPart.name+' · '+nearestPart.vehiclePart+' · после допусков':'Проверка препятствий отключена';
+   const steeringOrientationWarning=nearestPart.steeringOrientationStatus==='unknown-circumscribed-envelope'?
+    ' · ориентация передних шин не подтверждена; использована описанная оболочка':'';
+   if(nearestLabel)nearestLabel.textContent=showObstacles&&Number.isFinite(effectiveClearance)?
+    nearestPart.name+' · '+nearestPart.vehiclePart+' · после допусков'+steeringOrientationWarning:
+    'Проверка препятствий отключена'+steeringOrientationWarning;
   }
  }
  const cockpitStatus=$('cockpitStatus');
@@ -3696,6 +3722,9 @@ function stopRoutePlayback(reason){
  braking=false;
  speed=0;
  steer=0;
+ if(state&&typeof state==='object'&&!perceptionModeActive){
+  state.steer=0;state.steerKnown=true;
+ }
  $('steer').value='0';
  $('steerLabel').textContent='0°';
  $('routePause').textContent='Ⅱ Пауза';
@@ -3799,7 +3828,7 @@ function simulationStep(dt){
  for(let i=0;i<steps;i++){
   const previous=state;
   const next=rk4(state,speed,steer,h);
-  state=next;
+  state={...next,steer,steerKnown:true};
   if(routePlayback.active){
    const safety=assessScene(state);
    const effective=safety.nearest.distance-2*Math.max(0,cfg.measurementUncertainty);
@@ -3858,7 +3887,11 @@ function updateSteeringControlAvailability(){
   if(slider)slider.value='0';
   const label=$('steerLabel');
   if(label)label.textContent='0°';
-  if(state&&typeof state==='object')state.steer=0;
+  if(state&&typeof state==='object'&&!perceptionModeActive){
+   state.steer=0;state.steerKnown=true;
+  }
+ }else if(state&&typeof state==='object'&&!perceptionModeActive){
+  state.steer=steer;state.steerKnown=true;
  }
  const bounded=Number.isFinite(cfg.tractorSteeringTrackUncertainty)&&cfg.tractorSteeringTrackUncertainty>0;
  const status=$('steeringCalibrationStatus');
@@ -3877,6 +3910,9 @@ function setSteer(){
   return;
  }
  steer=Number($('steer').value)*Math.PI/180;
+ if(state&&typeof state==='object'&&!perceptionModeActive){
+  state.steer=steer;state.steerKnown=true;
+ }
  draw();
 }
 

@@ -159,23 +159,23 @@ test('trajectory clearance attributes sampled and swept lower bounds to each veh
  assert.ok(cab.minimumClearanceLowerBound>=tractor.minimumClearanceLowerBound);
 });
 
-test('per-part trajectory clearance rejects missing or invalid gear and steering controls',()=>{
+test('per-part trajectory clearance rejects missing or invalid moving controls but allows an unknown initial pose',()=>{
  const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
  const next={x:0.05,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0.05};
  const invalidGear={...next,gear:0};
  const invalidSteer={...next,steer:Math.PI/2};
- const missingGearStart={...start},missingGearEnd={...next};
- const missingSteerStart={...start},missingSteerEnd={...next};
- delete missingGearStart.gear;
- delete missingGearEnd.gear;
- delete missingSteerStart.steer;
- delete missingSteerEnd.steer;
+ const missingGearEnd={...next,gearKnown:false};
+ const missingSteerEnd={...next,steerKnown:false};
  assert.throws(()=>planner.analyzeTrajectoryClearance([start,invalidGear],[],params),/invalid or missing gear/);
  assert.throws(()=>planner.analyzeTrajectoryClearance([start,invalidSteer],[],params),/steering angle/);
- assert.throws(()=>planner.analyzeTrajectoryClearance([missingGearStart,next],[],params),/invalid or missing gear/);
  assert.throws(()=>planner.analyzeTrajectoryClearance([start,missingGearEnd],[],params),/invalid or missing gear/);
- assert.throws(()=>planner.analyzeTrajectoryClearance([missingSteerStart,next],[],params),/steering angle/);
  assert.throws(()=>planner.analyzeTrajectoryClearance([start,missingSteerEnd],[],params),/steering angle/);
+
+ const unknownInitial={...start,gearKnown:false,steerKnown:false};
+ const initialResult=planner.analyzeTrajectoryClearance([unknownInitial,next],[],params);
+ assert.equal(initialResult.initialSteeringOrientationStatus,'unknown-circumscribed-envelope');
+ const checkerResult=planner.createClearanceChecker([],params)(unknownInitial);
+ assert.equal(checkerResult.steeringOrientationStatus,'unknown-circumscribed-envelope');
 });
 
 test('per-part trajectory clearance rejects a chord longer than the declared integration distance',()=>{
@@ -1029,7 +1029,7 @@ test('articulation exposure locates the peak angle and cumulative route distance
  assert.equal(result.stepDistanceSegmentCount,0);
  assert.equal(result.chordFallbackSegmentCount,3);
  assert.ok(Math.abs(result.maxSampleChordSpacing-2)<1e-12);
- assert.deepEqual(result.state,{x:3,y:0,psi:Math.PI/3,psiT:0,gear:-1,steer:-0.12});
+ assert.deepEqual(result.state,{x:3,y:0,psi:Math.PI/3,psiT:0,gear:-1,steer:-0.12,gearKnown:true,steerKnown:true});
  assert.equal(result.sampleCount,4);
  assert.ok(Math.abs(result.maxSampleSpacing-2)<1e-12);
  assert.ok(result.maxAdjacentAngleChangeDegrees>50);
@@ -1040,6 +1040,19 @@ test('articulation exposure locates the peak angle and cumulative route distance
  assert.equal(result.zeroDistanceAngleChangeCount,0);
  assert.equal(result.samplingMethod,'discrete-route-states');
  assert.equal(result.continuousPeakVerified,false);
+});
+
+test('articulation peak does not invent gear or steering for an unknown initial pose',()=>{
+ const result=planner.articulationExposure([{
+  x:0,y:0,psi:0.6,psiT:0,gear:1,gearKnown:false,steer:0,steerKnown:false
+ }]);
+ assert.equal(result.gear,null);
+ assert.equal(result.gearKnown,false);
+ assert.equal(result.steerKnown,false);
+ assert.equal(result.state.gear,null);
+ assert.equal(result.state.steer,null);
+ assert.equal(result.state.gearKnown,false);
+ assert.equal(result.state.steerKnown,false);
 });
 
 test('articulation exposure reports maximum sampled angle change per metre on the tightest segment',()=>{
@@ -2001,7 +2014,7 @@ test('gate uncertainty compares nominal and joint width-centre-heading envelopes
   obstacles:planner.createGateObstacles(gateGeometry),
   gateGeometry,
   alternativeMaxExpansions:3500,
-  costTolerance:0.001,
+  costTolerance:0.0001,
   positionTolerance:0.9,
   maxTerminalArticulation:12*Math.PI/180,minClearance:0.3,
   measurementUncertainty:0,

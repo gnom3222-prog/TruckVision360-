@@ -1599,16 +1599,47 @@
 
  // Collision components are grouped into the same three driver-facing parts.
  // Mirrors are separate cab components, so their nearest obstacle can be named.
- function vehicleCollisionParts(q,params,steer=Number.isFinite(q&&q.steer)?q.steer:0,includeInternalComponentsForVertical=false){
-  if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2){
+ // If steering is unknown at a static pose, front tires use an orientation-independent
+ // circumscribed envelope. Zero is used only to obtain their centers, never as an asserted heading.
+ function vehicleCollisionParts(q,params,steer,includeInternalComponentsForVertical=false){
+  const explicitSteeringOverride=steer!==undefined;
+  if(explicitSteeringOverride&&(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2)){
    throw new Error('Угол поворота колёс для проверки столкновений некорректен.');
   }
+  const stateSteeringKnown=!!q&&q.steerKnown!==false&&Number.isFinite(q.steer)&&Math.abs(q.steer)<Math.PI/2;
+  if(!explicitSteeringOverride&&q&&q.steerKnown!==false&&Number.isFinite(q.steer)&&Math.abs(q.steer)>=Math.PI/2){
+   throw new Error('Угол поворота колёс для проверки столкновений некорректен.');
+  }
+  if(!explicitSteeringOverride&&q&&q.steerKnown===true&&!Number.isFinite(q.steer)){
+   throw new Error('Подтверждённый угол поворота колёс отсутствует для проверки столкновений.');
+  }
+  const steeringKnown=explicitSteeringOverride||stateSteeringKnown;
+  const steeringOrientationStatus=steeringKnown?
+   (explicitSteeringOverride?'explicit-steering-override':'confirmed-state-steering'):
+   'unknown-circumscribed-envelope';
+  const resolvedSteer=explicitSteeringOverride?steer:(stateSteeringKnown?q.steer:0);
   const bodies=vehiclePolygons(q,params);
   const cabMountReference=localPoint(q,q.psi,params.cabOffset??2.1);
   const cabHorizontal=horizontalMotionEnvelope(bodies[1],cabMountReference,q.psi,params.cabMountHorizontalMotion,'cabMountHorizontalMotion');
   const cabPolygon=cabHorizontal.polygon;
   const mirrors=mirrorPolygons(q,params);
-  const wheels=buildWheelFootprints(q,params,steer);
+  const wheels=buildWheelFootprints(q,params,resolvedSteer).map(wheel=>{
+   if(steeringKnown||wheel.vehiclePart!=='тягач'||wheel.axleIndex!==1)return wheel;
+   const radius=Math.max(...wheel.polygon.map(point=>Math.hypot(point.x-wheel.center.x,point.y-wheel.center.y)));
+   if(!Number.isFinite(radius)||radius<=0){
+    throw new Error('Не удалось построить ориентационно-независимую оболочку передней покрышки.');
+   }
+   const segments=16,vertexRadius=radius/Math.cos(Math.PI/segments);
+   const polygon=Array.from({length:segments},(_,index)=>{
+    const angle=2*Math.PI*index/segments;
+    return {x:wheel.center.x+vertexRadius*Math.cos(angle),y:wheel.center.y+vertexRadius*Math.sin(angle)};
+   });
+   return {
+    ...wheel,polygon,
+    steeringOrientationKnown:false,
+    steeringOrientationModel:'orientation-independent-circumscribed-envelope'
+   };
+  });
   const auxiliary=auxiliaryEnvelopePolygons(q,params,true);
   const uncertainty=Number.isFinite(params.footprintUncertainty)?params.footprintUncertainty:0;
   const tractorFrontOverhang=params.tractorFrontOverhang??5.0;
@@ -1642,12 +1673,16 @@
   const tractorCabRange=applyCabAndMirrorVerticalMotion(vehicleVerticalRange(params,'tractor-cab'),cabPolygon,q,params);
   const trailerBodyRange=applySuspensionTravelToVerticalRange(vehicleVerticalRange(params,'trailer-body'),bodies[2],q,params,'trailer');
   return [
-   {vehiclePart:'тягач',bodyIndex:0,components:[
+   {vehiclePart:'тягач',bodyIndex:0,steeringOrientationStatus,components:[
     {name:'основной контур тягача',polygon:bodies[0],verticalRange:tractorBodyRange},
-    ...tractorWheelComponents.map(wheel=>({name:wheel.name,polygon:wheel.polygon,verticalRange:wheel.verticalRange})),
+    ...tractorWheelComponents.map(wheel=>({
+     name:wheel.name,polygon:wheel.polygon,center:wheel.center,verticalRange:wheel.verticalRange,
+     steeringOrientationKnown:wheel.steeringOrientationKnown!==false,
+     steeringOrientationModel:wheel.steeringOrientationModel||null
+    })),
     ...tractorAuxiliaryComponents.map(component=>({name:component.name,polygon:component.polygon,componentType:component.componentType,verticalRange:component.verticalRange}))
    ]},
-   {vehiclePart:'кабина',bodyIndex:1,components:[
+   {vehiclePart:'кабина',bodyIndex:1,steeringOrientationStatus,components:[
     {
      name:'кабина',polygon:cabPolygon,verticalRange:tractorCabRange,
      horizontalMotionStatus:cabHorizontal.status,horizontalMotionModel:cabHorizontal.model,
@@ -1655,7 +1690,7 @@
     },
     ...mirrors
    ]},
-   {vehiclePart:'полуприцеп',bodyIndex:2,components:[
+   {vehiclePart:'полуприцеп',bodyIndex:2,steeringOrientationStatus,components:[
     {name:'кузов полуприцепа',polygon:bodies[2],verticalRange:trailerBodyRange},
     ...trailerWheelComponents.map(wheel=>({name:wheel.name,polygon:wheel.polygon,verticalRange:wheel.verticalRange})),
     ...trailerAuxiliaryComponents.map(component=>({name:component.name,polygon:component.polygon,componentType:component.componentType,verticalRange:component.verticalRange}))

@@ -265,3 +265,33 @@ PWA v284 заменяет промежуточную v283: `truckvision.js?v=202
 - Aligned page, Planner Worker and Service Worker resources to physics v25, worker v25 and cache v288.
 - `voice.js` and `camera-measure.js` remain unchanged.
 - Full CI is required on the final PR head. No physical iPhone or vehicle test is claimed.
+
+### 2026-11-30 — PWA v289: unknown steering uses a conservative collision envelope
+
+PR #101 was rechecked against both required GitHub Actions runs on head fdb8b4aa3011064f788f6982188d934fa97e1562. Vehicle physics run #46503576721 and TruckVision checks run #46503576864 both completed successfully on that exact SHA. PR #101 was merged as 4a44d65fbf538f7f0b98429ce13b5f2e1a6b275d.
+
+The next audit found two remaining implicit-zero paths: vehicleCollisionParts() defaulted a missing angle to 0, and createClearanceChecker() did the same before calling it. The new branch fix-collision-clearance-unknown-steering-v289 removes both assumptions.
+
+- A static pose with unknown steering uses a 16-sided circumscribed envelope around each front-tire center. The neutral angle is used only to compute centers; no straight-ahead orientation is asserted.
+- Collision groups report unknown-circumscribed-envelope, and the app warns that front-wheel orientation is not confirmed.
+- createClearanceChecker() forwards an optional explicit override or lets the physics module resolve the state; it no longer inserts a zero fallback.
+- analyzeTrajectoryClearance() allows an unknown initial stationary pose via the envelope, but rejects missing/stale gear or steering metadata on every moving state.
+- Planner start clearance uses the unknown-pose envelope; candidate control-start clearance still uses the explicit candidate steering command.
+- Perception-derived poses mark steering unknown. The simulator stores explicit model commands in simulated states; oriented wheel outlines are omitted while the current pose steering is unknown.
+- Planned swept corridors and route-clearance summaries are withheld if a moving segment lacks confirmed controls.
+
+PWA resources are aligned to v289: vehicle-physics v26, articulated-planner v17, truckvision v51, planner-worker v26, Service Worker cache truckvision360-v289. Added tests for the conservative envelope, stale steering flags, initial unknown pose, and moving-state rejection. Updated physics documentation and iPhone checklist. voice.js and camera-measure.js were not changed.
+
+The new PR's full CI is pending. No Cloudflare Pages v289 publication, physical iPhone Safari test, vehicle calibration, or closed-course test is claimed.
+
+### 2026-11-30 — PWA v290: do not invent controls in articulation peak snapshots
+
+A follow-up audit found that articulationExposure() still labeled a peak at an unknown initial pose with gear +1 and steer 0, even though the planner's initial snapshot now preserves those controls as unknown. The peak report now uses stateGearKnown()/stateSteerKnown(), emits null for unknown gear/steer, and includes explicit known flags. The articulation angle remains available because it depends on tractor/trailer headings, not the transmission or steering input.
+
+Added a regression test for an unknown initial pose and updated the expected known-state snapshot. PWA resources are aligned to articulated-planner v18, planner-worker v27, vehicle-physics v26, truckvision v51, and Service Worker cache v290. Full CI is required on the final PR head. No voice.js or camera-measure.js changes.
+
+### PR #102 validation note — test fixtures corrected, final CI pending
+
+The first PR #102 full test attempt exposed two test-only issues: the gate-envelope test's near-equal route candidates became intentionally ambiguous after the initial steering envelope reduced the nominal clearance slightly, and the explicit-steering override fixture omitted the required measured tractorSteeringTrack. The test now uses a tighter comparison tolerance so it isolates gate-envelope geometry, and the explicit override fixture supplies a test-only 2.05 m steering track. The initial articulation snapshot test was also corrected to use local known-flag checks rather than helpers scoped inside per-wheel analysis.
+
+The latest head is e4d7d59892541c311c6b6d3a914ede0057d2f9ee. Cloudflare Pages Preview deployed successfully at https://2f81de39.truckvision360.pages.dev. Vehicle physics run #46518618653 and TruckVision checks run #46518618629 are still running; the Cloudflare Workers build check is also in progress. PR #102 remains draft/open until both full suites complete successfully.

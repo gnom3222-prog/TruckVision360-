@@ -1464,3 +1464,26 @@ Acceptance boundary: this is validation of planner inputs and PWA resource consi
 - [ ] Проверить, что карта продолжает отображаться, если геометрия колёс недоступна, и не выдаёт её за подтверждённую.
 - [ ] Проверить неизвестную начальную позу: использовать только ориентационно-независимую оболочку неподвижной шины и отдельно проверить первое подтверждённое рулевое воздействие.
 - [ ] Не считать автоматический тест или отображение карты измерением фактического угла руля на Volvo FH.
+
+## PWA v289 — unknown steering in shared collision geometry
+
+- [ ] Confirm Service Worker cache `truckvision360-v289`.
+- [ ] Confirm the page loads `vehicle-physics.js?v=20261130-26`, `articulated-planner.js?v=20261130-17`, and `truckvision.js?v=20261130-51`.
+- [ ] Confirm Planner Worker imports the same physics/planner versions and is requested as `planner-worker.js?v=20261130-26`.
+- [ ] In a perception-derived pose with no steering measurement, confirm front-wheel oriented outlines are not drawn as if straight ahead; the collision geometry uses the 16-sided circumscribed envelope and the map warns that front-wheel orientation is unconfirmed.
+- [ ] Set a stale numeric `steer` together with `steerKnown:false`; confirm it is ignored and the unknown-orientation envelope is used.
+- [ ] Set a confirmed finite state steering angle; confirm the oriented tire footprint is used.
+- [ ] Supply an explicit finite steering override to a static collision query; confirm the result reports an explicit override rather than a state measurement.
+- [ ] Plan from an unknown initial pose; confirm the initial clearance uses the circumscribed envelope and candidate control-start poses are checked with their explicit steering commands.
+- [ ] Mark a moving route state `steerKnown:false` or `gearKnown:false`; confirm per-part route clearance and the planned swept corridor are withheld.
+- [ ] Reopen the installed PWA after Service Worker activation and verify the v289 resources are served consistently.
+- [ ] Complete the camera permission, rear-camera selection, stream recovery, and repeated gate-measurement checks on a physical iPhone only after actually testing in Safari. No physical iPhone test is claimed by this automation run.
+
+## PWA v290 — preserve unknown initial control metadata
+
+- [ ] Confirm Service Worker cache `truckvision360-v290`.
+- [ ] Confirm `articulated-planner.js?v=20261130-18`, `planner-worker.js?v=20261130-27`, `vehicle-physics.js?v=20261130-26`, and `truckvision.js?v=20261130-51`.
+- [ ] Confirm the main page and Planner Worker load the same articulated-planner version.
+- [ ] For an initial pose marked `gearKnown:false` and `steerKnown:false`, verify the articulation peak snapshot reports gear and steer as unknown/null rather than +1 and 0.
+- [ ] Confirm the articulation angle still derives from tractor and trailer headings and is not suppressed solely because gear/steering are unknown.
+- [ ] Re-run the v289 unknown-steering collision-envelope checks after the v290 Service Worker update.
