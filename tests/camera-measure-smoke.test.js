@@ -1163,3 +1163,12 @@ test('camera gate repeatability series cannot mix manually entered map poses',as
  assert.match(camera.elements.cameraStatus.textContent,/изменились внутри серии/);
  camera.fire('cameraStop','click');
 });
+
+test('camera UI clearly states coplanarity is an operator assertion and not vision verified',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ assert.match(html,/это только заявление оператора/);
+ assert.match(html,/не проверяет копланарность автоматически/);
+ assert.match(html,/лазерным дальномером/);
+ assert.match(html,/id="cameraGateCoplanarConfirmed"/);
+ assert.match(html,/id="cameraObstacleCoplanarConfirmed"/);
+});
