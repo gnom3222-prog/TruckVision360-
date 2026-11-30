@@ -1676,7 +1676,7 @@
    {vehiclePart:'тягач',bodyIndex:0,steeringOrientationStatus,components:[
     {name:'основной контур тягача',polygon:bodies[0],verticalRange:tractorBodyRange},
     ...tractorWheelComponents.map(wheel=>({
-     name:wheel.name,polygon:wheel.polygon,verticalRange:wheel.verticalRange,
+     name:wheel.name,polygon:wheel.polygon,center:wheel.center,verticalRange:wheel.verticalRange,
      steeringOrientationKnown:wheel.steeringOrientationKnown!==false,
      steeringOrientationModel:wheel.steeringOrientationModel||null
     })),
