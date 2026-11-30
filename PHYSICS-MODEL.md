@@ -1475,3 +1475,9 @@ The simulator marks a perception-derived pose as having unknown steering. A mode
 PWA v289 uses `vehicle-physics.js?v=20261130-26`, `articulated-planner.js?v=20261130-17`, `truckvision.js?v=20261130-51`, `planner-worker.js?v=20261130-26` and Service Worker cache `truckvision360-v289`. The page, worker imports and Service Worker precache are aligned. `voice.js` and `camera-measure.js` were not changed.
 
 The circumscribed front-tire envelope is a conservative static-pose geometry for unknown steering orientation. It does not measure actual wheel angle, model steering-linkage dynamics, tire deformation, suspension motion beyond separately configured bounds, or certify continuous swept-volume safety. Real vehicle calibration and closed-course tests remain required.
+
+## PWA v290 — preserve unknown controls in articulation diagnostics
+
+The initial state returned by the planner now preserves unknown gear and steering as `null` with `gearKnown: false` and `steerKnown: false`, instead of retaining placeholder numbers. `articulationExposure()` also reports the peak state's gear and steering only when their state metadata is known; it no longer labels an unknown initial gear as forward or an unknown initial steering angle as zero. The articulation angle itself remains calculable from tractor and trailer headings, because it does not depend on gear or steering.
+
+PWA v290 uses `articulated-planner.js?v=20261130-18`, `planner-worker.js?v=20261130-27`, `vehicle-physics.js?v=20261130-26`, `truckvision.js?v=20261130-51`, and Service Worker cache `truckvision360-v290`. Page, worker imports, app worker URL and Service Worker precache are aligned. Tests assert that unknown initial control metadata remains unknown in articulation peak snapshots. This does not add steering dynamics or prove a continuous articulation bound.
