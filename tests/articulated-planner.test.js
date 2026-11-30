@@ -3073,7 +3073,7 @@ function calibratedSuspension(){
  };
 }
 
-test('vertical clearance includes bounded suspension heave pitch and roll envelope for the cab',()=>{
+test('cab vertical clearance requires both chassis suspension and independent cab-mount bounds',()=>{
  const q={x:0,y:0,psi:0,psiT:0};
  const obstacle=[{name:'overhead beam',x:2.1,y:0,w:0.1,h:0.1,zMin:2.24,zMax:2.30,zUncertainty:0.01}];
  const base={
@@ -3090,14 +3090,21 @@ test('vertical clearance includes bounded suspension heave pitch and roll envelo
   }
  };
  const staticResult=planner.clearance(q,obstacle,base);
+ assert.equal(staticResult.distance,0);
+ assert.equal(staticResult.verticalStatus,'vehicle-height-unverified');
+ const chassisOnly=planner.clearance(q,obstacle,{...base,suspensionTravel:calibratedSuspension()});
+ assert.equal(chassisOnly.distance,0);
+ assert.equal(chassisOnly.verticalStatus,'vehicle-height-unverified',
+  'chassis heave/pitch/roll alone must not stand in for cab-mount travel');
  const boundedResult=planner.clearance(q,obstacle,{
-  ...base,suspensionTravel:calibratedSuspension()
+  ...base,
+  suspensionTravel:calibratedSuspension(),
+  cabMountVerticalTravel:{min:-0.03,max:0.04,uncertainty:0.005}
  });
- assert.ok(staticResult.distance>0,'static reference profile should remain vertically separated');
  assert.equal(boundedResult.verticalStatus,'vertical-overlap');
  assert.equal(boundedResult.suspensionStatus,'bounded-rigid-plane-support-envelope');
  assert.ok(boundedResult.suspensionDisplacement&&boundedResult.suspensionDisplacement.max>0);
- assert.equal(boundedResult.distance,0,'the support-travel envelope must prevent a false vertical-separation result');
+ assert.equal(boundedResult.distance,0,'combined chassis and cab-mount envelope must prevent a false vertical-separation result');
 });
 
 test('ground-supported obstacle height is compared only in a calibrated road datum and bounded vehicle profile',()=>{
@@ -3109,6 +3116,13 @@ test('ground-supported obstacle height is compared only in a calibrated road dat
  };
  const base={
   ...params,roadSurface,
+  wheelbaseUncertainty:0.02,
+  tractorFrontTrackUncertainty:0.02,
+  tractorRearTrackUncertainty:0.02,
+  trailerAxleSpacingUncertainty:0.02,
+  trailerTrackUncertainty:0.02,
+  suspensionTravel:calibratedSuspension(),
+  cabMountVerticalTravel:{min:-0.01,max:0.01,uncertainty:0.005},
   vehicleVerticalProfiles:{
    'tractor-body':{zMin:0.4,zMax:1.5,uncertaintyMargin:0.02},
    'tractor-cab':{zMin:2.0,zMax:3.2,uncertaintyMargin:0.02},
