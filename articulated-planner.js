@@ -729,17 +729,16 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   }));
   let previousState=null,previousCheck=null,distanceAlongRoute=0;
   let verticalUnverifiedChecks=0,verticalEvaluatedChecks=0;
-  const snapshot=q=>({x:q.x,y:q.y,psi:q.psi,psiT:q.psiT,gear:q.gear===-1?-1:1,
-   steer:Number.isFinite(q.steer)?q.steer:0});
+  const snapshot=q=>({x:q.x,y:q.y,psi:q.psi,psiT:q.psiT,gear:q.gear,steer:q.steer});
   for(let index=0;index<states.length;index++){
    const state=states[index];
    if(!state||![state.x,state.y,state.psi,state.psiT].every(Number.isFinite)){
     throw new Error('Route state '+index+' is invalid for per-part clearance analysis.');
    }
-   const gear=state.gear===undefined?1:state.gear;
-   const steer=state.steer===undefined?0:state.steer;
+   const gear=state.gear;
+   const steer=state.steer;
    if(gear!==1&&gear!==-1){
-    throw new Error('Route state '+index+' has an invalid gear for per-part clearance analysis.');
+    throw new Error('Route state '+index+' has an invalid or missing gear for per-part clearance analysis.');
    }
    if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2){
     throw new Error('Route state '+index+' has an invalid steering angle for per-part clearance analysis.');
@@ -771,7 +770,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      throw new Error('Route state '+index+' moves farther than its integration stepDistance; per-part swept bound is invalid.');
     }
     const rates=sweptDisplacementRatesPerMeterWithCabRadius(
-     Number.isFinite(state.steer)?state.steer:0,p,previousState,stepDistance,cabMirrorEnvelopeRadius
+     state.steer,p,previousState,stepDistance,cabMirrorEnvelopeRadius
     );
     const rateByPart=[rates.tractor,rates.cab,rates.trailer];
     for(let partIndex=0;partIndex<parts.length;partIndex++){
@@ -786,7 +785,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
        referenceDistance:reference.distance,
        displacementRate:rateByPart[partIndex],stepDistance,distanceAlongRoute,
        from:snapshot(previousState),to:snapshot(state),
-       gear:state.gear===-1?-1:1,steer:Number.isFinite(state.steer)?state.steer:0
+       gear:state.gear,steer:state.steer
       };
      }
     }
