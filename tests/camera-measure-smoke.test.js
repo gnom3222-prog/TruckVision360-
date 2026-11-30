@@ -721,6 +721,24 @@ test('camera refuses a second gate measurement from the same frozen frame',async
 
 
 
+
+
+test('backgrounding clears pending coplanarity state and stops the camera stream',async()=>{
+ const camera=bootCamera({coplanarityConfirmed:false});
+ await camera.fire('cameraStart','click');
+ await camera.fire('cameraCalibrate','click');
+ await camera.tap(referenceFramePoints);
+ camera.elements.cameraGateCoplanarConfirmed.checked=true;
+ await camera.fire('cameraMeasureGate','click');
+ assert.equal(camera.elements.cameraGateCoplanarConfirmed.checked,false);
+ camera.setVisibility('hidden');
+ assert.equal(camera.trackStops,1);
+ assert.match(camera.elements.cameraStatus.textContent,/Страница перешла в фон/);
+ camera.setVisibility('visible');
+ await camera.fire('cameraMeasureGate','click');
+ assert.match(camera.elements.cameraStatus.textContent,/Сначала включите камеру/);
+});
+
 test('gate measurement is blocked until the operator confirms reference and opening coplanarity',async()=>{
  const camera=bootCamera({coplanarityConfirmed:false});
  await camera.fire('cameraStart','click');
