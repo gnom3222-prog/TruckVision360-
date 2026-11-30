@@ -2062,7 +2062,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v282 keeps wheel-turn classification resources aligned',()=>{
+test('PWA v285 keeps route-control maneuver metrics resources aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2072,7 +2072,7 @@ test('PWA v282 keeps wheel-turn classification resources aligned',()=>{
  assert.match(index,/articulated-planner\.js\?v=20261130-16/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-23/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261130-16/);
- assert.match(index,/truckvision\.js\?v=20261130-46/);
+ assert.match(index,/truckvision\.js\?v=20261130-49/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261130-11/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
@@ -2097,9 +2097,13 @@ test('PWA v282 keeps wheel-turn classification resources aligned',()=>{
  assert.match(app,/articulationBoundIncomplete/);
  assert.match(app,/articulationUpperBoundComplete/);
  assert.match(app,/Lipschitz-границе/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v282'/);
+ assert.match(app,/TruckVisionRouteControlMetadata=summarizeRouteControlMetadata/);
+ assert.match(app,/сложность управления не оценена/);
+ assert.equal(app.includes('path[0]?.gear||1'),false);
+ assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v285'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-23/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-46/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-49/);
  assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261130-16/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-11/);
@@ -2689,4 +2693,80 @@ test('cab and mirror horizontal-motion JSON settings are parsed and validated',(
  elements.mirrorHorizontalDeflection.value=JSON.stringify({left:side(0.02)});
  elements.apply.onclick();
  assert.match(elements.routeAdvice.textContent,/mirrorHorizontalDeflection.right/);
+});
+
+
+test('route control metadata reports complete forward/reverse and steering metrics only from explicit controls',()=>{
+ const simulator=bootSimulator();
+ const summarize=simulator.windowObject.TruckVisionRouteControlMetadata;
+ assert.equal(typeof summarize,'function');
+ const result=summarize([
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,gearKnown:false,steerKnown:false,stepDistance:0},
+  {x:1,y:0,psi:0,psiT:0,gear:1,steer:0.2,stepDistance:1},
+  {x:2,y:0,psi:0,psiT:0,gear:-1,steer:0.2,stepDistance:1},
+  {x:1,y:0,psi:0,psiT:0,gear:-1,steer:0.4,stepDistance:1}
+ ]);
+ assert.equal(result.complete,true);
+ assert.equal(result.gearChanges,1);
+ assert.equal(result.reverseDistance,2);
+ assert.equal(result.reverseSegments,1);
+ assert.equal(result.steeringChanges,1);
+ assert.equal(result.initialSteeringActions,1);
+ assert.equal(result.turns,3);
+ assert.equal(result.initialGearKnown,false);
+ assert.equal(result.initialSteeringKnown,false);
+ assert.match(result.summary,/исходная передача не подтверждена/);
+ assert.match(result.summary,/исходный угол руля не подтверждён/);
+});
+
+test('route control metadata withholds reverse metrics when gear is absent or marked unknown',()=>{
+ const simulator=bootSimulator();
+ const summarize=simulator.windowObject.TruckVisionRouteControlMetadata;
+ const result=summarize([
+  {x:0,y:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,gear:1,steer:0.2,stepDistance:1},
+  {x:2,y:0,steer:0.2,stepDistance:1},
+  {x:3,y:0,gear:-1,steer:0.2,gearKnown:false,stepDistance:1}
+ ]);
+ assert.equal(result.complete,false);
+ assert.equal(result.gearComplete,false);
+ assert.equal(result.missingGearStateCount,2);
+ assert.equal(result.gearChanges,null);
+ assert.equal(result.reverseDistance,null);
+ assert.equal(result.reverseSegments,null);
+ assert.equal(result.steeringComplete,true);
+ assert.equal(result.steeringChanges,1);
+ assert.equal(result.turns,null);
+});
+
+test('route control metadata withholds steering complexity when steer is absent, invalid or marked unknown',()=>{
+ const simulator=bootSimulator();
+ const summarize=simulator.windowObject.TruckVisionRouteControlMetadata;
+ const missing=summarize([
+  {x:0,y:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,gear:-1,stepDistance:1}
+ ]);
+ assert.equal(missing.gearComplete,true);
+ assert.equal(missing.gearChanges,1);
+ assert.equal(missing.steeringComplete,false);
+ assert.equal(missing.missingSteeringStateCount,1);
+ assert.equal(missing.steeringChanges,null);
+ assert.equal(missing.turns,null);
+
+ const invalid=summarize([
+  {x:0,y:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,gear:0,steer:Infinity,stepDistance:1}
+ ]);
+ assert.equal(invalid.invalidGearStateCount,1);
+ assert.equal(invalid.invalidSteeringStateCount,1);
+ assert.equal(invalid.gearChanges,null);
+ assert.equal(invalid.steeringChanges,null);
+
+ const flaggedUnknown=summarize([
+  {x:0,y:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,gear:-1,steer:0.2,gearKnown:false,steerKnown:false,stepDistance:1}
+ ]);
+ assert.equal(flaggedUnknown.missingGearStateCount,1);
+ assert.equal(flaggedUnknown.missingSteeringStateCount,1);
+ assert.equal(flaggedUnknown.complete,false);
 });
