@@ -1770,10 +1770,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const steeringThreshold=Number.isFinite(options.steeringThreshold)&&options.steeringThreshold>0?options.steeringThreshold:0.08;
   for(let i=1;i<states.length;i++){
    const sample=states[i];
-   if(!sample||(sample.gear!==1&&sample.gear!==-1)){
+   if(!sample||sample.gearKnown===false||(sample.gear!==1&&sample.gear!==-1)){
     return {ok:false,reason:'invalid-route-gear',index:i};
    }
-   if(typeof sample.steer!=='number'||!Number.isFinite(sample.steer)){
+   if(!sample||sample.steerKnown===false||typeof sample.steer!=='number'||!Number.isFinite(sample.steer)){
     return {ok:false,reason:'invalid-route-steering',index:i};
    }
   }
