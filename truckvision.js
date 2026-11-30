@@ -1842,7 +1842,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
    const segmentLength=planner.routeSegmentDistance(prev,q,i,'route metrics').distance;
    length+=segmentLength;
   }
-  if(showObstacles&&!clearanceError){  if(showObstacles&&!clearanceError){
+  if(showObstacles&&!clearanceError){
    try{
     const c=checkClearance(q);
     if(c.distance<minClearance){
@@ -1979,7 +1979,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   gearChanges*1.2+(steeringChanges+initialSteeringActions)*0.4+(reverseDistance>0?1.5:0)+(articulationWarning?3:maxBeta>30?1.5:0)+
    (effectiveClearance<0.35?4:effectiveClearance<0.75?2:effectiveClearance<1.5?1:0)+(!reached?3:0)+(collision?8:0):
   null;
- const reasons=[]; const reasons=[];
+ const reasons=[];
  const vehicleGeometryCalibration=typeof physics.vehicleGeometryCalibrationStatus==='function'?
   physics.vehicleGeometryCalibrationStatus(cfg):
   {status:'diagnostic-unavailable',missingBounds:[],positiveBoundsPresent:false,measurementProvenanceVerified:false};
@@ -2041,7 +2041,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  if(routeControlMetadata.gearComplete&&gearChanges)reasons.push('переключений передачи: '+gearChanges);
  if(routeControlMetadata.steeringComplete&&steeringChanges)reasons.push('изменений рулевого режима: '+steeringChanges);
  if(routeControlMetadata.steeringComplete&&initialSteeringActions)reasons.push('первое рулевое действие при начале маршрута');
- if(clearanceGeometryCalibration.errors.length)reasons.push('Проверка геометрии для оценки зазора не выполнена: '+clearanceGeometryCalibration.errors.join(' ')); if(clearanceGeometryCalibration.errors.length)reasons.push('Проверка геометрии для оценки зазора не выполнена: '+clearanceGeometryCalibration.errors.join(' '));
+ if(clearanceGeometryCalibration.errors.length)reasons.push('Проверка геометрии для оценки зазора не выполнена: '+clearanceGeometryCalibration.errors.join(' '));
  if(clearanceError)reasons.push('Проверка зазора по контуру не подтверждена: '+clearanceError+'; нижняя оценка зазора не считается действительной, виртуальный автопроезд заблокирован');
  if(collision)reasons.push('пересечение с препятствием');
  if(intermediateWheelContact)reasons.push('промежуточная RK4-выборка контура шины пересекает препятствие; виртуальный автопроезд заблокирован');
