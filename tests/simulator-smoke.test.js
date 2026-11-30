@@ -1746,15 +1746,18 @@ test('route metrics still counts a measured in-route forward-to-reverse gear cha
 
 test('virtual playback stops at the last waypoint before a gear change and requires explicit confirmation',()=>{
  const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
- const start=source.indexOf('const nextGearTransition=planner.nextGearTransitionBoundary');
+ const updateStart=source.indexOf('function updateRoutePlayback(){');
+ const start=source.indexOf('const nextGearTransition=planner.nextGearTransitionBoundary',updateStart);
  const end=source.indexOf('let nearest=Infinity',start);
- assert.ok(start>=0&&end>start);
+ assert.ok(updateStart>=0&&start>updateStart&&end>start);
+ const preflight=source.slice(updateStart,start);
+ assert.match(preflight,/routePlayback.currentGear!==1&&routePlayback.currentGear!==-1/,
+  'unknown playback gear must be rejected before transition-boundary analysis');
  const block=source.slice(start,end);
  assert.match(block,/shiftBoundaryIndex/);
  assert.match(block,/index<shiftBoundaryIndex/);
  assert.match(block,/const gear=routePlayback\.currentGear/);
  assert.match(block,/nextGearTransition&&nextGearTransition.invalid/);
- assert.match(block,/routePlayback.currentGear!==1&&routePlayback.currentGear!==-1/);
  assert.match(block,/const controlState=plannedRoute\[index\]/);
  assert.match(block,/controlState\.gear!==routePlayback\.currentGear/);
  assert.match(block,/controlState\.steerKnown===false/);
