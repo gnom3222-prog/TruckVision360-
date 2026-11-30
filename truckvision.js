@@ -3703,7 +3703,9 @@ function validateGateMeasurementProvenance(provenance){
     provenance.source!=='browser-camera'||provenance.method!=='planar-homography-four-corner-reference'||
     !Number.isFinite(Date.parse(provenance.recordedAt)))return false;
  const recordedAt=Date.parse(provenance.recordedAt);
- const camera=provenance.camera,reference=provenance.reference;
+ const camera=provenance.camera,reference=provenance.reference,coplanarity=provenance.coplanarity;
+ if(!coplanarity||coplanarity.confirmed!==true||coplanarity.source!=='operator-checkbox'||
+    coplanarity.referenceAndTargetSamePlane!==true||coplanarity.visionVerified!==false)return false;
  if(!camera||camera.requestedFacingMode!=='environment'||
     (camera.reportedFacingMode&&camera.reportedFacingMode!=='environment')||
     !Number.isFinite(camera.videoWidth)||camera.videoWidth<=0||
@@ -3715,7 +3717,7 @@ function validateGateMeasurementProvenance(provenance){
  let previousFrameId=0,previousVideoTime=-Infinity,previousCapturedAt=-Infinity;
  for(const sample of provenance.samples){
   const capturedAt=sample&&Date.parse(sample.capturedAt);
-  if(!sample||!Number.isInteger(sample.frameId)||sample.frameId<=previousFrameId||
+  if(!sample||sample.coplanarityConfirmed!==true||!Number.isInteger(sample.frameId)||sample.frameId<=previousFrameId||
      !Number.isFinite(capturedAt)||capturedAt<=previousCapturedAt||
      !Number.isFinite(sample.videoTimeSeconds)||sample.videoTimeSeconds<=previousVideoTime+0.005||
      ![sample.frameWidth,sample.frameHeight,sample.width,sample.height,sample.sigmaWidth,sample.sigmaHeight].every(Number.isFinite)||
@@ -3944,7 +3946,9 @@ function validateCameraObstacleMeasurementProvenance(provenance,measurement,anch
     provenance.source!=='browser-camera'||provenance.method!=='planar-homography-four-corner-reference'||
     !Number.isFinite(Date.parse(provenance.recordedAt)))return false;
  const recordedAt=Date.parse(provenance.recordedAt);
- const camera=provenance.camera,reference=provenance.reference;
+ const camera=provenance.camera,reference=provenance.reference,coplanarity=provenance.coplanarity;
+ if(!coplanarity||coplanarity.confirmed!==true||coplanarity.source!=='operator-checkbox'||
+    coplanarity.referenceAndTargetSamePlane!==true||coplanarity.visionVerified!==false)return false;
  if(!camera||camera.requestedFacingMode!=='environment'||
     (camera.reportedFacingMode&&camera.reportedFacingMode!=='environment')||
     !Number.isFinite(camera.videoWidth)||camera.videoWidth<=0||
@@ -3965,7 +3969,7 @@ function validateCameraObstacleMeasurementProvenance(provenance,measurement,anch
  let previousFrameId=0,previousVideoTime=-Infinity,previousCapturedAt=-Infinity;
  for(const sample of provenance.samples){
   const capturedAt=sample&&Date.parse(sample.capturedAt);
-  if(!sample||!Number.isInteger(sample.frameId)||sample.frameId<=previousFrameId||
+  if(!sample||sample.coplanarityConfirmed!==true||!Number.isInteger(sample.frameId)||sample.frameId<=previousFrameId||
      !Number.isFinite(capturedAt)||capturedAt<=previousCapturedAt||
      !Number.isFinite(sample.videoTimeSeconds)||sample.videoTimeSeconds<=previousVideoTime+0.005||
      ![sample.frameWidth,sample.frameHeight,sample.referenceWidth,sample.referenceHeight,
