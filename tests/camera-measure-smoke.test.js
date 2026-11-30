@@ -398,7 +398,10 @@ test('camera-measured obstacle is registered only after three distinct frames an
  assert.equal(registration.verticalMeasurement.confirmed,true);
  assert.equal(registration.provenance.coplanarity.confirmed,true);
  assert.equal(registration.provenance.coplanarity.visionVerified,false);
- assert.ok(registration.provenance.samples.every(sample=>sample.coplanarityConfirmed===true));
+ assert.equal(registration.provenance.schemaVersion,3);
+ assert.equal(registration.provenance.independentMeasurementVerification.confirmed,true);
+ assert.equal(registration.provenance.independentMeasurementVerification.method,'tape-or-laser-cross-check');
+ assert.ok(registration.provenance.samples.every(sample=>sample.coplanarityConfirmed===true&&sample.independentMeasurementConfirmed===true));
  assert.match(camera.elements.cameraStatus.textContent,/Высота 2.50 м введена вручную/);
  await camera.fire('cameraClearObstacles','click');
  assert.equal(camera.clearCalls,1);
@@ -798,7 +801,10 @@ test('camera gate is registered only after three independent frames within opera
  assert.equal(camera.appliedRegistrations[0].repeatability.count,3);
  assert.equal(camera.appliedRegistrations[0].measurementProvenance.coplanarity.confirmed,true);
  assert.equal(camera.appliedRegistrations[0].measurementProvenance.coplanarity.visionVerified,false);
- assert.ok(camera.appliedRegistrations[0].measurementProvenance.samples.every(sample=>sample.coplanarityConfirmed===true));
+ assert.equal(camera.appliedRegistrations[0].measurementProvenance.schemaVersion,3);
+ assert.equal(camera.appliedRegistrations[0].measurementProvenance.independentMeasurementVerification.confirmed,true);
+ assert.equal(camera.appliedRegistrations[0].measurementProvenance.independentMeasurementVerification.method,'tape-or-laser-cross-check');
+ assert.ok(camera.appliedRegistrations[0].measurementProvenance.samples.every(sample=>sample.coplanarityConfirmed===true&&sample.independentMeasurementConfirmed===true));
  assert.match(camera.elements.cameraRepeatabilityStatus.textContent,/Допуск повторяемости выполнен/);
  camera.fire('cameraStop','click');
 });
@@ -1207,6 +1213,9 @@ test('camera UI clearly states coplanarity is an operator assertion and not visi
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
  assert.match(html,/это только заявление оператора/);
  assert.match(html,/не проверяет копланарность автоматически/);
+ assert.match(html,/cameraGateIndependentCheckConfirmed/);
+ assert.match(html,/cameraObstacleIndependentCheckConfirmed/);
+ assert.match(html,/сверены отдельно рулеткой или лазерным дальномером/);
  assert.match(html,/лазерным дальномером/);
  assert.match(html,/id="cameraGateCoplanarConfirmed"/);
  assert.match(html,/id="cameraObstacleCoplanarConfirmed"/);
