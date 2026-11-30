@@ -1323,3 +1323,28 @@ PWA v269 — проверка отсутствующей геометрии
 - [ ] На реальном iPhone проверить читаемость предупреждения в портретной и альбомной ориентации; физическое испытание автопоезда проводить только на закрытой площадке с наблюдающим водителем.
 
 Критерий приёмки: автоматические тесты подтверждают математическую верхнюю оценку для постоянного управления на каждом сегменте и отказ от неё при неполных данных. Это граница внутри кинематической модели, а не сертифицированный предел угла сочленения; численная ошибка интегрирования и реальные динамические эффекты отдельно не ограничены.
+
+
+## Camera measurement independent cross-check — v272
+
+- [ ] Before measuring a gate, independently check its width and height with a tape or laser distance meter; enable the gate cross-check checkbox for the complete three-frame series.
+- [ ] Before measuring an obstacle footprint, independently check width and depth with a tape or laser distance meter; enable the obstacle cross-check checkbox for the complete three-frame series.
+- [ ] Confirm that omitting either cross-check checkbox blocks capture/registration without changing the map.
+- [ ] Confirm that all three provenance samples record the cross-check assertion and that provenance schema version is 3.
+- [ ] Clear each repeatability series and confirm the corresponding cross-check checkbox resets.
+- [ ] Complete a new series and confirm the checkbox resets after successful registration.
+- [ ] Treat the checkbox as an operator attestation, not as an automated comparison: record the tape/laser values separately and compare them manually with the displayed camera dimensions.
+- [ ] Do not interpret the cross-check as optical calibration. Lens identity, distortion, rolling shutter, stabilization crop and camera intrinsics remain unverified/uncompensated.
+
+Automated tests validate the workflow and provenance fields only. They do not prove that a real tape/laser check occurred or that the camera result is physically accurate.
+
+
+## Camera measurement series fail-closed check — v273
+
+- [ ] Keep the gate independent tape/laser checkbox checked while capturing all three frames; use the calibration reset between frames and confirm the series attestation remains active.
+- [ ] Repeat for an obstacle footprint with its own width/depth tape or laser cross-check.
+- [ ] In a controlled test only, clear the independent-check checkbox after starting a frozen frame but before completing its four selected points; confirm the three-frame registration is rejected and no gate or obstacle is added.
+- [ ] Confirm the warning says the series must be cleared and all three frames repeated; clear the series and verify the checkbox resets.
+- [ ] Verify Service Worker cache `truckvision360-v273` and `camera-measure.js?v=20261130-11`; keep `voice.js` unchanged.
+
+Acceptance boundary: this is a per-frame operator attestation gate, not an automatic tape/laser readout or comparison. The browser still does not prove that the external measurement was performed correctly.

@@ -9,7 +9,7 @@ const geometry=require('../camera-geometry.js');
 function bootCamera(options={}){
  const elements={},windowListeners={},documentListeners={};
  const context={clearRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},stroke(){},arc(){},fill(){},fillText(){}};
- const ids=['measureVideo','measureOverlay','cameraStatus','cameraStreamInfo','cameraStart','cameraStop','cameraCalibrate','cameraMeasureGate','cameraReset','cameraReferenceWidth','cameraReferenceHeight','cameraPointSigma','cameraReferenceSigma','gateWidth','gateWidthUncertainty','gateCenterX','gateCenterY','gateHeadingDeg','gatePostWidth','gateDepth','gatePositionUncertainty','gateHeadingUncertaintyDeg','gatePostWidthUncertainty','gateDepthUncertainty','gateLintelEnabled','gateLintelAlignmentConfirmed','gateLintelFloorUncertainty','gateLintelThickness','gateLintelThicknessUncertainty','gateLintelSpan','gateLintelSpanUncertainty','gateLintelDepth','gateLintelDepthUncertainty','gateResult','cameraMeasureObstacle','cameraClearObstacles','cameraObstacleName','cameraObstacleX','cameraObstacleY','cameraObstacleHeading','cameraObstaclePositionUncertaintyX','cameraObstaclePositionUncertaintyY','cameraObstacleHeadingUncertaintyDeg','cameraObstacleRepeatabilityWidthTolerance','cameraObstacleRepeatabilityDepthTolerance','cameraObstacleRepeatabilityStatus','cameraClearObstacleRepeats','cameraObstacleHeight','cameraObstacleHeightUncertainty','cameraObstacleBaseDatumUncertainty','cameraObstacleVerticalDatumConfirmed','cameraGateCoplanarConfirmed','cameraObstacleCoplanarConfirmed','cameraRepeatabilityWidthTolerance','cameraRepeatabilityHeightTolerance','cameraRepeatabilityStatus','cameraClearGateRepeats'];
+ const ids=['measureVideo','measureOverlay','cameraStatus','cameraStreamInfo','cameraStart','cameraStop','cameraCalibrate','cameraMeasureGate','cameraReset','cameraReferenceWidth','cameraReferenceHeight','cameraPointSigma','cameraReferenceSigma','gateWidth','gateWidthUncertainty','gateCenterX','gateCenterY','gateHeadingDeg','gatePostWidth','gateDepth','gatePositionUncertainty','gateHeadingUncertaintyDeg','gatePostWidthUncertainty','gateDepthUncertainty','gateLintelEnabled','gateLintelAlignmentConfirmed','gateLintelFloorUncertainty','gateLintelThickness','gateLintelThicknessUncertainty','gateLintelSpan','gateLintelSpanUncertainty','gateLintelDepth','gateLintelDepthUncertainty','gateResult','cameraMeasureObstacle','cameraClearObstacles','cameraObstacleName','cameraObstacleX','cameraObstacleY','cameraObstacleHeading','cameraObstaclePositionUncertaintyX','cameraObstaclePositionUncertaintyY','cameraObstacleHeadingUncertaintyDeg','cameraObstacleRepeatabilityWidthTolerance','cameraObstacleRepeatabilityDepthTolerance','cameraObstacleRepeatabilityStatus','cameraClearObstacleRepeats','cameraObstacleHeight','cameraObstacleHeightUncertainty','cameraObstacleBaseDatumUncertainty','cameraObstacleVerticalDatumConfirmed','cameraGateCoplanarConfirmed','cameraObstacleCoplanarConfirmed','cameraGateIndependentCheckConfirmed','cameraObstacleIndependentCheckConfirmed','cameraRepeatabilityWidthTolerance','cameraRepeatabilityHeightTolerance','cameraRepeatabilityStatus','cameraClearGateRepeats'];
  for(const id of ids){
   elements[id]={
    id,value:({
@@ -74,6 +74,10 @@ function bootCamera(options={}){
   if(type==='click'&&options.coplanarityConfirmed!==false){
    if(id==='cameraMeasureGate')elements.cameraGateCoplanarConfirmed.checked=true;
    if(id==='cameraMeasureObstacle')elements.cameraObstacleCoplanarConfirmed.checked=true;
+  }
+  if(type==='click'&&options.independentVerificationConfirmed!==false){
+   if(id==='cameraMeasureGate')elements.cameraGateIndependentCheckConfirmed.checked=true;
+   if(id==='cameraMeasureObstacle')elements.cameraObstacleIndependentCheckConfirmed.checked=true;
   }
   return elements[id].listeners[type][0](event);
  };
@@ -394,8 +398,12 @@ test('camera-measured obstacle is registered only after three distinct frames an
  assert.equal(registration.verticalMeasurement.confirmed,true);
  assert.equal(registration.provenance.coplanarity.confirmed,true);
  assert.equal(registration.provenance.coplanarity.visionVerified,false);
- assert.ok(registration.provenance.samples.every(sample=>sample.coplanarityConfirmed===true));
+ assert.equal(registration.provenance.schemaVersion,3);
+ assert.equal(registration.provenance.independentMeasurementVerification.confirmed,true);
+ assert.equal(registration.provenance.independentMeasurementVerification.method,'tape-or-laser-cross-check');
+ assert.ok(registration.provenance.samples.every(sample=>sample.coplanarityConfirmed===true&&sample.independentMeasurementConfirmed===true));
  assert.match(camera.elements.cameraStatus.textContent,/Высота 2.50 м введена вручную/);
+ assert.equal(camera.elements.cameraObstacleIndependentCheckConfirmed.checked,false,'successful obstacle registration must consume the series-level cross-check');
  await camera.fire('cameraClearObstacles','click');
  assert.equal(camera.clearCalls,1);
  assert.match(camera.elements.cameraStatus.textContent,/препятствия удалены с карты/);
@@ -794,8 +802,12 @@ test('camera gate is registered only after three independent frames within opera
  assert.equal(camera.appliedRegistrations[0].repeatability.count,3);
  assert.equal(camera.appliedRegistrations[0].measurementProvenance.coplanarity.confirmed,true);
  assert.equal(camera.appliedRegistrations[0].measurementProvenance.coplanarity.visionVerified,false);
- assert.ok(camera.appliedRegistrations[0].measurementProvenance.samples.every(sample=>sample.coplanarityConfirmed===true));
+ assert.equal(camera.appliedRegistrations[0].measurementProvenance.schemaVersion,3);
+ assert.equal(camera.appliedRegistrations[0].measurementProvenance.independentMeasurementVerification.confirmed,true);
+ assert.equal(camera.appliedRegistrations[0].measurementProvenance.independentMeasurementVerification.method,'tape-or-laser-cross-check');
+ assert.ok(camera.appliedRegistrations[0].measurementProvenance.samples.every(sample=>sample.coplanarityConfirmed===true&&sample.independentMeasurementConfirmed===true));
  assert.match(camera.elements.cameraRepeatabilityStatus.textContent,/Допуск повторяемости выполнен/);
+ assert.equal(camera.elements.cameraGateIndependentCheckConfirmed.checked,false,'successful gate registration must consume the series-level cross-check');
  camera.fire('cameraStop','click');
 });
 
@@ -1168,10 +1180,79 @@ test('camera gate repeatability series cannot mix manually entered map poses',as
  camera.fire('cameraStop','click');
 });
 
+
+test('camera gate and obstacle measurement require an explicit tape or laser cross-check',async()=>{
+ const gate=bootCamera({independentVerificationConfirmed:false});
+ await gate.fire('cameraStart','click');
+ await gate.fire('cameraCalibrate','click');
+ await gate.tap(referenceFramePoints);
+ await gate.fire('cameraMeasureGate','click');
+ assert.match(gate.elements.cameraStatus.textContent,/сверены рулеткой или лазерным дальномером/);
+ assert.equal(gate.appliedRegistrations.length,0);
+ gate.fire('cameraStop','click');
+
+ const obstacle=bootCamera({independentVerificationConfirmed:false});
+ await obstacle.fire('cameraStart','click');
+ await obstacle.fire('cameraCalibrate','click');
+ await obstacle.tap(referenceFramePoints);
+ await obstacle.fire('cameraMeasureObstacle','click');
+ assert.match(obstacle.elements.cameraStatus.textContent,/сверены рулеткой или лазерным дальномером/);
+ assert.equal(obstacle.obstacleRegistrations.length,0);
+ obstacle.fire('cameraStop','click');
+});
+
+test('camera gate registration rejects a three-frame series when one frame lacks the independent cross-check',async()=>{
+ const camera=bootCamera();
+ await camera.fire('cameraStart','click');
+ const gatePoints=[{x:150,y:150},{x:450,y:150},{x:450,y:250},{x:150,y:250}];
+ for(const [index,time] of [0.1,0.2,0.3].entries()){
+  if(index)camera.fire('cameraReset','click');
+  camera.setVideoTime(time);
+  await camera.fire('cameraCalibrate','click');
+  await camera.tap(referenceFramePoints);
+  await camera.fire('cameraMeasureGate','click');
+  if(index===1)camera.elements.cameraGateIndependentCheckConfirmed.checked=false;
+  await camera.tap(gatePoints);
+ }
+ assert.equal(camera.appliedRegistrations.length,0);
+ assert.match(camera.elements.cameraStatus.textContent,/Независимая проверка ширины и высоты отсутствует хотя бы в одном кадре/);
+ camera.fire('cameraStop','click');
+});
+
+test('camera obstacle registration rejects a three-frame series when one frame lacks the independent cross-check',async()=>{
+ const camera=bootCamera();
+ await camera.fire('cameraStart','click');
+ for(const [index,time] of [0.1,0.2,0.3].entries()){
+  if(index)camera.fire('cameraReset','click');
+  camera.setVideoTime(time);
+  await camera.fire('cameraCalibrate','click');
+  await camera.tap(referenceFramePoints);
+  await camera.fire('cameraMeasureObstacle','click');
+  if(index===1)camera.elements.cameraObstacleIndependentCheckConfirmed.checked=false;
+  await camera.tap(defaultObstaclePoints);
+ }
+ assert.equal(camera.obstacleRegistrations.length,0);
+ assert.match(camera.elements.cameraObstacleRepeatabilityStatus.textContent,/Независимая проверка ширины и глубины отсутствует хотя бы в одном кадре/);
+ camera.fire('cameraStop','click');
+});
+
+test('clearing a camera measurement repeatability series resets the independent cross-check confirmation',()=>{
+ const camera=bootCamera();
+ camera.elements.cameraGateIndependentCheckConfirmed.checked=true;
+ camera.elements.cameraObstacleIndependentCheckConfirmed.checked=true;
+ camera.fire('cameraClearGateRepeats','click');
+ camera.fire('cameraClearObstacleRepeats','click');
+ assert.equal(camera.elements.cameraGateIndependentCheckConfirmed.checked,false);
+ assert.equal(camera.elements.cameraObstacleIndependentCheckConfirmed.checked,false);
+});
+
 test('camera UI clearly states coplanarity is an operator assertion and not vision verified',()=>{
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
  assert.match(html,/это только заявление оператора/);
  assert.match(html,/не проверяет копланарность автоматически/);
+ assert.match(html,/cameraGateIndependentCheckConfirmed/);
+ assert.match(html,/cameraObstacleIndependentCheckConfirmed/);
+ assert.match(html,/сверены отдельно рулеткой или лазерным дальномером/);
  assert.match(html,/лазерным дальномером/);
  assert.match(html,/id="cameraGateCoplanarConfirmed"/);
  assert.match(html,/id="cameraObstacleCoplanarConfirmed"/);

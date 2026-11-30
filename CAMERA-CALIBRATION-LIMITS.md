@@ -60,8 +60,26 @@ The browser-camera provenance now records the following fixed limitations for ev
 
 The measurement UI explicitly warns that the primary 1× lens is not confirmed, advises avoiding the 0.5× ultra-wide view, and requires independent tape/laser verification. This is an operator warning, not automatic lens detection. Do not infer a 1× lens from the reported environment facing mode.
 
-Gate and obstacle provenance validators require schema version 2 and these exact limitation fields. They also reject raw deviceId/deviceLabel properties; only a boolean indicating whether a label existed is retained. Older schema-version-1 records are not accepted for new registration because they do not contain the explicit optics limitation metadata.
+The prior schema-v2 validators required these exact limitation fields and rejected raw deviceId/deviceLabel properties; only a boolean indicating whether a label existed was retained. Schema v2 is superseded by schema v3 below and is no longer accepted for new registration. Schema-version-1 records also remain unsupported because they do not contain the explicit optics limitation metadata.
 
 These fields describe known omissions; they do not add lens distortion, rolling shutter, autofocus breathing, electronic stabilization crop, or intrinsics error to the numerical uncertainty envelope. The existing 1σ/±2σ screening remains incomplete with respect to those systematic effects.
 
 PWA v271 uses camera-measure.js?v=20261130-9, truckvision.js?v=20261130-38 and Service Worker cache truckvision360-v271. No real iPhone Safari calibration or physical measurement is implied by automated tests.
+
+
+## Camera provenance schema v3 — independent dimension cross-check
+
+Every camera gate and obstacle series now requires an explicit operator checkbox confirming that the measured dimensions were independently checked with a tape measure or laser distance meter. The confirmation must remain checked throughout all three distinct frames. Each sample records `independentMeasurementConfirmed: true`; the provenance summary records `independentMeasurementVerification` with source `operator-checkbox`, method `tape-or-laser-cross-check`, and `visionVerified: false`.
+
+The checkbox is an operator attestation only. The app does not read the tape/laser, compare its value with the camera result, or prove that the independent measurement was performed correctly. It is a fail-closed workflow gate that makes the required external check explicit; it does not turn the camera estimate into a calibrated measurement. Clearing the repeatability series or successfully registering a result resets the checkbox, so a later series needs a new confirmation.
+
+Both gate and obstacle validators require provenance schema version 3, the independent-verification object, and confirmation on all three samples. Schema v2 records are not accepted for new registration because they do not include this independent-check attestation.
+
+PWA v273 uses `camera-measure.js?v=20261130-11`, `truckvision.js?v=20261130-39`, and Service Worker cache `truckvision360-v273`. The camera module now rejects a completed three-frame gate or obstacle series if any individual sample lacks the independent tape/laser attestation; the main-app provenance validator independently checks both the series summary and every sample. No physical iPhone calibration, tape/laser comparison, or real-device Safari test is implied by automated tests.
+
+
+## Per-frame independent cross-check enforcement — v273
+
+The camera module performs a local fail-closed check immediately before gate or obstacle registration. All three recorded samples must have `independentMeasurementConfirmed === true`; otherwise no registration callback is invoked, the series is marked complete/invalid, and the operator must clear it and repeat all three captures. This complements (rather than replaces) the main application's schema-v3 provenance validation.
+
+The checkbox remains an operator attestation. The app does not read the tape/laser or compare its value with the camera estimate. The test harness verifies rejection when one frozen frame is recorded without the attestation; it does not prove the physical measurement was performed correctly.
