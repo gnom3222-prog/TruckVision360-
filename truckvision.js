@@ -1307,7 +1307,9 @@ window.TruckVisionGetClearanceDiagnostics=()=>({
   obstacleCount:sceneObstacles().filter(obstacle=>Number.isFinite(obstacle.zMin)&&Number.isFinite(obstacle.zMax)).length,
   manualObstacleCount:(cfg.verticalObstacles||[]).length,
   configuredProfileClasses:Object.keys(cfg.vehicleVerticalProfiles||{}),
-  suspensionTravelStatus:physics.suspensionTravelStatus(cfg)
+  suspensionTravelStatus:physics.suspensionTravelStatus(cfg),
+  cabMountVerticalTravelConfigured:!!cfg.cabMountVerticalTravel,
+  mirrorVerticalDeflectionConfigured:!!cfg.mirrorVerticalDeflection
  },
  cameraObstacles:cameraObstacles.map(obstacle=>({
   name:obstacle.name,
@@ -1891,6 +1893,13 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
    reasons.push('вертикальное разделение отключено: нет откалиброванной плоскости дороги; препятствия остаются горизонтальными 2D-оболочками');
   }else if(wheelClearance?.roadSurfaceStatus==='configured-planar-surface-with-bounds'){
    reasons.push('учтена заданная плоскость дороги с указанными границами неопределённости; локальные неровности вне этого диапазона не моделируются');
+  }
+  const verticalProfiles=cfg.vehicleVerticalProfiles||{};
+  if(verticalProfiles['tractor-cab']&&(!cfg.suspensionTravel||!cfg.cabMountVerticalTravel)){
+   reasons.push('вертикальный зазор кабины не подтверждён: требуется измеренный ход подвески шасси и отдельный интервал вертикального перемещения крепления кабины; используется только горизонтальная нижняя оценка');
+  }
+  if(cfg.mirrorOutboard>0&&verticalProfiles.mirror&&(!cfg.suspensionTravel||!cfg.cabMountVerticalTravel||!cfg.mirrorVerticalDeflection)){
+   reasons.push('вертикальный зазор зеркал не подтверждён: требуются ход подвески шасси, ход крепления кабины и отдельные интервалы податливости левого/правого зеркал; используется только горизонтальная нижняя оценка');
   }
  }
  if(reverseDistance>0)reasons.push('задний ход: '+reverseSegments+' участков, '+reverseDistance.toFixed(1)+' м');
