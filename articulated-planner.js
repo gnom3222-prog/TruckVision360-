@@ -3416,10 +3416,21 @@ function analyzeInitialPoseUncertainty(states,obstacles,params,uncertainty,integ
   if(!state||![state.x,state.y,state.psi,state.psiT].every(Number.isFinite)){
    throw new Error('Route state '+index+' has invalid pose coordinates.');
   }
-  const gear=index===0?1:(state.gear===undefined?1:state.gear);
-  const steer=index===0?0:(state.steer===undefined?0:state.steer);
-  if(gear!==1&&gear!==-1)throw new Error('Route state '+index+' has invalid gear.');
-  if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2)throw new Error('Route state '+index+' has invalid steering.');
+  const gearKnown=state.gearKnown!==false&&(state.gear===1||state.gear===-1);
+  const steerKnown=state.steerKnown!==false&&Number.isFinite(state.steer)&&Math.abs(state.steer)<Math.PI/2;
+  if(index===0){
+   if(state.gearKnown!==false&&state.gear!==undefined&&state.gear!==null&&!gearKnown){
+    throw new Error('Initial route state has an invalid confirmed gear.');
+   }
+   if(state.steerKnown!==false&&state.steer!==undefined&&state.steer!==null&&!steerKnown){
+    throw new Error('Initial route state has an invalid confirmed steering angle.');
+   }
+  }else{
+   if(!gearKnown)throw new Error('Moving route state '+index+' has unknown or invalid gear.');
+   if(!steerKnown)throw new Error('Moving route state '+index+' has unknown or invalid steering.');
+  }
+  const gear=gearKnown?state.gear:null;
+  const steer=steerKnown?state.steer:null;
   const stepDistance=state.stepDistance;
   if(index===0){
    if(stepDistance!==0)throw new Error('Initial route state must declare stepDistance 0.');
@@ -3428,7 +3439,7 @@ function analyzeInitialPoseUncertainty(states,obstacles,params,uncertainty,integ
    const chord=Math.hypot(state.x-states[index-1].x,state.y-states[index-1].y);
    if(chord>stepDistance+1e-6)throw new Error('Route state '+index+' chord exceeds stepDistance.');
   }
-  return {state,gear,steer,stepDistance};
+  return {state,gear,steer,gearKnown,steerKnown,stepDistance};
  };
  let controls;
  try{controls=Array.from(states,readState);}
@@ -3463,9 +3474,12 @@ function analyzeInitialPoseUncertainty(states,obstacles,params,uncertainty,integ
    psi:norm(start.psi+spsi*headingBounds[2]),
    psiT:norm(start.psiT+spsiT*headingBounds[3])
   };
+  const initialControl=controls[0];
   const replayed=[{
    x:q.x,y:q.y,psi:q.psi,psiT:q.psiT,
-   gear:1,steer:0,stepDistance:0
+   gear:initialControl.gear,steer:initialControl.steer,
+   gearKnown:initialControl.gearKnown,steerKnown:initialControl.steerKnown,
+   stepDistance:0
   }];
   try{
    for(let index=1;index<controls.length;index++){
@@ -3480,7 +3494,7 @@ function analyzeInitialPoseUncertainty(states,obstacles,params,uncertainty,integ
      throw new Error('Replayed chord exceeds the declared integration distance at state '+index+'.');
     }
     q={x:next.x,y:next.y,psi:norm(next.psi),psiT:norm(next.psiT)};
-    replayed.push({...q,gear:control.gear,steer:control.steer,stepDistance:control.stepDistance});
+    replayed.push({...q,gear:control.gear,steer:control.steer,gearKnown:true,steerKnown:true,stepDistance:control.stepDistance});
    }
   }catch(error){
    return {
@@ -3535,6 +3549,11 @@ function analyzeInitialPoseUncertainty(states,obstacles,params,uncertainty,integ
   else if(fixedControlAction!==actionSignature)fixedControlActionStable=false;
   const summary={
    name:scenario.name,signs:scenario.signs,
+   initialGearKnown:initialControl.gearKnown,
+   initialSteeringKnown:initialControl.steerKnown,
+   wheelInitialSteeringOrientationUnknown:wheelClearance?.initialSteeringOrientationUnknown??null,
+   segmentsWithInitialGearSelection:wheelClearance?.segmentsWithInitialGearSelection??null,
+   segmentsWithInitialSteeringSelection:wheelClearance?.segmentsWithInitialSteeringSelection??null,
    minimumBodyClearanceLowerBound:bodyLowerBound,
    minimumWheelClearanceLowerBound:wheelClearance?wheelLowerBound:null,
    minimumClearanceLowerBound:combinedLowerBound,
