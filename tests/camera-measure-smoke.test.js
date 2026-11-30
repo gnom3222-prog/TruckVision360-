@@ -1201,6 +1201,24 @@ test('camera gate and obstacle measurement require an explicit tape or laser cro
  obstacle.fire('cameraStop','click');
 });
 
+test('camera gate registration rejects a three-frame series when one frame lacks the independent cross-check',async()=>{
+ const camera=bootCamera();
+ await camera.fire('cameraStart','click');
+ const gatePoints=[{x:150,y:150},{x:450,y:150},{x:450,y:250},{x:150,y:250}];
+ for(const [index,time] of [0.1,0.2,0.3].entries()){
+  if(index)camera.fire('cameraReset','click');
+  camera.setVideoTime(time);
+  await camera.fire('cameraCalibrate','click');
+  await camera.tap(referenceFramePoints);
+  await camera.fire('cameraMeasureGate','click');
+  if(index===1)camera.elements.cameraGateIndependentCheckConfirmed.checked=false;
+  await camera.tap(gatePoints);
+ }
+ assert.equal(camera.appliedRegistrations.length,0);
+ assert.match(camera.elements.cameraStatus.textContent,/Привязка ворот не прошла проверку/);
+ camera.fire('cameraStop','click');
+});
+
 test('clearing a camera measurement repeatability series resets the independent cross-check confirmation',()=>{
  const camera=bootCamera();
  camera.elements.cameraGateIndependentCheckConfirmed.checked=true;
