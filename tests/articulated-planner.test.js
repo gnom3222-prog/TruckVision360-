@@ -358,7 +358,7 @@ test('gate helper rejects incomplete or physically inconsistent lintel measureme
  }}),/вертикальные или горизонтальные границы/);
 });
 
-test('vertical gate lintel clearance separates a measured low cab and reports overlap for a taller cab',()=>{
+test('vertical gate lintel clearance uses chassis and independent cab-mount travel bounds',()=>{
  const q={x:0,y:0,psi:0,psiT:0};
  const baseProfiles={
   'tractor-body':{zMin:0,zMax:3.5,uncertaintyMargin:0.02},
@@ -367,6 +367,20 @@ test('vertical gate lintel clearance separates a measured low cab and reports ov
   'mirror':{zMin:0,zMax:3.5,uncertaintyMargin:0.02},
   'tractor-wheel':{zMin:0,zMax:1,uncertaintyMargin:0.02},
   'trailer-wheel':{zMin:0,zMax:1,uncertaintyMargin:0.02}
+ };
+ const axle=()=>({left:{compression:0.03,rebound:0.04,uncertainty:0.005},right:{compression:0.03,rebound:0.04,uncertainty:0.005}});
+ const suspensionTravel={
+  tractor:{front:axle(),rear:axle()},
+  trailer:{axle1:axle(),axle2:axle(),axle3:axle()}
+ };
+ const calibratedGeometry={
+  ...params,wheelbaseUncertainty:0.02,
+  tractorFrontTrack:2.05,tractorFrontTrackUncertainty:0.02,
+  tractorRearTrack:2.05,tractorRearTrackUncertainty:0.02,
+  trailerAxleSpacing:1.3,trailerAxleSpacingUncertainty:0.02,
+  trailerTrack:2.11,trailerTrackUncertainty:0.02,
+  suspensionTravel,
+  cabMountVerticalTravel:{min:-0.01,max:0.01,uncertainty:0.005}
  };
  const gate=planner.createGateObstacles({widthUncertainty:0.001,positionUncertainty:0.001,headingUncertaintyDeg:0.001,
   postWidthUncertainty:0.01,
@@ -379,7 +393,7 @@ test('vertical gate lintel clearance separates a measured low cab and reports ov
   }
  });
  const separated=planner.createClearanceChecker([gate[2]],{
-  ...params,roadSurface:flatRoadSurface,vehicleVerticalProfiles:baseProfiles
+  ...calibratedGeometry,roadSurface:flatRoadSurface,vehicleVerticalProfiles:baseProfiles
  })(q);
  const cabSeparated=separated.perPart.find(item=>item.vehiclePart==='кабина');
  assert.ok(cabSeparated);
@@ -392,12 +406,45 @@ test('vertical gate lintel clearance separates a measured low cab and reports ov
   'tractor-cab':{zMin:0,zMax:4.0,uncertaintyMargin:0.02}
  };
  const overlap=planner.createClearanceChecker([gate[2]],{
-  ...params,roadSurface:flatRoadSurface,vehicleVerticalProfiles:overlapProfiles
+  ...calibratedGeometry,roadSurface:flatRoadSurface,vehicleVerticalProfiles:overlapProfiles
  })(q);
  const cabOverlap=overlap.perPart.find(item=>item.vehiclePart==='кабина');
  assert.ok(cabOverlap);
  assert.equal(cabOverlap.verticalStatus,'vertical-overlap');
  assert.equal(cabOverlap.distance,0);
+});
+
+test('gate lintel never claims vertical separation for a cab with unmeasured independent mount travel',()=>{
+ const q={x:0,y:0,psi:0,psiT:0};
+ const axle=()=>({left:{compression:0.03,rebound:0.04,uncertainty:0.005},right:{compression:0.03,rebound:0.04,uncertainty:0.005}});
+ const suspensionTravel={tractor:{front:axle(),rear:axle()},trailer:{axle1:axle(),axle2:axle(),axle3:axle()}};
+ const geometry={
+  ...params,wheelbaseUncertainty:0.02,
+  tractorFrontTrack:2.05,tractorFrontTrackUncertainty:0.02,
+  tractorRearTrack:2.05,tractorRearTrackUncertainty:0.02,
+  trailerAxleSpacing:1.3,trailerAxleSpacingUncertainty:0.02,
+  trailerTrack:2.11,trailerTrackUncertainty:0.02,
+  suspensionTravel
+ };
+ const gate=planner.createGateObstacles({widthUncertainty:0.001,positionUncertainty:0.001,headingUncertaintyDeg:0.001,
+  postWidthUncertainty:0.01,depthUncertainty:0.02,
+  centerX:0,centerY:0,clearWidth:8,postWidth:0.2,depth:8,heading:0,
+  lintel:{clearHeight:3.8,clearHeightUncertainty:0.03,floorDatumUncertainty:0.02,
+   thickness:0.25,thicknessUncertainty:0.01,span:8.01,spanUncertainty:0.01,depth:8,depthUncertainty:0.01}
+ });
+ const profiles={
+  'tractor-body':{zMin:0,zMax:3.5,uncertaintyMargin:0.02},
+  'tractor-cab':{zMin:0,zMax:3.5,uncertaintyMargin:0.02},
+  'trailer-body':{zMin:0,zMax:3.5,uncertaintyMargin:0.02}
+ };
+ const result=planner.createClearanceChecker([gate[2]],{
+  ...geometry,roadSurface:flatRoadSurface,vehicleVerticalProfiles:profiles
+ })(q);
+ const cab=result.perPart.find(item=>item.vehiclePart==='кабина');
+ assert.ok(cab);
+ assert.ok(cab.verticalUnverifiedObstacleCount>0);
+ assert.equal(cab.verticalStatus,'vehicle-height-unverified');
+ assert.equal(cab.distance,0);
 });
 
 test('gate lintel never claims vertical separation when vehicle height profiles are missing',()=>{
