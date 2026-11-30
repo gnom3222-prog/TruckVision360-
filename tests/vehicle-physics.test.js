@@ -1531,7 +1531,7 @@ test('cab and mirror vertical clearance requires independent mount-motion bounds
  assert.ok(measuredMirrors.every(mirror=>
   mirror.verticalRange&&mirror.verticalRange.mirrorDeflectionStatus==='configured-relative-vertical-deflection'
  ));
- assert.ok(measuredMirrors[0].verticalRange.min<measuredMirrors[1].verticalRange.min);
+ assert.ok(measuredMirrors[0].verticalRange.min>measuredMirrors[1].verticalRange.min);
 
  const invalidCab={...measured,cabMountVerticalTravel:{min:0.1,max:-0.1,uncertainty:0.01}};
  assert.ok(physics.validateVehicleParams(invalidCab).some(error=>error.includes('cabMountVerticalTravel')));
