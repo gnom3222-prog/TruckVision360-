@@ -3633,7 +3633,11 @@ function updateReadouts(){
    const effectiveClearance=nearestPart.effective;
    cockpitClearance.textContent=Number.isFinite(effectiveClearance)?effectiveClearance.toFixed(2)+' м':'—';
    cockpitClearance.style.color=!showObstacles?'#9bb2c3':assessment.collision||effectiveClearance<=0||effectiveClearance<0.45?'#ff6262':effectiveClearance<1?'#ffc45f':'#42d6a0';
-   if(nearestLabel)nearestLabel.textContent=showObstacles&&Number.isFinite(effectiveClearance)?nearestPart.name+' · '+nearestPart.vehiclePart+' · после допусков':'Проверка препятствий отключена';
+   const steeringOrientationWarning=nearestPart.steeringOrientationStatus==='unknown-circumscribed-envelope'?
+    ' · ориентация передних шин не подтверждена; использована описанная оболочка':'';
+   if(nearestLabel)nearestLabel.textContent=showObstacles&&Number.isFinite(effectiveClearance)?
+    nearestPart.name+' · '+nearestPart.vehiclePart+' · после допусков'+steeringOrientationWarning:
+    'Проверка препятствий отключена'+steeringOrientationWarning;
   }
  }
  const cockpitStatus=$('cockpitStatus');
