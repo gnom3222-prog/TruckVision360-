@@ -131,7 +131,7 @@ test('camera stream diagnostics report browser-provided rear direction and video
  assert.match(info,/1280×720 px/);
  assert.match(info,/30\.0 кадр\/с/);
  assert.match(info,/основной объектив 1×/);
- assert.match(info,/дисторсия объектива и rolling shutter не корректируются/);
+ assert.match(info,/Дисторсия объектива и rolling shutter не корректируются/);
  assert.match(info,/избегайте 0,5×/);
  assert.doesNotMatch(info,/private-device-id|private-group-id/);
  camera.fire('cameraStop','click');
@@ -153,7 +153,7 @@ test('camera diagnostics remain explicit when the browser omits track settings',
  assert.match(camera.elements.cameraStreamInfo.textContent,/направление не возвращено getSettings/);
  assert.match(camera.elements.cameraStreamInfo.textContent,/размер кадра не сообщён/);
  assert.match(camera.elements.cameraStreamInfo.textContent,/основной объектив 1×/);
- assert.match(camera.elements.cameraStreamInfo.textContent,/дисторсия объектива и rolling shutter не корректируются/);
+ assert.match(camera.elements.cameraStreamInfo.textContent,/Дисторсия объектива и rolling shutter не корректируются/);
  assert.match(camera.elements.cameraStreamInfo.textContent,/избегайте 0,5×/);
  camera.fire('cameraStop','click');
 });
