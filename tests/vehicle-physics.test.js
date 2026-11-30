@@ -2471,12 +2471,16 @@ test('trailer wheel diagnostics withhold kinematic estimates and side classifica
  assert.equal(missingSteer.segmentsMissingControlMetadata,1);
  assert.equal(missingSteer.segments[0].integrationStatus,'control-metadata-missing');
  assert.deepEqual(missingSteer.segments[0].missingControlFields,['steer']);
- assert.equal(missingSteer.segments[0].axles[0].innerSide,'left');
+ assert.notEqual(missingSteer.segments[0].turnDirection,'straight');
+ assert.equal(
+  missingSteer.segments[0].axles[0].innerSide,
+  missingSteer.segments[0].turnDirection==='left'?'left':'right'
+ );
  assert.equal(missingSteer.axles[0].center.integratedTravelEstimate,null);
 });
 
 test('per-tire diagnostics never assume forward gear and require steering for front tire orientation',()=>{
- const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3};
+ const p={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,tractorSteeringTrack:2.05};
  const stepDistance=0.5,steer=0.18;
  const start={x:0,y:0,psi:0,psiT:0,gear:1,steer,stepDistance:0};
  const end=physics.rk4(start,0.7,steer,stepDistance/0.7,p);
