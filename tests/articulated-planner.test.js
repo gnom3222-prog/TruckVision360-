@@ -3833,6 +3833,28 @@ test('initial pose uncertainty replay preserves unknown initial gear and steerin
  }
 });
 
+test('initial pose uncertainty rejects unknown gear or steering in moving states',()=>{
+ const base=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:0.05,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0.05}
+ ];
+ const uncertainty={positionX:0.05,positionY:0.05,tractorHeadingDeg:0.5,trailerHeadingDeg:0.5};
+ const missingGear=planner.analyzeInitialPoseUncertainty([
+  base[0],{...base[1],gear:null,gearKnown:false}
+ ],[],params,uncertainty,integrate);
+ assert.equal(missingGear.ok,false);
+ assert.equal(missingGear.status,'invalid-route');
+ assert.equal(missingGear.reason,'invalid-route-state');
+ assert.match(missingGear.error,/unknown or invalid gear/);
+ const missingSteering=planner.analyzeInitialPoseUncertainty([
+  base[0],{...base[1],steer:null,steerKnown:false}
+ ],[],params,uncertainty,integrate);
+ assert.equal(missingSteering.ok,false);
+ assert.equal(missingSteering.status,'invalid-route');
+ assert.equal(missingSteering.reason,'invalid-route-state');
+ assert.match(missingSteering.error,/unknown or invalid steering/);
+});
+
 test('initial pose uncertainty is not assessed when any required positive bound is missing',()=>{
  const states=[
   {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
