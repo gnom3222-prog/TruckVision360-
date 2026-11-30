@@ -474,6 +474,13 @@ if(obstacleReadings.length<3){
  say('Повтор основания препятствия '+obstacleReadings.length+' из 3 сохранён только в текущей серии. Сбросьте калибровку, дождитесь нового кадра и повторите измерение.');
  mode=null;pts=[];draw();return;
 }
+if(!obstacleReadings.every(sample=>sample.independentMeasurementConfirmed===true)){
+ obstacleRepeatabilityComplete=true;
+ const warning='Независимая проверка ширины и глубины отсутствует хотя бы в одном кадре. Препятствие не добавлено; очистите серию и повторите все три кадра.';
+ $('cameraObstacleRepeatabilityStatus').textContent=warning;
+ say(warning);
+ mode=null;pts=[];draw();return;
+}
 const repeatability=geometry.summarizeRepeatability(obstacleReadings,obstacleRepeatabilityTolerances);
 const repeatabilityText=' Повторяемость основания по '+repeatability.count+' отдельным кадрам: средняя ширина '+repeatability.meanWidth.toFixed(3)+' м, диапазон '+repeatability.rangeWidth.toFixed(3)+' м (допуск '+repeatability.widthTolerance.toFixed(3)+' м); средняя глубина '+repeatability.meanHeight.toFixed(3)+' м, диапазон '+repeatability.rangeHeight.toFixed(3)+' м (допуск '+repeatability.heightTolerance.toFixed(3)+' м). Screening-оболочки: ширина ±'+repeatability.widthEnvelopeBound.toFixed(3)+' м, глубина ±'+repeatability.heightEnvelopeBound.toFixed(3)+' м.';
 if(!repeatability.withinTolerance){
@@ -583,7 +590,15 @@ say('Основание добавлено после трёх отдельны�
   say('Повтор '+gateReadings.length+' из 3 сохранён только в текущей серии. Сбросьте калибровку, дождитесь нового кадра и повторите калибровку эталона и ворот.');
   mode=null;pts=[];draw();return;
  }
- const repeatability=geometry.summarizeRepeatability(gateReadings,gateRepeatabilityTolerances);
+ if(!gateReadings.every(sample=>sample.independentMeasurementConfirmed===true)){
+ gateRepeatabilityComplete=true;
+ const warning='Независимая проверка ширины и высоты отсутствует хотя бы в одном кадре. Ворота не добавлены; очистите серию и повторите все три кадра.';
+ $('cameraRepeatabilityStatus').textContent=warning;
+ $('gateResult').textContent=warning;
+ say(warning);
+ mode=null;pts=[];draw();return;
+}
+const repeatability=geometry.summarizeRepeatability(gateReadings,gateRepeatabilityTolerances);
  const repeatabilityText=' Повторяемость по '+repeatability.count+' отдельным кадрам: средняя ширина '+repeatability.meanWidth.toFixed(3)+' м, диапазон '+repeatability.rangeWidth.toFixed(3)+' м, выборочное s '+repeatability.sampleStdDevWidth.toFixed(3)+' м (допуск '+repeatability.widthTolerance.toFixed(3)+' м); средняя высота '+repeatability.meanHeight.toFixed(3)+' м, диапазон '+repeatability.rangeHeight.toFixed(3)+' м, выборочное s '+repeatability.sampleStdDevHeight.toFixed(3)+' м (допуск '+repeatability.heightTolerance.toFixed(3)+' м). Screening-оболочки чувствительности: ширина ±'+repeatability.widthEnvelopeBound.toFixed(3)+' м, высота ±'+repeatability.heightEnvelopeBound.toFixed(3)+' м.';
  $('cameraRepeatabilityStatus').textContent=repeatabilityText+(repeatability.withinTolerance?' Допуск повторяемости выполнен; карта будет обновлена с консервативной оболочкой.':' Разброс превышает операторский допуск. Карта не обновлена; очистите серию и повторите измерения.');
  if(!repeatability.withinTolerance){
