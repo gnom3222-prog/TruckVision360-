@@ -2057,3 +2057,94 @@ test('Ackermann conversion rejects a turn radius that collapses inside half the 
   /Радиус поворота слишком мал/
  );
 });
+
+
+test('bounded suspension envelope contains sampled feasible rigid-plane poses across support-geometry bounds',()=>{
+ let seed=0x51a7c3d9;
+ const random=()=>{
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+  return seed/0x100000000;
+ };
+ const signed=bound=>(random()*2-1)*bound;
+ const point=(compression,rebound,uncertainty)=>({compression,rebound,uncertainty});
+ const axle=(left,right)=>({left,right});
+ const suspensionTravel={
+  tractor:{
+   front:axle(point(0.12,0.16,0.01),point(0.14,0.13,0.008)),
+   rear:axle(point(0.13,0.15,0.009),point(0.11,0.17,0.01))
+  },
+  trailer:{
+   axle1:axle(point(0.14,0.15,0.01),point(0.12,0.16,0.009)),
+   axle2:axle(point(0.13,0.14,0.008),point(0.15,0.13,0.01)),
+   axle3:axle(point(0.12,0.17,0.009),point(0.14,0.14,0.008))
+  }
+ };
+ const p={
+  wheelbase:3.8,wheelbaseUncertainty:0.03,
+  hitchOffset:0.575,hitchOffsetUncertainty:0.02,
+  kingpinAxles:8,kingpinAxlesUncertainty:0.03,
+  trailerLength:13.6,trailerWidth:2.55,
+  trailerAxleSpacing12:1.3,trailerAxleSpacing12Uncertainty:0.03,
+  trailerAxleSpacing23:1.45,trailerAxleSpacing23Uncertainty:0.04,
+  tractorFrontTrack:2.05,tractorFrontTrackUncertainty:0.03,
+  tractorRearTrack:2.04,tractorRearTrackUncertainty:0.025,
+  trailerAxle1Track:2.11,trailerAxle1TrackUncertainty:0.025,
+  trailerAxle2Track:2.10,trailerAxle2TrackUncertainty:0.02,
+  trailerAxle3Track:2.12,trailerAxle3TrackUncertainty:0.03,
+  suspensionTravel
+ };
+ const q={x:4.2,y:-3.1,psi:0.37,psiT:-0.22};
+ assert.deepEqual(physics.validateSuspensionTravel(suspensionTravel,p),[]);
+ for(const vehiclePart of ['tractor','trailer']){
+  const polygon=physics.vehiclePolygons(q,p)[vehiclePart==='tractor'?0:2];
+  const range=physics.suspensionTravelDisplacementRange(polygon,q,p,vehiclePart);
+  assert.equal(range.status,'bounded-rigid-plane-support-envelope');
+  const origin=vehiclePart==='tractor'?q:physics.axlePoint(q,p);
+  const heading=vehiclePart==='tractor'?q.psi:q.psiT;
+  const c=Math.cos(heading),s=Math.sin(heading);
+  for(let sample=0;sample<160;sample++){
+   let supports;
+   let xCenter;
+   if(vehiclePart==='tractor'){
+    const wheelbase=p.wheelbase+signed(p.wheelbaseUncertainty);
+    const frontTrack=p.tractorFrontTrack+signed(p.tractorFrontTrackUncertainty);
+    const rearTrack=p.tractorRearTrack+signed(p.tractorRearTrackUncertainty);
+    supports=[
+     {key:'front',x:wheelbase,track:frontTrack},
+     {key:'rear',x:0,track:rearTrack}
+    ];
+   }else{
+    const spacing12=p.trailerAxleSpacing12+signed(p.trailerAxleSpacing12Uncertainty);
+    const spacing23=p.trailerAxleSpacing23+signed(p.trailerAxleSpacing23Uncertainty);
+    supports=[
+     {key:'axle1',x:spacing12,track:p.trailerAxle1Track+signed(p.trailerAxle1TrackUncertainty)},
+     {key:'axle2',x:0,track:p.trailerAxle2Track+signed(p.trailerAxle2TrackUncertainty)},
+     {key:'axle3',x:-spacing23,track:p.trailerAxle3Track+signed(p.trailerAxle3TrackUncertainty)}
+    ];
+   }
+   xCenter=supports.reduce((sum,support)=>sum+support.x,0)/supports.length;
+   const heave=signed(0.012);
+   const pitch=signed(0.006);
+   const roll=signed(0.012);
+   for(const support of supports){
+    for(const side of ['left','right']){
+     const y=(side==='left'?1:-1)*support.track/2;
+     const displacement=heave+pitch*(support.x-xCenter)+roll*y;
+     const limit=suspensionTravel[vehiclePart][support.key][side];
+     assert.ok(displacement>=-(limit.compression+limit.uncertainty)-1e-12,
+      vehiclePart+' support '+support.key+'.'+side+' sampled below its declared compression interval');
+     assert.ok(displacement<=limit.rebound+limit.uncertainty+1e-12,
+      vehiclePart+' support '+support.key+'.'+side+' sampled above its declared rebound interval');
+    }
+   }
+   for(const worldPoint of polygon){
+    const dx=worldPoint.x-origin.x,dy=worldPoint.y-origin.y;
+    const localX=dx*c+dy*s;
+    const localY=-dx*s+dy*c;
+    const displacement=heave+pitch*(localX-xCenter)+roll*localY;
+    assert.ok(displacement>=range.min-1e-10&&displacement<=range.max+1e-10,
+     vehiclePart+' body-corner displacement escaped the calculated suspension envelope');
+   }
+  }
+ }
+});
