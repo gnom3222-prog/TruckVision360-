@@ -60,7 +60,7 @@ The browser-camera provenance now records the following fixed limitations for ev
 
 The measurement UI explicitly warns that the primary 1× lens is not confirmed, advises avoiding the 0.5× ultra-wide view, and requires independent tape/laser verification. This is an operator warning, not automatic lens detection. Do not infer a 1× lens from the reported environment facing mode.
 
-Gate and obstacle provenance validators require schema version 2 and these exact limitation fields. They also reject raw deviceId/deviceLabel properties; only a boolean indicating whether a label existed is retained. Older schema-version-1 records are not accepted for new registration because they do not contain the explicit optics limitation metadata.
+The prior schema-v2 validators required these exact limitation fields and rejected raw deviceId/deviceLabel properties; only a boolean indicating whether a label existed was retained. Schema v2 is superseded by schema v3 below and is no longer accepted for new registration. Schema-version-1 records also remain unsupported because they do not contain the explicit optics limitation metadata.
 
 These fields describe known omissions; they do not add lens distortion, rolling shutter, autofocus breathing, electronic stabilization crop, or intrinsics error to the numerical uncertainty envelope. The existing 1σ/±2σ screening remains incomplete with respect to those systematic effects.
 
