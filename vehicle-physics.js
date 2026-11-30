@@ -1508,7 +1508,7 @@
   const longitudinal=params.mirrorLongitudinal??3.0;
   const length=params.mirrorLength??0.8;
   const uncertainty=Number.isFinite(params.footprintUncertainty)?params.footprintUncertainty:0;
-  const cabCenter=localPoint(q,q.psi,cabOffset);
+  const cabMountReference=localPoint(q,q.psi,cabOffset);
   return [1,-1].map((side,index)=>{
    const center=localPoint(q,q.psi,longitudinal,side*(cabWidth/2+outboard/2));
    let polygon=bodyCorners(center,q.psi,length/2+uncertainty,-length/2-uncertainty,outboard+2*uncertainty);
@@ -1523,7 +1523,7 @@
     horizontalMotionModel=mirrorEnvelope.model;
    }
    if(params.cabMountHorizontalMotion){
-    const cabEnvelope=horizontalMotionEnvelope(polygon,cabCenter,q.psi,params.cabMountHorizontalMotion,'cabMountHorizontalMotion');
+    const cabEnvelope=horizontalMotionEnvelope(polygon,cabMountReference,q.psi,params.cabMountHorizontalMotion,'cabMountHorizontalMotion');
     polygon=cabEnvelope.polygon;
     horizontalMotionStatus=mirrorConfig?
      'bounded-composed-cab-and-mirror-motion-envelope':'partial-cab-motion-only';
@@ -1604,8 +1604,8 @@
    throw new Error('Угол поворота колёс для проверки столкновений некорректен.');
   }
   const bodies=vehiclePolygons(q,params);
-  const cabCenter=localPoint(q,q.psi,params.cabOffset??2.1);
-  const cabHorizontal=horizontalMotionEnvelope(bodies[1],cabCenter,q.psi,params.cabMountHorizontalMotion,'cabMountHorizontalMotion');
+  const cabMountReference=localPoint(q,q.psi,params.cabOffset??2.1);
+  const cabHorizontal=horizontalMotionEnvelope(bodies[1],cabMountReference,q.psi,params.cabMountHorizontalMotion,'cabMountHorizontalMotion');
   const cabPolygon=cabHorizontal.polygon;
   const mirrors=mirrorPolygons(q,params);
   const wheels=buildWheelFootprints(q,params,steer);
