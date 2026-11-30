@@ -152,6 +152,12 @@ self.addEventListener('message',event=>{
    parameterSensitivity.activeParameterCount:0;
   const parameterScenarioCount=Number.isInteger(parameterSensitivity.testedScenarioCount)?
    parameterSensitivity.testedScenarioCount:0;
+  const plannedParameterScenarioCount=Number.isInteger(parameterSensitivity.scenarioCount)?
+   parameterSensitivity.scenarioCount:0;
+  const parameterEvidenceStatusComplete=[
+   'stable-across-joint-endpoint-combinations',
+   'stable-across-pairwise-endpoint-scenarios'
+  ].includes(parameterSensitivity.status);
   const initialPoseEvidence=result.initialPoseSensitivity;
   const poseScenarioCount=initialPoseEvidence?.ok===true&&Number.isInteger(initialPoseEvidence.scenarioCount)?
    initialPoseEvidence.scenarioCount:0;
@@ -160,6 +166,9 @@ self.addEventListener('message',event=>{
   const completedParameterScenarios=Array.isArray(parameterSensitivity.completedScenarios)?
    parameterSensitivity.completedScenarios:[];
   const parameterScenariosComplete=activeParameterCount>0&&parameterScenarioCount>0&&
+   plannedParameterScenarioCount===parameterScenarioCount&&
+   parameterSensitivity.kinematicParameterUncertaintyIncluded===true&&
+   parameterEvidenceStatusComplete&&
    completedParameterScenarios.length===parameterScenarioCount&&
    completedParameterScenarios.every(scenario=>scenario&&
     scenario.parameterValues&&typeof scenario.parameterValues==='object'&&
@@ -213,7 +222,7 @@ self.addEventListener('message',event=>{
   let estimatedJointReplayStates=routeEntries.reduce((sum,entry)=>
    sum+entry.states.length*plannedCrossProductScenarioCount,0);
   const baseJointCoverage={
-   activeParameterCount,parameterScenarioCount,poseScenarioCount,
+   activeParameterCount,parameterScenarioCount,plannedParameterScenarioCount,poseScenarioCount,
    geometryScenarioCount:jointCoverageRequired&&parameterScenariosComplete?geometryScenarios.length:0,
    poseScenarioCountPerGeometry:jointPoseScenarioCount,
    plannedCrossProductScenarioCount:jointCoverageRequired&&parameterScenariosComplete?
@@ -247,7 +256,7 @@ self.addEventListener('message',event=>{
    }
    if(!parameterScenariosComplete){
     return makeJointNotEvaluated('parameter-scenarios-incomplete',
-     'Совместная проверка не выполнена: набор завершённых геометрических сценариев неполон или не согласуется с testedScenarioCount.');
+     'Совместная проверка не выполнена: плановое и завершённое число геометрических сценариев не совпадает либо полнота параметрических доказательств не подтверждена.');
    }
    if(!entry||!Array.isArray(entry.states)||entry.states.length<2){
     return makeJointNotEvaluated('selected-route-unavailable',
