@@ -3760,6 +3760,12 @@ function updateRoutePlayback(){
  }
  while(index<plannedRoute.length-2&&index<shiftBoundaryIndex&&
   Math.hypot(plannedRoute[index].x-state.x,plannedRoute[index].y-state.y)<0.22)index++;
+ const controlState=plannedRoute[index];
+ if(!controlState||controlState.gearKnown===false||controlState.gear!==routePlayback.currentGear||
+    controlState.steerKnown===false||!Number.isFinite(controlState.steer)||Math.abs(controlState.steer)>=Math.PI/2){
+  stopRoutePlayback('Автопроезд остановлен: текущий узел не содержит подтверждённые передачу и угол руля.');
+  return;
+ }
  routePlayback.index=index;
  const gear=routePlayback.currentGear;
  if(nextGearTransition&&index>=shiftBoundaryIndex){
@@ -4832,15 +4838,6 @@ $('routeStart').onclick=()=>{
    'Автопроезд не запущен: предварительная проверка маршрута выявила риск или не смогла подтвердить прохождение. Перестройте маршрут и проверьте препятствия, угол сочленения и зазоры.';
   return;
  }
- if(routePlayback.active&&routePlayback.awaitingGearConfirmation){
-  $('routeAdvice').textContent='Сначала подтвердите виртуальное переключение отдельной кнопкой. Кнопка «Старт» не обходит это подтверждение.';
-  return;
- }
- if(routePlayback.active&&routePlayback.paused){
-  routePlayback.paused=false;
-  $('routePause').textContent='Ⅱ Пауза';
-  return;
- }
  const invalidControlIndex=plannedRoute.findIndex((sample,index)=>
   index>0&&(!sample||sample.gearKnown===false||![-1,1].includes(sample.gear)||
    sample.steerKnown===false||!Number.isFinite(sample.steer)||Math.abs(sample.steer)>=Math.PI/2)
@@ -4853,6 +4850,15 @@ $('routeStart').onclick=()=>{
  const initialPlaybackGear=plannedRoute[1]&&plannedRoute[1].gear;
  if(initialPlaybackGear!==1&&initialPlaybackGear!==-1){
   $('routeAdvice').textContent='Автопроезд заблокирован: начальная передача первого движущегося сегмента неизвестна.';
+  return;
+ }
+ if(routePlayback.active&&routePlayback.awaitingGearConfirmation){
+  $('routeAdvice').textContent='Сначала подтвердите виртуальное переключение отдельной кнопкой. Кнопка «Старт» не обходит это подтверждение.';
+  return;
+ }
+ if(routePlayback.active&&routePlayback.paused){
+  routePlayback.paused=false;
+  $('routePause').textContent='Ⅱ Пауза';
   return;
  }
  routePlayback={active:true,paused:false,index:1,stopReason:'',currentGear:initialPlaybackGear,
