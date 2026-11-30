@@ -1510,3 +1510,7 @@ PWA v292 uses `articulated-planner.js?v=20261130-20`, `truckvision.js?v=20261130
 This is a fixed-control replay of sampled initial-pose corners, not a continuous uncertainty proof or a replanning result. It does not cover kinematic parameter, tire, hitch, suspension, sensor, or integration uncertainty beyond the separately configured bounds.
 
 PWA v293 uses `articulated-planner.js?v=20261130-21`, `truckvision.js?v=20261130-54`, `planner-worker.js?v=20261130-30`, and Service Worker cache `truckvision360-v293`.
+
+## Полевой лист калибровки конкретного автопоезда
+
+Перед вводом реальных размеров Volvo FH 4×2 и трёхосного полуприцепа используйте [VEHICLE-CALIBRATION-CHECKLIST.md](./VEHICLE-CALIBRATION-CHECKLIST.md). Он фиксирует базовые точки отсчёта для wheelbase, steering kingpin track, седла, шкворня, раздельных шагов осей 1–2/2–3, колей и групп шин, а также требования к повторным измерениям, границам неопределённости и независимой проверке ворот. Документ не подставляет значения: неизвестные размеры должны оставаться неподтверждёнными.
