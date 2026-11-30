@@ -537,7 +537,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   }
   return found?maximum:NaN;
  }
- function sweptDisplacementRatesPerMeter(steer,p,q=null,maxDistance=0.05,precomputedCabMirrorRadius=null){
+ function sweptDisplacementRatesPerMeterWithCabRadius(steer,p,q=null,maxDistance=0.05,precomputedCabMirrorRadius=null){
   if(!p||typeof p!=='object')throw new Error('Vehicle geometry is missing for swept-clearance checking.');
   if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2)throw new Error('Steering angle is outside the valid range.');
   const geometryErrors=rootPhysics&&typeof rootPhysics.validateVehicleParams==='function'?
@@ -700,9 +700,21 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    axlePositionUncertaintyBounds
   };
  }
- function sweptDisplacementPerMeter(steer,p,q=null,maxDistance=0.05,precomputedCabMirrorRadius=null){
-  const rates=sweptDisplacementRatesPerMeter(steer,p,q,maxDistance,precomputedCabMirrorRadius);
+ function sweptDisplacementRatesPerMeter(steer,p,q=null,maxDistance=0.05){
+  return sweptDisplacementRatesPerMeterWithCabRadius(
+   steer,p,q,maxDistance,horizontalCabMirrorRadiusFromRearAxle(p)
+  );
+ }
+ function sweptDisplacementPerMeterWithCabRadius(steer,p,q,maxDistance,precomputedCabMirrorRadius){
+  const rates=sweptDisplacementRatesPerMeterWithCabRadius(
+   steer,p,q,maxDistance,precomputedCabMirrorRadius
+  );
   return Math.max(rates.tractor,rates.cab,rates.trailer);
+ }
+ function sweptDisplacementPerMeter(steer,p,q=null,maxDistance=0.05){
+  return sweptDisplacementPerMeterWithCabRadius(
+   steer,p,q,maxDistance,horizontalCabMirrorRadiusFromRearAxle(p)
+  );
  }
  function clearance(q,obstacles,p,steerOverride){return createClearanceChecker(obstacles,p)(q,steerOverride);}
  function analyzeTrajectoryClearance(states,obstacles,p){
@@ -757,7 +769,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     if(chordDistance>stepDistance+1e-6){
      throw new Error('Route state '+index+' moves farther than its integration stepDistance; per-part swept bound is invalid.');
     }
-    const rates=sweptDisplacementRatesPerMeter(
+    const rates=sweptDisplacementRatesPerMeterWithCabRadius(
      Number.isFinite(state.steer)?state.steer:0,p,previousState,stepDistance,cabMirrorEnvelopeRadius
     );
     const rateByPart=[rates.tractor,rates.cab,rates.trailer];
@@ -1448,7 +1460,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      if(Number.isFinite(currentClearance)){
       const margin=currentClearance-requiredClearance;
       if(margin<=1e-9){valid=false;break;}
-      displacementRate=sweptDisplacementPerMeter(steer,params,q,travel,cabMirrorEnvelopeRadius);
+      displacementRate=sweptDisplacementPerMeterWithCabRadius(steer,params,q,travel,cabMirrorEnvelopeRadius);
       travel=Math.min(travel,0.8*margin/displacementRate);
      }
      if(travel<5e-3){valid=false;break;}
