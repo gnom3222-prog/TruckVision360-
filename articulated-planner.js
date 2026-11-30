@@ -1788,9 +1788,16 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
  function nextGearTransitionBoundary(states,startIndex,currentGear){
   if(!Array.isArray(states)||states.length<2||!Number.isInteger(startIndex)||
      startIndex<0||startIndex>=states.length)return null;
-  const from=currentGear===-1?-1:1;
+  if(currentGear!==1&&currentGear!==-1){
+   return {invalid:true,reason:'unknown-current-gear',index:startIndex};
+  }
+  const from=currentGear;
   for(let index=Math.max(1,startIndex+1);index<states.length;index++){
-   const to=states[index]&&states[index].gear===-1?-1:1;
+   const state=states[index];
+   if(!state||state.gearKnown===false||(state.gear!==1&&state.gear!==-1)){
+    return {invalid:true,reason:'unknown-route-gear',index};
+   }
+   const to=state.gear;
    if(to!==from)return {from,to,changeIndex:index,boundaryIndex:index-1};
   }
   return null;
@@ -1922,17 +1929,29 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
  }
 
  function scoreCandidateRoute(route,params){
-  const states=route.states;
-  let pathLength=0,gearChanges=0;
-  let previousGear=(states[1]?.gear??1)<0?-1:1;
+  const states=route&&route.states;
+  const notEvaluated=(reason,index)=>({
+   status:'not-evaluated',reason,invalidStateIndex:index,cost:null,
+   pathLength:null,gearChanges:null,maxArticulationDegrees:null,
+   minimumClearanceLowerBound:null,components:null,
+   axleScrubExposure:{status:'not-assessed',reason,includedInCandidateCost:false}
+  });
+  if(!Array.isArray(states)||states.length<2)return notEvaluated('route-too-short',null);
+  for(let i=1;i<states.length;i++){
+   const current=states[i];
+   if(!current||current.gearKnown===false||(current.gear!==1&&current.gear!==-1)){
+    return notEvaluated('unknown-gear',i);
+   }
+   if(current.steerKnown===false||!Number.isFinite(current.steer)||Math.abs(current.steer)>=Math.PI/2){
+    return notEvaluated('unknown-steering',i);
+   }
+  }
+  let pathLength=0,gearChanges=0,previousGear=null;
   for(let i=1;i<states.length;i++){
    const previous=states[i-1],current=states[i];
    pathLength+=routeSegmentDistance(previous,current,i,'candidate route scoring').distance;
-   if(i>1){
-    const gear=(states[i].gear??previousGear)<0?-1:1;
-    if(gear!==previousGear)gearChanges++;
-    previousGear=gear;
-   }
+   if(previousGear!==null&&current.gear!==previousGear)gearChanges++;
+   previousGear=current.gear;
   }
   const peak=articulationExposure(states);
   const clearance=route.minimumClearanceLowerBound;
@@ -1977,6 +1996,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    }
   }
   return {
+   status:'complete',
    cost:pathLength+gearChangePenalty+articulationPenalty+clearancePenalty,
    pathLength,gearChanges,maxArticulationDegrees:peak.maxAngleDegrees,
    minimumClearanceLowerBound:Number.isFinite(clearance)?clearance:null,
@@ -2221,7 +2241,17 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     return;
    }
    const recommendation=recommendStart(result.states);
+   if(!recommendation.ok){
+    failures.push({label,candidateIndex,reason:'incomplete-control-metadata',
+     detail:recommendation,expanded:result.expanded||0});
+    return;
+   }
    const score=scoreCandidateRoute(result,options.params);
+   if(score.status!=='complete'){
+    failures.push({label,candidateIndex,reason:'incomplete-control-metadata',
+     detail:{reason:score.reason,index:score.invalidStateIndex},expanded:result.expanded||0});
+    return;
+   }
    candidates.push({states:result.states,cost:score.cost,label,route:result,recommendation,score});
   }
   attempt('свободный поиск',null,1);
@@ -2230,7 +2260,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    attempt(constraint.label,{initialGear:constraint.initialGear,firstTurn:constraint.firstTurn},index+2);
   }
   const incompleteActions=failures.filter(failure=>
-   failure.candidateIndex>1&&failure.reason==='search-limit'
+   failure.candidateIndex>1&&
+   (failure.reason==='search-limit'||failure.reason==='incomplete-control-metadata')
   );
   if(incompleteActions.length){
    return {
@@ -2251,7 +2282,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      axleScrubExposure:candidate.score.axleScrubExposure
     })),
     failures,incompleteActions,recommendation:null,
-    note:'Не все четыре ограниченных начальных действия были исследованы до исчерпания поискового фронтира; рекомендация заблокирована.'
+    note:'Не все четыре ограниченных начальных действия получили полный поиск и подтверждённые управляющие данные; рекомендация заблокирована.'
    };
   }
   if(!candidates.length){
@@ -3541,5 +3572,5 @@ function analyzeInitialPoseUncertainty(states,obstacles,params,uncertainty,integ
  };
 }
 
-return Object.freeze({analyzeInitialPoseUncertainty,plan,planAlternatives,planAlternativesWithReserve,planAlternativesWithGeometryUncertainty,planAlternativesWithVehicleParameterBounds,parameterEndpointVectors,compareRecommendationSensitivity,compareCandidateRecommendationAcrossPoseScenarios,clearance,createClearanceChecker,sweptDisplacementPerMeter,sweptDisplacementRatesPerMeter,analyzeTrajectoryClearance,analyzeWheelTrajectoryClearance,polygons,goalErrors,goalReached,routeSegmentDistance,articulationExposure,recommendStart,nextGearTransitionBoundary,compareStartCandidates,explainStartActionComparison,validatePlanOptions,validateObstacles,createGateObstacles,inflateConvexPolygon,inflateObstaclePoseUncertainty});
+return Object.freeze({analyzeInitialPoseUncertainty,plan,planAlternatives,planAlternativesWithReserve,planAlternativesWithGeometryUncertainty,planAlternativesWithVehicleParameterBounds,parameterEndpointVectors,compareRecommendationSensitivity,compareCandidateRecommendationAcrossPoseScenarios,clearance,createClearanceChecker,sweptDisplacementPerMeter,sweptDisplacementRatesPerMeter,analyzeTrajectoryClearance,analyzeWheelTrajectoryClearance,polygons,goalErrors,goalReached,routeSegmentDistance,articulationExposure,recommendStart,nextGearTransitionBoundary,scoreCandidateRoute,compareStartCandidates,explainStartActionComparison,validatePlanOptions,validateObstacles,createGateObstacles,inflateConvexPolygon,inflateObstaclePoseUncertainty});
 });
