@@ -1898,6 +1898,29 @@ test('vehicle parameter uncertainty bounds include tractor front overhang, rear 
  near(bounds.tractorBodyWidth.max,2.6);
 });
 
+test('vehicle parameter bounds preserve hitch, kingpin, trailer front offset and independent tri-axle tolerances',()=>{
+ const bounds=physics.vehicleParameterBoundsFromUncertainties({
+  hitchOffset:0.575,hitchOffsetUncertainty:0.02,
+  kingpinAxles:8,kingpinAxlesUncertainty:0.1,
+  trailerKingpinToFront:1.5,trailerKingpinToFrontUncertainty:0.03,
+  trailerAxleSpacing:1.3,
+  trailerAxleSpacing12:0.8,trailerAxleSpacing12Uncertainty:0.02,
+  trailerAxleSpacing23:1.6,trailerAxleSpacing23Uncertainty:0.04
+ });
+ near(bounds.hitchOffset.min,0.555);
+ near(bounds.hitchOffset.max,0.595);
+ near(bounds.kingpinAxles.min,7.9);
+ near(bounds.kingpinAxles.max,8.1);
+ near(bounds.trailerKingpinToFront.min,1.47);
+ near(bounds.trailerKingpinToFront.max,1.53);
+ near(bounds.trailerAxleSpacing12.min,0.78);
+ near(bounds.trailerAxleSpacing12.max,0.82);
+ near(bounds.trailerAxleSpacing23.min,1.56);
+ near(bounds.trailerAxleSpacing23.max,1.64);
+ assert.equal(Object.prototype.hasOwnProperty.call(bounds,'trailerAxleSpacing'),false,
+  'measured individual 1–2 and 2–3 spacings must not be replaced by the common fallback');
+});
+
 test('zero nominal mirror projection uses a nonnegative one-sided uncertainty interval',()=>{
  const bounds=physics.vehicleParameterBoundsFromUncertainties({
   mirrorOutboard:0,mirrorOutboardUncertainty:0.15

@@ -120,8 +120,8 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
     activeParameterCount:1,scenarioCount:3,testedScenarioCount:2,
     kinematicParameterUncertaintyIncluded:true,
     completedScenarios:[
-     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
-     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
+     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7},endpointSides:{wheelbase:'min'}},
+     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9},endpointSides:{wheelbase:'max'}}
     ]
    }
   }),
@@ -268,10 +268,13 @@ test('planner worker evaluates the finite joint geometry-by-initial-pose replay'
     coverage:'full-endpoint-combinations',
     interiorCoverage:'one-factor-midpoints',
     activeParameterCount:1,scenarioCount:2,testedScenarioCount:2,
+    midpointScenarioCount:0,testedMidpointScenarioCount:0,
+    allParameterCombinationsEvaluated:true,pairwiseEndpointCoverage:false,
+    suppliedBounds:{wheelbase:{min:3.7,max:3.9,nominal:3.8}},
     kinematicParameterUncertaintyIncluded:true,
     completedScenarios:[
-     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
-     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
+     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7},endpointSides:{wheelbase:'min'}},
+     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9},endpointSides:{wheelbase:'max'}}
     ]
    }
   }),
@@ -401,10 +404,13 @@ test('planner worker withholds a first-action recommendation when joint geometry
     status:'stable-across-joint-endpoint-combinations',
     coverage:'full-endpoint-combinations',interiorCoverage:'one-factor-midpoints',
     activeParameterCount:1,scenarioCount:2,testedScenarioCount:2,
+    midpointScenarioCount:0,testedMidpointScenarioCount:0,
+    allParameterCombinationsEvaluated:true,pairwiseEndpointCoverage:false,
+    suppliedBounds:{wheelbase:{min:3.7,max:3.9,nominal:3.8}},
     kinematicParameterUncertaintyIncluded:true,
     completedScenarios:[
-     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
-     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
+     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7},endpointSides:{wheelbase:'min'}},
+     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9},endpointSides:{wheelbase:'max'}}
     ]
    }
   }),
@@ -523,11 +529,16 @@ test('planner worker jointly screens manual candidates when the nominal first ac
    })),
    parameterSensitivity:{
     status:'stable-across-joint-endpoint-combinations',
+    coverage:'full-endpoint-combinations',
+    interiorCoverage:'one-factor-midpoints',
     activeParameterCount:1,scenarioCount:2,testedScenarioCount:2,
+    midpointScenarioCount:0,testedMidpointScenarioCount:0,
+    allParameterCombinationsEvaluated:true,pairwiseEndpointCoverage:false,
+    suppliedBounds:{wheelbase:{min:3.7,max:3.9,nominal:3.8}},
     kinematicParameterUncertaintyIncluded:true,
     completedScenarios:[
-     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
-     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
+     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7},endpointSides:{wheelbase:'min'}},
+     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9},endpointSides:{wheelbase:'max'}}
     ]
    }
   }),
@@ -577,4 +588,277 @@ test('planner worker jointly screens manual candidates when the nominal first ac
  ),'each manually selectable candidate must receive its own complete joint geometry-pose screen');
  assert.equal(result.jointRecommendationSensitivity.status,'not-assessed',
   'an ambiguous base search must not be turned into a single joint recommendation');
+});
+
+
+test('planner worker rejects parameter scenarios with missing active keys, out-of-range values, or duplicate endpoints',()=>{
+ const messages=[];
+ let onMessage=null;
+ let currentEvidence=null;
+ const sandbox={};
+ sandbox.self=sandbox;
+ sandbox.postMessage=message=>messages.push(message);
+ sandbox.addEventListener=(type,handler)=>{if(type==='message')onMessage=handler;};
+ sandbox.importScripts=()=>{};
+ sandbox.TruckVisionPhysics={rk4:q=>({...q})};
+ const states=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:1}
+ ];
+ sandbox.TruckVisionPlanner={
+  planAlternativesWithVehicleParameterBounds:()=>({ok:true,states,selectedCandidate:0,parameterSensitivity:currentEvidence}),
+  analyzeInitialPoseUncertainty:()=>({
+   ok:true,status:'stable-across-16-corners-plus-nominal',
+   scenarioCount:17,scenariosEvaluated:17,
+   scenarioResults:Array.from({length:17},(_,index)=>({name:index?'corner-'+index:'nominal'}))
+  }),
+  createGateObstacles:()=>[],
+  inflateConvexPolygon:polygon=>polygon
+ };
+ const context=vm.createContext(sandbox);
+ const workerSource=fs.readFileSync(path.join(__dirname,'..','planner-worker.js'),'utf8');
+ vm.runInContext(workerSource,context,{filename:'planner-worker.js'});
+ const options={
+  start:{x:0,y:0,psi:0,psiT:0},goal:{x:1,y:0},
+  params:{wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,footprintUncertainty:0},
+  obstacles:[],
+  vehicleParameterBounds:{wheelbase:{min:3.7,max:3.9}},
+  initialPoseUncertainty:{positionX:0.1,positionY:0.1,tractorHeadingDeg:1,trailerHeadingDeg:1},
+  maxJointUncertaintyReplayStates:1000
+ };
+ const makeEvidence=completedScenarios=>({
+  status:'stable-across-joint-endpoint-combinations',
+  coverage:'full-endpoint-combinations',
+  interiorCoverage:'one-factor-midpoints',
+  activeParameterCount:1,scenarioCount:2,testedScenarioCount:2,
+  midpointScenarioCount:0,testedMidpointScenarioCount:0,
+  allParameterCombinationsEvaluated:true,pairwiseEndpointCoverage:false,
+  suppliedBounds:{wheelbase:{min:3.7,max:3.9,nominal:3.8}},
+  kinematicParameterUncertaintyIncluded:true,
+  completedScenarios
+ });
+ const invalidEvidence=[
+  makeEvidence([
+   {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{},endpointSides:{wheelbase:'min'}},
+   {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9},endpointSides:{wheelbase:'max'}}
+  ]),
+  makeEvidence([
+   {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.6},endpointSides:{wheelbase:'min'}},
+   {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9},endpointSides:{wheelbase:'max'}}
+  ]),
+  makeEvidence([
+   {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7},endpointSides:{wheelbase:'min'}},
+   {name:'wheelbase-max-duplicate',kind:'endpoint-combination',parameterValues:{wheelbase:3.7},endpointSides:{wheelbase:'min'}}
+  ])
+ ];
+ for(let index=0;index<invalidEvidence.length;index++){
+  currentEvidence=invalidEvidence[index];
+  const id=900+index;
+  onMessage({data:{id,options}});
+  const message=messages.find(item=>item.id===id&&item.type==='result');
+  assert.ok(message,'worker should return a result for invalid evidence '+index);
+  const coverage=message.result.jointUncertaintyCoverage;
+  assert.equal(coverage.status,'not-evaluated');
+  assert.equal(coverage.evaluated,false);
+  assert.equal(coverage.reason,'parameter-scenarios-incomplete');
+  assert.equal(coverage.parameterScenarioEvidenceStatus,'incomplete');
+  assert.equal(coverage.crossProductScenarioCount,0);
+  assert.ok(coverage.parameterScenarioEvidenceReason);
+ }
+});
+
+test('planner worker validates pairwise endpoint coverage for four active geometry parameters',()=>{
+ const messages=[];
+ let onMessage=null;
+ const sandbox={};
+ sandbox.self=sandbox;
+ sandbox.postMessage=message=>messages.push(message);
+ sandbox.addEventListener=(type,handler)=>{if(type==='message')onMessage=handler;};
+ sandbox.importScripts=()=>{};
+ sandbox.TruckVisionPhysics={rk4:q=>({...q})};
+ const states=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:1}
+ ];
+ const keys=['wheelbase','hitchOffset','kingpinAxles','trailerLength'];
+ const suppliedBounds=Object.fromEntries(keys.map(key=>[key,{min:1,max:3,nominal:2}]));
+ const parity=value=>{
+  let result=0;
+  for(let n=value;n;n>>=1)result^=n&1;
+  return result;
+ };
+ const masks=[1,2,3,4];
+ const completedScenarios=[];
+ for(let row=0;row<8;row++){
+  const parameterValues={},endpointSides={};
+  keys.forEach((key,index)=>{
+   const high=parity(row&masks[index])===1;
+   parameterValues[key]=high?3:1;
+   endpointSides[key]=high?'max':'min';
+  });
+  completedScenarios.push({
+   name:'pairwise-'+row,kind:'endpoint-combination',parameterValues,endpointSides
+  });
+ }
+ completedScenarios.push({
+  name:'joint-all-high',kind:'endpoint-combination',
+  parameterValues:Object.fromEntries(keys.map(key=>[key,3])),
+  endpointSides:Object.fromEntries(keys.map(key=>[key,'max']))
+ });
+ const parameterSensitivity={
+  status:'stable-across-pairwise-endpoint-scenarios',
+  coverage:'pairwise-endpoint-covering-array',
+  interiorCoverage:'one-factor-midpoints',
+  activeParameterCount:4,scenarioCount:9,testedScenarioCount:9,
+  midpointScenarioCount:0,testedMidpointScenarioCount:0,
+  allParameterCombinationsEvaluated:false,pairwiseEndpointCoverage:true,
+  suppliedBounds,kinematicParameterUncertaintyIncluded:true,
+  completedScenarios
+ };
+ let geometryCalls=0;
+ sandbox.TruckVisionPlanner={
+  planAlternativesWithVehicleParameterBounds:()=>({ok:true,states,selectedCandidate:0,parameterSensitivity}),
+  analyzeInitialPoseUncertainty:()=>({
+   ok:true,status:'stable-across-16-corners-plus-nominal',
+   scenarioCount:17,scenariosEvaluated:17,
+   scenarioResults:Array.from({length:17},(_,index)=>({name:index?'corner-'+index:'nominal'})),
+   minimumClearanceLowerBound:0.5,minimumBodyClearanceLowerBound:0.5,
+   minimumWheelClearanceLowerBound:0.5,clearanceFailures:0,goalFailures:0,
+   wheelClearanceIncompleteScenarios:0,maximumArticulationDegrees:8
+  }),
+  createGateObstacles:()=>[],
+  inflateConvexPolygon:polygon=>polygon
+ };
+ const context=vm.createContext(sandbox);
+ const workerSource=fs.readFileSync(path.join(__dirname,'..','planner-worker.js'),'utf8');
+ vm.runInContext(workerSource,context,{filename:'planner-worker.js'});
+ onMessage({data:{id:950,options:{
+  start:{x:0,y:0,psi:0,psiT:0},goal:{x:1,y:0},
+  params:{wheelbase:2,hitchOffset:2,kingpinAxles:2,trailerLength:2,trailerWidth:2.55,trailerAxleSpacing:1.3,footprintUncertainty:0},
+  obstacles:[],vehicleParameterBounds:suppliedBounds,
+  initialPoseUncertainty:{positionX:0.1,positionY:0.1,tractorHeadingDeg:1,trailerHeadingDeg:1},
+  maxJointUncertaintyReplayStates:1000
+ }}});
+ const message=messages.find(item=>item.id===950&&item.type==='result');
+ assert.ok(message,'worker should return a result');
+ const coverage=message.result.jointUncertaintyCoverage;
+ assert.equal(coverage.parameterScenarioEvidenceStatus,'complete');
+ assert.equal(coverage.status,'stable-across-sampled-joint-geometry-pose-scenarios');
+ assert.equal(coverage.evaluated,true);
+ assert.equal(coverage.plannedParameterScenarioCount,9);
+ assert.equal(coverage.parameterScenarioCount,9);
+ assert.equal(coverage.geometryScenarioCount,10);
+ assert.equal(coverage.crossProductScenarioCount,170);
+});
+
+
+test('planner worker cross-checks sensitivity evidence against every requested active vehicle bound',()=>{
+ const messages=[];
+ let onMessage=null;
+ let currentEvidence=null;
+ const sandbox={};
+ sandbox.self=sandbox;
+ sandbox.postMessage=message=>messages.push(message);
+ sandbox.addEventListener=(type,handler)=>{if(type==='message')onMessage=handler;};
+ sandbox.importScripts=()=>{};
+ sandbox.TruckVisionPhysics={rk4:q=>({...q})};
+ const states=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:1}
+ ];
+ const params={
+  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
+  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
+  footprintUncertainty:0
+ };
+ const requestedBounds={
+  wheelbase:{min:3.7,max:3.9},
+  kingpinAxles:{min:7.8,max:8.2}
+ };
+ const makeEvidence=bounds=>{
+  const keys=Object.keys(bounds);
+  const completedScenarios=[];
+  for(let mask=0;mask<(1<<keys.length);mask++){
+   const parameterValues={},endpointSides={};
+   keys.forEach((key,index)=>{
+    const high=((mask>>index)&1)===1;
+    parameterValues[key]=high?bounds[key].max:bounds[key].min;
+    endpointSides[key]=high?'max':'min';
+   });
+   completedScenarios.push({
+    name:'endpoint-'+mask,kind:'endpoint-combination',parameterValues,endpointSides
+   });
+  }
+  return {
+   status:'stable-across-joint-endpoint-combinations',
+   coverage:'full-endpoint-combinations',
+   interiorCoverage:'one-factor-midpoints',
+   activeParameterCount:keys.length,
+   scenarioCount:completedScenarios.length,
+   testedScenarioCount:completedScenarios.length,
+   midpointScenarioCount:0,
+   testedMidpointScenarioCount:0,
+   allParameterCombinationsEvaluated:true,
+   pairwiseEndpointCoverage:keys.length>=2,
+   suppliedBounds:Object.fromEntries(keys.map(key=>[key,{
+    ...bounds[key],nominal:params[key]
+   }])),
+   kinematicParameterUncertaintyIncluded:true,
+   completedScenarios
+  };
+ };
+ sandbox.TruckVisionPlanner={
+  planAlternativesWithVehicleParameterBounds:()=>({
+   ok:true,states,selectedCandidate:0,parameterSensitivity:currentEvidence
+  }),
+  analyzeInitialPoseUncertainty:()=>({
+   ok:true,status:'stable-across-16-corners-plus-nominal',
+   scenarioCount:17,scenariosEvaluated:17,
+   scenarioResults:Array.from({length:17},(_,index)=>({name:index?'corner-'+index:'nominal'}))
+  }),
+  createGateObstacles:()=>[],
+  inflateConvexPolygon:polygon=>polygon
+ };
+ const context=vm.createContext(sandbox);
+ const workerSource=fs.readFileSync(path.join(__dirname,'..','planner-worker.js'),'utf8');
+ vm.runInContext(workerSource,context,{filename:'planner-worker.js'});
+ const options={
+  start:{x:0,y:0,psi:0,psiT:0},goal:{x:1,y:0},params,
+  obstacles:[],vehicleParameterBounds:requestedBounds,
+  initialPoseUncertainty:{
+   positionX:0.1,positionY:0.1,tractorHeadingDeg:1,trailerHeadingDeg:1
+  },
+  maxJointUncertaintyReplayStates:1000
+ };
+ const cases=[
+  {
+   evidence:makeEvidence({wheelbase:requestedBounds.wheelbase}),
+   expectedReason:'requested-parameter-bounds-mismatch'
+  },
+  {
+   evidence:makeEvidence({
+    wheelbase:{min:3.6,max:3.9},
+    kingpinAxles:requestedBounds.kingpinAxles
+   }),
+   expectedReason:'requested-parameter-bounds-mismatch'
+  },
+  {
+   evidence:null,
+   expectedReason:'parameter-bounds-missing'
+  }
+ ];
+ for(let index=0;index<cases.length;index++){
+  currentEvidence=cases[index].evidence;
+  const id=1200+index;
+  onMessage({data:{id,options}});
+  const message=messages.find(item=>item.id===id&&item.type==='result');
+  assert.ok(message,'worker should return a result for evidence case '+index);
+  const coverage=message.result.jointUncertaintyCoverage;
+  assert.equal(coverage.status,'not-evaluated');
+  assert.equal(coverage.evaluated,false);
+  assert.equal(coverage.reason,'parameter-scenarios-incomplete');
+  assert.equal(coverage.parameterScenarioEvidenceStatus,'incomplete');
+  assert.equal(coverage.parameterScenarioEvidenceReason,cases[index].expectedReason);
+  assert.equal(coverage.crossProductScenarioCount,0);
+ }
 });

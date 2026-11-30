@@ -1,6 +1,179 @@
 'use strict';
 importScripts('./vehicle-physics.js?v=20261130-21','./articulated-planner.js?v=20261130-15');
 
+
+function inspectRequestedParameterBounds(bounds,params){
+ const invalid=reason=>({ok:false,hasEntries:true,activeKeys:[],reason});
+ const isRecord=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
+ if(bounds===undefined||bounds===null)return {ok:true,hasEntries:false,activeKeys:[]};
+ if(!isRecord(bounds))return invalid('requested-parameter-bounds-invalid');
+ const entries=Object.entries(bounds);
+ if(!entries.length)return {ok:true,hasEntries:false,activeKeys:[]};
+ const activeKeys=[];
+ for(const [key,bound] of entries){
+  const nominal=params?.[key];
+  if(!key||!isRecord(bound)||
+     ![bound.min,bound.max,nominal].every(Number.isFinite)||
+     bound.min>bound.max||bound.min>nominal||nominal>bound.max){
+   return invalid('requested-parameter-bound-invalid');
+  }
+  if(bound.max-bound.min>1e-12)activeKeys.push(key);
+ }
+ return {ok:true,hasEntries:true,activeKeys};
+}
+
+function validateParameterScenarioEvidence(sensitivity,requestedBounds,baseParams){
+ const invalid=reason=>({ok:false,reason});
+ const isRecord=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
+ const same=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-12;
+ if(!isRecord(sensitivity))return invalid('parameter-sensitivity-missing');
+ const suppliedBounds=sensitivity.suppliedBounds;
+ if(!isRecord(suppliedBounds))return invalid('parameter-bounds-missing');
+ const entries=Object.entries(suppliedBounds);
+ if(!entries.length)return invalid('parameter-bounds-empty');
+ const requested=inspectRequestedParameterBounds(requestedBounds,baseParams);
+ if(!requested.ok)return invalid(requested.reason);
+ const requestedKeys=Object.keys(requestedBounds||{}).sort();
+ const suppliedKeys=Object.keys(suppliedBounds).sort();
+ if(requestedKeys.length!==suppliedKeys.length||
+    requestedKeys.some((key,index)=>key!==suppliedKeys[index])){
+  return invalid('requested-parameter-bounds-mismatch');
+ }
+ for(const key of requestedKeys){
+  const expected=requestedBounds[key];
+  const supplied=suppliedBounds[key];
+  if(!same(supplied.min,expected.min)||!same(supplied.max,expected.max)||
+     !same(supplied.nominal,baseParams?.[key])){
+   return invalid('requested-parameter-bounds-mismatch');
+  }
+ }
+ for(const [key,bound] of entries){
+  if(!key||!isRecord(bound)||
+     ![bound.min,bound.max,bound.nominal].every(Number.isFinite)||
+     bound.min>bound.nominal||bound.nominal>bound.max){
+   return invalid('parameter-bound-invalid');
+  }
+ }
+ const activeEntries=entries.filter(([,bound])=>bound.max-bound.min>1e-12);
+ const activeCount=activeEntries.length;
+ if(!Number.isInteger(sensitivity.activeParameterCount)||
+    sensitivity.activeParameterCount!==activeCount||activeCount<1||activeCount>31){
+  return invalid('active-parameter-count-mismatch');
+ }
+ const activeKeys=activeEntries.map(([key])=>key);
+ const activeBounds=new Map(activeEntries);
+ const fullEndpointCoverage=activeCount<=3;
+ const expectedCoverage=fullEndpointCoverage?
+  'full-endpoint-combinations':'pairwise-endpoint-covering-array';
+ const expectedStatus=fullEndpointCoverage?
+  'stable-across-joint-endpoint-combinations':'stable-across-pairwise-endpoint-scenarios';
+ if(sensitivity.coverage!==expectedCoverage||
+    sensitivity.status!==expectedStatus||
+    sensitivity.interiorCoverage!=='one-factor-midpoints'||
+    sensitivity.allParameterCombinationsEvaluated!==fullEndpointCoverage||
+    sensitivity.pairwiseEndpointCoverage!==(activeCount>=2)||
+    sensitivity.kinematicParameterUncertaintyIncluded!==true){
+  return invalid('parameter-coverage-contract-mismatch');
+ }
+ const planned=sensitivity.scenarioCount;
+ const tested=sensitivity.testedScenarioCount;
+ const scenarios=sensitivity.completedScenarios;
+ if(!Number.isInteger(planned)||planned<1||
+    !Number.isInteger(tested)||tested!==planned||
+    !Array.isArray(scenarios)||scenarios.length!==planned){
+  return invalid('parameter-scenario-count-mismatch');
+ }
+ const endpointScenarios=[];
+ const midpointScenarios=new Map();
+ const names=new Set();
+ for(const scenario of scenarios){
+  if(!isRecord(scenario)||typeof scenario.name!=='string'||!scenario.name.trim()||
+     names.has(scenario.name)||!isRecord(scenario.parameterValues)||
+     !isRecord(scenario.endpointSides)){
+   return invalid('parameter-scenario-record-invalid');
+  }
+  names.add(scenario.name);
+  const values=scenario.parameterValues;
+  const valueKeys=Object.keys(values).sort();
+  const sideKeys=Object.keys(scenario.endpointSides).sort();
+  if(scenario.kind==='endpoint-combination'){
+   if(valueKeys.length!==activeCount||
+      activeKeys.some(key=>!Object.prototype.hasOwnProperty.call(values,key))||
+      sideKeys.length!==activeCount||
+      activeKeys.some(key=>!Object.prototype.hasOwnProperty.call(scenario.endpointSides,key))){
+    return invalid('endpoint-scenario-parameter-keys-incomplete');
+   }
+   let signature='';
+   for(const key of activeKeys){
+    const bound=activeBounds.get(key);
+    const value=values[key];
+    const side=scenario.endpointSides[key];
+    if(same(value,bound.min)&&side==='min')signature+='0';
+    else if(same(value,bound.max)&&side==='max')signature+='1';
+    else return invalid('endpoint-scenario-value-outside-declared-bound');
+   }
+   endpointScenarios.push(signature);
+  }else if(scenario.kind==='one-factor-midpoint'){
+   if(valueKeys.length!==1||sideKeys.length!==1||valueKeys[0]!==sideKeys[0]){
+    return invalid('midpoint-scenario-parameter-keys-invalid');
+   }
+   const key=valueKeys[0],bound=activeBounds.get(key);
+   const midpoint=bound?(bound.min+bound.max)/2:NaN;
+   if(!bound||same(midpoint,bound.nominal)||
+      !same(values[key],midpoint)||scenario.endpointSides[key]!=='midpoint'||
+      midpointScenarios.has(key)){
+    return invalid('midpoint-scenario-value-invalid');
+   }
+   midpointScenarios.set(key,true);
+  }else{
+   return invalid('parameter-scenario-kind-unknown');
+  }
+ }
+ const expectedMidpointKeys=activeEntries
+  .filter(([,bound])=>!same((bound.min+bound.max)/2,bound.nominal))
+  .map(([key])=>key);
+ if(!Number.isInteger(sensitivity.midpointScenarioCount)||
+    sensitivity.midpointScenarioCount!==expectedMidpointKeys.length||
+    !Number.isInteger(sensitivity.testedMidpointScenarioCount)||
+    sensitivity.testedMidpointScenarioCount!==expectedMidpointKeys.length||
+    midpointScenarios.size!==expectedMidpointKeys.length||
+    expectedMidpointKeys.some(key=>!midpointScenarios.has(key))){
+  return invalid('midpoint-scenario-coverage-incomplete');
+ }
+ const width=activeCount<=7?3:activeCount<=15?4:5;
+ const expectedEndpointCount=fullEndpointCoverage?
+  (1<<activeCount):(1<<width)+1;
+ if(endpointScenarios.length!==expectedEndpointCount){
+  return invalid('endpoint-scenario-count-invalid');
+ }
+ const uniqueEndpointSignatures=new Set(endpointScenarios);
+ if(uniqueEndpointSignatures.size!==endpointScenarios.length){
+  return invalid('endpoint-scenario-duplicate');
+ }
+ if(fullEndpointCoverage){
+  for(let mask=0;mask<(1<<activeCount);mask++){
+   const signature=activeKeys.map((_,index)=>(mask>>index)&1?'1':'0').join('');
+   if(!uniqueEndpointSignatures.has(signature))return invalid('full-endpoint-combinations-incomplete');
+  }
+ }else{
+  const allHigh='1'.repeat(activeCount);
+  if(!uniqueEndpointSignatures.has(allHigh))return invalid('joint-high-endpoint-missing');
+  for(let first=0;first<activeCount;first++){
+   for(let second=first+1;second<activeCount;second++){
+    for(const firstSide of ['0','1']){
+     for(const secondSide of ['0','1']){
+      const covered=endpointScenarios.some(signature=>
+       signature[first]===firstSide&&signature[second]===secondSide
+      );
+      if(!covered)return invalid('pairwise-endpoint-coverage-incomplete');
+     }
+    }
+   }
+  }
+ }
+ return {ok:true,reason:null,activeParameterKeys:activeKeys,scenarioCount:planned};
+}
+
 self.addEventListener('message',event=>{
  const data=event.data||{};
  const id=data.id;
@@ -148,8 +321,17 @@ self.addEventListener('message',event=>{
   const poseBoundsActive=['positionX','positionY','tractorHeadingDeg','trailerHeadingDeg'].every(key=>
    Number.isFinite(poseBounds[key])&&poseBounds[key]>0
   );
-  const activeParameterCount=Number.isInteger(parameterSensitivity.activeParameterCount)?
+  const requestedParameterBounds=inspectRequestedParameterBounds(
+   options.vehicleParameterBounds,options.params
+  );
+  const requestedActiveParameterCount=requestedParameterBounds.activeKeys.length;
+  const reportedActiveParameterCount=Number.isInteger(parameterSensitivity.activeParameterCount)?
    parameterSensitivity.activeParameterCount:0;
+  const activeParameterCount=Math.max(
+   requestedActiveParameterCount,
+   reportedActiveParameterCount,
+   requestedParameterBounds.ok?0:(requestedParameterBounds.hasEntries?1:0)
+  );
   const parameterScenarioCount=Number.isInteger(parameterSensitivity.testedScenarioCount)?
    parameterSensitivity.testedScenarioCount:0;
   const plannedParameterScenarioCount=Number.isInteger(parameterSensitivity.scenarioCount)?
@@ -165,15 +347,14 @@ self.addEventListener('message',event=>{
   const jointPoseScenarioCount=17;
   const completedParameterScenarios=Array.isArray(parameterSensitivity.completedScenarios)?
    parameterSensitivity.completedScenarios:[];
-  const parameterScenariosComplete=activeParameterCount>0&&parameterScenarioCount>0&&
-   plannedParameterScenarioCount===parameterScenarioCount&&
-   parameterSensitivity.kinematicParameterUncertaintyIncluded===true&&
-   parameterEvidenceStatusComplete&&
-   completedParameterScenarios.length===parameterScenarioCount&&
-   completedParameterScenarios.every(scenario=>scenario&&
-    scenario.parameterValues&&typeof scenario.parameterValues==='object'&&
-    !Array.isArray(scenario.parameterValues)&&
-    Object.values(scenario.parameterValues).every(Number.isFinite));
+  const parameterScenarioEvidence=activeParameterCount>0?
+   validateParameterScenarioEvidence(
+    parameterSensitivity,options.vehicleParameterBounds,options.params
+   ):
+   {ok:false,reason:'no-active-parameters'};
+  const parameterScenariosComplete=parameterScenarioEvidence.ok&&
+   parameterScenarioCount>0&&plannedParameterScenarioCount===parameterScenarioCount&&
+   parameterEvidenceStatusComplete;
   const geometryScenarios=[{name:'номинальная геометрия',kind:'nominal',parameterValues:{}},
    ...completedParameterScenarios.map(scenario=>({
     name:scenario.name||'параметрический сценарий',
@@ -223,6 +404,8 @@ self.addEventListener('message',event=>{
    sum+entry.states.length*plannedCrossProductScenarioCount,0);
   const baseJointCoverage={
    activeParameterCount,parameterScenarioCount,plannedParameterScenarioCount,poseScenarioCount,
+   parameterScenarioEvidenceStatus:parameterScenarioEvidence.ok?'complete':'incomplete',
+   parameterScenarioEvidenceReason:parameterScenarioEvidence.reason||null,
    geometryScenarioCount:jointCoverageRequired&&parameterScenariosComplete?geometryScenarios.length:0,
    poseScenarioCountPerGeometry:jointPoseScenarioCount,
    plannedCrossProductScenarioCount:jointCoverageRequired&&parameterScenariosComplete?

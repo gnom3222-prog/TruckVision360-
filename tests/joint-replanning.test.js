@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 
-function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,maxJointUncertaintyReplayStates=1000,candidateArticulationDegrees=8,baseReason=null,candidateSearches=5,fixedReplannedRouteFails=false,missingNominalCandidate=false}={}){
+function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=200000,maxJointUncertaintyReplayStates=1000,candidateArticulationDegrees=8,baseReason=null,candidateSearches=5,fixedReplannedRouteFails=false,missingNominalCandidate=false}={}){
  const messages=[];
  let onMessage=null;
  let planCalls=0;
@@ -73,12 +73,17 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,maxJ
      status:'stable-across-joint-endpoint-combinations',
      coverage:'full-endpoint-combinations',
      interiorCoverage:'one-factor-midpoints',
-     activeParameterCount:1,scenarioCount:1,testedScenarioCount:1,
+     activeParameterCount:1,scenarioCount:2,testedScenarioCount:2,
+     midpointScenarioCount:0,testedMidpointScenarioCount:0,
+     allParameterCombinationsEvaluated:true,pairwiseEndpointCoverage:false,
+     suppliedBounds:{wheelbase:{min:3.7,max:3.9,nominal:3.8}},
      kinematicParameterUncertaintyIncluded:true,
-     completedScenarios:[{
-      name:'wheelbase-max',kind:'endpoint-combination',
-      parameterValues:{wheelbase:3.9}
-     }]
+     completedScenarios:[
+      {name:'wheelbase-min',kind:'endpoint-combination',
+       parameterValues:{wheelbase:3.7},endpointSides:{wheelbase:'min'}},
+      {name:'wheelbase-max',kind:'endpoint-combination',
+       parameterValues:{wheelbase:3.9},endpointSides:{wheelbase:'max'}}
+     ]
     }
    };
    if(baseReason==='uncertainty-sensitive-start'){
@@ -160,7 +165,7 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,maxJ
     trailerAxleSpacing:1.3,footprintUncertainty:0
    },
    obstacles:[],
-   vehicleParameterBounds:{wheelbase:{min:3.8,max:3.9}},
+   vehicleParameterBounds:{wheelbase:{min:3.7,max:3.9}},
    initialPoseUncertainty:{
     positionX:0.1,positionY:0.1,
     tractorHeadingDeg:1,trailerHeadingDeg:1
@@ -187,16 +192,16 @@ test('planner worker re-optimizes every sampled joint geometry-pose scenario and
  assert.equal(sensitivity.replanningAttempted,true);
  assert.equal(sensitivity.replanningIncluded,true);
  assert.equal(sensitivity.replanningComplete,true);
- assert.equal(sensitivity.geometryScenarioCount,2);
+ assert.equal(sensitivity.geometryScenarioCount,3);
  assert.equal(sensitivity.poseScenarioCountPerGeometry,17);
- assert.equal(sensitivity.plannedScenarioCount,34);
- assert.equal(sensitivity.completedScenarioCount,34);
- assert.equal(sensitivity.plannedCandidateSearches,170);
- assert.equal(sensitivity.attemptedCandidateSearches,170);
- assert.equal(sensitivity.completedCandidateSearches,170);
- assert.equal(sensitivity.scenarioResults.length,34);
- assert.equal(sensitivity.expanded,340);
- assert.equal(planCalls,34,'a fresh candidate search must run for every geometry × pose scenario');
+ assert.equal(sensitivity.plannedScenarioCount,51);
+ assert.equal(sensitivity.completedScenarioCount,51);
+ assert.equal(sensitivity.plannedCandidateSearches,255);
+ assert.equal(sensitivity.attemptedCandidateSearches,255);
+ assert.equal(sensitivity.completedCandidateSearches,255);
+ assert.equal(sensitivity.scenarioResults.length,51);
+ assert.equal(sensitivity.expanded,510);
+ assert.equal(planCalls,51,'a fresh candidate search must run for every geometry × pose scenario');
  assert.equal(sensitivity.recommendation.firstTurn,'left');
  assert.equal(result.ok,true,'a stable nominal replan must replace the previous route only after fixed replay passes');
  assert.equal(result.jointReplannedRoute.integrated,true);
@@ -222,9 +227,9 @@ test('planner worker withholds recommendation when re-optimized first action cha
  assert.equal(sensitivity.stable,false);
  assert.equal(sensitivity.recommendation,null);
  assert.equal(sensitivity.replanningComplete,true);
- assert.equal(sensitivity.completedScenarioCount,34);
+ assert.equal(sensitivity.completedScenarioCount,51);
  assert.ok(sensitivity.changedScenarios.some(item=>item.poseScenario==='corner-02'));
- assert.equal(planCalls,34);
+ assert.equal(planCalls,51);
 });
 
 test('planner worker fails closed when joint re-planning budget cannot cover every scenario',()=>{
@@ -244,9 +249,9 @@ test('planner worker excludes re-optimized candidates at the articulation stop t
  const sensitivity=result.jointReplanSensitivity;
  assert.equal(sensitivity.status,'no-feasible-candidate-in-joint-replan-scenario');
  assert.equal(sensitivity.recommendation,null);
- assert.equal(sensitivity.noFeasibleScenarios.length,34);
- assert.equal(sensitivity.completedScenarioCount,34);
- assert.equal(planCalls,34);
+ assert.equal(sensitivity.noFeasibleScenarios.length,51);
+ assert.equal(sensitivity.completedScenarioCount,51);
+ assert.equal(planCalls,51);
 });
 
 
@@ -255,8 +260,8 @@ test('planner worker jointly screens conservative candidates when nominal and re
  const sensitivity=result.jointReplanSensitivity;
  assert.equal(sensitivity.status,'stable-across-sampled-joint-reoptimized-scenarios');
  assert.equal(sensitivity.replanningComplete,true);
- assert.equal(sensitivity.completedScenarioCount,34);
- assert.equal(planCalls,34);
+ assert.equal(sensitivity.completedScenarioCount,51);
+ assert.equal(planCalls,51);
  assert.equal(result.ok,true);
  assert.equal(result.jointReplannedRoute.integrated,true);
  assert.equal(result.fixedConservativeCandidateRoutes.length,2);
