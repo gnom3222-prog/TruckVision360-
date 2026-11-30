@@ -256,3 +256,12 @@ PWA v284 заменяет промежуточную v283: `truckvision.js?v=202
 
 
 Промежуточные полные CI #1867/#1459 на SHA cdfa2d2 выявили 6 регрессий (653/659): per-wheel clearance слишком строго отклонял неизвестный угол руля в неподвижной исходной позе, хотя существующая модель различает начальное состояние и первое рулевое действие. Исправление не доверяет stale steer: для исходной позы использует только ориентационно-независимую описанную оболочку вокруг центра шины, не оценивает ориентированный полигон, а первое известное рулевое воздействие проверяет отдельно до движения. Неизвестный steer в движущемся сегменте по-прежнему блокирует per-wheel clearance. Полные CI #1879/#1471 на SHA 5d3ca2a завершились с 658/659: единственная ошибка была в чрезмерно экранированном regex smoke-теста. Исправлено коммитом 3fa63193b08c796f3887645b11e444b677213c59; повторные CI на последнем SHA пока не подтверждены. После тестового исправления добавлен коммит статуса до SHA 3b7a21cbff3f650fbfdcb63b298951033099179c. Preview v287 не подтверждён.
+
+### 2026-11-30 — PWA v288: explicit steering required by shared wheel geometry
+
+- Removed the implicit `steer = 0` fallback from `vehicle-physics.js` `wheelFootprints()`. When the third argument is omitted, the state must carry a finite steering angle and must not declare `steerKnown: false`.
+- Added a regression test for missing steering, stale numeric steering explicitly marked unknown, a confirmed state angle, and an explicit caller override.
+- Updated the one axle-group fixture that intentionally used the old straight-ahead default.
+- Aligned page, Planner Worker and Service Worker resources to physics v25, worker v25 and cache v288.
+- `voice.js` and `camera-measure.js` remain unchanged.
+- Full CI is required on the final PR head. No physical iPhone or vehicle test is claimed.

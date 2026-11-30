@@ -1799,10 +1799,10 @@
    throw new Error('Положение автопоезда для геометрии колёс некорректно.');
   }
   if(steer===undefined){
-   if(q.steerKnown===false){
-    throw new Error('Угол поворота передних колёс не подтверждён для состояния автопоезда.');
+   if(q.steerKnown===false||!Number.isFinite(q.steer)){
+    throw new Error('Угол поворота передних колёс должен быть явно задан и подтверждён для состояния автопоезда.');
    }
-   steer=Number.isFinite(q.steer)?q.steer:0;
+   steer=q.steer;
   }
   if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2){
    throw new Error('Угол поворота передних колёс некорректен.');

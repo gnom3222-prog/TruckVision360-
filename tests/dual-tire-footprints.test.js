@@ -10,7 +10,7 @@ const base={
  tractorFrontTrack:2.05,tractorSteeringTrack:2.05,tractorRearTrack:2.05,
  trailerTrack:2.74,tireLength:0.72,tireWidth:0.32
 };
-const pose={x:0,y:0,psi:0,psiT:0};
+const pose={x:0,y:0,psi:0,psiT:0,steer:0,steerKnown:true};
 const pairParams={
  ...base,
  tractorRearTireCenterSpacing:0.36,
