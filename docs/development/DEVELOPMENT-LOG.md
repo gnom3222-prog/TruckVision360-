@@ -289,3 +289,9 @@ The new PR's full CI is pending. No Cloudflare Pages v289 publication, physical 
 A follow-up audit found that articulationExposure() still labeled a peak at an unknown initial pose with gear +1 and steer 0, even though the planner's initial snapshot now preserves those controls as unknown. The peak report now uses stateGearKnown()/stateSteerKnown(), emits null for unknown gear/steer, and includes explicit known flags. The articulation angle remains available because it depends on tractor/trailer headings, not the transmission or steering input.
 
 Added a regression test for an unknown initial pose and updated the expected known-state snapshot. PWA resources are aligned to articulated-planner v18, planner-worker v27, vehicle-physics v26, truckvision v51, and Service Worker cache v290. Full CI is required on the final PR head. No voice.js or camera-measure.js changes.
+
+### PR #102 validation note — test fixtures corrected, final CI pending
+
+The first PR #102 full test attempt exposed two test-only issues: the gate-envelope test's near-equal route candidates became intentionally ambiguous after the initial steering envelope reduced the nominal clearance slightly, and the explicit-steering override fixture omitted the required measured tractorSteeringTrack. The test now uses a tighter comparison tolerance so it isolates gate-envelope geometry, and the explicit override fixture supplies a test-only 2.05 m steering track. The initial articulation snapshot test was also corrected to use local known-flag checks rather than helpers scoped inside per-wheel analysis.
+
+The latest head is e4d7d59892541c311c6b6d3a914ede0057d2f9ee. Cloudflare Pages Preview deployed successfully at https://2f81de39.truckvision360.pages.dev. Vehicle physics run #46518618653 and TruckVision checks run #46518618629 are still running; the Cloudflare Workers build check is also in progress. PR #102 remains draft/open until both full suites complete successfully.
