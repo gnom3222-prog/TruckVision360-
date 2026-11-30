@@ -620,6 +620,28 @@ test('calibrated wheel footprints cover two tractor axles and all three trailer 
  assert.equal(trailerLeft.polygon.length,4);
 });
 
+test('wheel footprints never infer straight-ahead steering when no confirmed angle is available',()=>{
+ const p={
+  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
+  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
+  tractorFrontTrack:2.05,tractorSteeringTrack:2.05,tractorRearTrack:2.05,trailerTrack:2.79,
+  tireLength:0.72,tireWidth:0.44
+ };
+ const q={x:0,y:0,psi:0,psiT:0};
+ assert.throws(
+  ()=>physics.wheelFootprints(q,p),
+  /должен быть явно задан и подтверждён/
+ );
+ assert.throws(
+  ()=>physics.wheelFootprints({...q,steer:0.18,steerKnown:false},p),
+  /должен быть явно задан и подтверждён/
+ );
+ const confirmed=physics.wheelFootprints({...q,steer:0,steerKnown:true},p);
+ assert.equal(confirmed.length,10);
+ const explicitOverride=physics.wheelFootprints(q,p,0);
+ assert.equal(explicitOverride.length,10);
+});
+
 test('trailer tire footprints are part of the collision envelope beyond the cargo body',()=>{
  const p={
   wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
@@ -979,7 +1001,7 @@ test('trailer axle-specific tire group widths override the shared fallback indep
   trailerAxle1TireGroupWidth:0.74,
   trailerAxle3TireGroupWidth:0.72
  };
- const q={x:0,y:0,psi:0,psiT:0};
+ const q={x:0,y:0,psi:0,psiT:0,steer:0,steerKnown:true};
  const groups=physics.wheelFootprints(q,p);
  const widths=[1,2,3].map(axle=>{
   const group=groups.find(item=>item.vehiclePart==='полуприцеп'&&item.axleIndex===axle&&item.side==='left');
