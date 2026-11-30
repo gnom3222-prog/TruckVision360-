@@ -1740,9 +1740,18 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
  function recommendStart(states,options={}){
   if(!Array.isArray(states)||states.length<2)return {ok:false,reason:'route-too-short'};
   const steeringThreshold=Number.isFinite(options.steeringThreshold)&&options.steeringThreshold>0?options.steeringThreshold:0.08;
+  for(let i=1;i<states.length;i++){
+   const sample=states[i];
+   if(!sample||(sample.gear!==1&&sample.gear!==-1)){
+    return {ok:false,reason:'invalid-route-gear',index:i};
+   }
+   if(typeof sample.steer!=='number'||!Number.isFinite(sample.steer)){
+    return {ok:false,reason:'invalid-route-steering',index:i};
+   }
+  }
   let distance=0;
   const first=states[1];
-  const initialGear=(first.gear??1)<0?-1:1;
+  const initialGear=first.gear;
   let firstTurn=null;
   let firstTurnDistance=null;
   let firstTurnGear=null;
@@ -1754,11 +1763,11 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    }catch(error){
     return {ok:false,reason:'invalid-route-distance',message:error&&error.message?error.message:String(error)};
    }
-   const steer=Number(current.steer)||0;
+   const steer=current.steer;
    if(Math.abs(steer)>=steeringThreshold){
     firstTurn=steer>0?'left':'right';
     firstTurnDistance=distance;
-    firstTurnGear=(current.gear??initialGear)<0?-1:1;
+    firstTurnGear=current.gear;
     // Positive yaw is counter-clockwise (left); reverse gear flips yaw for the same steering angle.
     tractorYawDirection=steer*firstTurnGear>0?'left':'right';
     break;
