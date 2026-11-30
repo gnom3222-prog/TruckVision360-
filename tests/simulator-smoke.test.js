@@ -2107,7 +2107,10 @@ test('PWA v289 uses a conservative unknown-steering collision envelope',()=>{
  assert.match(physicsSource,/orientation-independent-circumscribed-envelope/);
  assert.match(plannerSource,/moving per-part clearance analysis/);
  assert.match(app,/moving-route-steering-unknown/);
+ assert.match(app,/steeringOrientationWarning/);
  assert.match(app,/ориентация передних шин не подтверждена; показана описанная оболочка/);
+ assert.match(app,/использована описанная оболочка/);
+ assert.match(app,/steer:null,steerKnown:false/);
  assert.equal(app.includes('path[0]?.gear||1'),false);
  assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
  assert.match(serviceWorker,/const CACHE = 'truckvision360-v289'/);
