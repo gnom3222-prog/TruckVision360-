@@ -2189,3 +2189,124 @@ test('bounded suspension envelope contains sampled feasible rigid-plane poses ac
   }
  }
 });
+
+function horizontalMotionAxis(min,max,uncertainty=0.005){
+ return {min,max,uncertainty};
+}
+function cabHorizontalMotionConfig(){
+ return {
+  longitudinal:horizontalMotionAxis(-0.02,0.03),
+  lateral:horizontalMotionAxis(-0.015,0.02),
+  headingDeg:horizontalMotionAxis(-0.8,1.1,0.1)
+ };
+}
+function mirrorHorizontalMotionConfig(longitudinal,lateral,headingDeg){
+ return {longitudinal,lateral,headingDeg};
+}
+
+test('continuous horizontal rigid-component envelope contains sampled translations and yaw rotations',()=>{
+ const origin={x:3.2,y:-1.4};
+ const heading=0.37;
+ const c=Math.cos(heading),s=Math.sin(heading);
+ const toWorld=(x,y)=>({x:origin.x+x*c-y*s,y:origin.y+x*s+y*c});
+ const localPolygon=[{x:1.1,y:0.7},{x:-0.9,y:0.7},{x:-0.9,y:-0.6},{x:1.1,y:-0.6}];
+ const polygon=localPolygon.map(point=>toWorld(point.x,point.y));
+ const config={
+  longitudinal:horizontalMotionAxis(-0.03,0.04,0.006),
+  lateral:horizontalMotionAxis(-0.02,0.025,0.004),
+  headingDeg:horizontalMotionAxis(-1.2,1.7,0.15)
+ };
+ const result=physics.horizontalMotionEnvelope(polygon,origin,heading,config,'test component');
+ assert.equal(result.status,'bounded-rigid-component-motion-envelope');
+ assert.equal(result.model,'continuous-yaw-extrema-local-axis-aligned-bound');
+ const envelopeLocal=result.polygon.map(point=>{
+  const dx=point.x-origin.x,dy=point.y-origin.y;
+  return {x:dx*c+dy*s,y:-dx*s+dy*c};
+ });
+ const bounds={
+  minX:Math.min(...envelopeLocal.map(point=>point.x)),
+  maxX:Math.max(...envelopeLocal.map(point=>point.x)),
+  minY:Math.min(...envelopeLocal.map(point=>point.y)),
+  maxY:Math.max(...envelopeLocal.map(point=>point.y))
+ };
+ const angleMin=(config.headingDeg.min-config.headingDeg.uncertainty)*Math.PI/180;
+ const angleMax=(config.headingDeg.max+config.headingDeg.uncertainty)*Math.PI/180;
+ const dxValues=[config.longitudinal.min-config.longitudinal.uncertainty,config.longitudinal.max+config.longitudinal.uncertainty];
+ const dyValues=[config.lateral.min-config.lateral.uncertainty,config.lateral.max+config.lateral.uncertainty];
+ for(let step=0;step<=400;step++){
+  const angle=angleMin+(angleMax-angleMin)*step/400;
+  const ca=Math.cos(angle),sa=Math.sin(angle);
+  for(const point of localPolygon){
+   const rotated={x:point.x*ca-point.y*sa,y:point.x*sa+point.y*ca};
+   for(const dx of dxValues)for(const dy of dyValues){
+    const x=rotated.x+dx,y=rotated.y+dy;
+    assert.ok(x>=bounds.minX-1e-10&&x<=bounds.maxX+1e-10,
+     'sampled longitudinal vertex escaped the continuous-yaw envelope');
+    assert.ok(y>=bounds.minY-1e-10&&y<=bounds.maxY+1e-10,
+     'sampled lateral vertex escaped the continuous-yaw envelope');
+   }
+  }
+ }
+});
+
+test('cab and left/right mirrors use independent composed horizontal motion bounds',()=>{
+ const q={x:0,y:0,psi:0.31,psiT:-0.12};
+ const cabMotion=cabHorizontalMotionConfig();
+ const mirrorMotion={
+  left:mirrorHorizontalMotionConfig(
+   horizontalMotionAxis(-0.01,0.02,0.003),
+   horizontalMotionAxis(-0.03,0.01,0.004),
+   horizontalMotionAxis(-1.5,0.5,0.1)
+  ),
+  right:mirrorHorizontalMotionConfig(
+   horizontalMotionAxis(-0.02,0.01,0.003),
+   horizontalMotionAxis(-0.01,0.04,0.004),
+   horizontalMotionAxis(-0.4,1.2,0.1)
+  )
+ };
+ const p={
+  ...suspensionGeometryParams,
+  mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8,
+  cabMountHorizontalMotion:cabMotion,
+  mirrorHorizontalDeflection:mirrorMotion
+ };
+ const parts=physics.vehicleCollisionParts(q,p,0,true);
+ const cab=parts[1].components.find(component=>component.name==='кабина');
+ const mirrors=parts[1].components.filter(component=>component.name.includes('зеркало'));
+ const nominalCab=physics.vehiclePolygons(q,p)[1];
+ assert.equal(cab.horizontalMotionStatus,'bounded-rigid-component-motion-envelope');
+ assert.equal(mirrors.length,2);
+ assert.ok(mirrors.every(mirror=>mirror.horizontalMotionStatus==='bounded-composed-cab-and-mirror-motion-envelope'));
+ const width=polygon=>{
+  const c=Math.cos(q.psi),s=Math.sin(q.psi);
+  const lateral=polygon.map(point=>-point.x*s+point.y*c);
+  return Math.max(...lateral)-Math.min(...lateral);
+ };
+ assert.ok(width(cab.polygon)>width(nominalCab));
+ assert.notDeepEqual(mirrors[0].polygon,mirrors[1].polygon,
+  'left and right mirror mount intervals must remain independent');
+});
+
+test('horizontal cab and mirror motion bounds are validated and missing bounds remain unassessed',()=>{
+ const cab=cabHorizontalMotionConfig();
+ assert.deepEqual(physics.validateCabMirrorHorizontalMotion({cabMountHorizontalMotion:cab}),[]);
+ const invalid={...cab,headingDeg:horizontalMotionAxis(4,-4,0.1)};
+ assert.ok(physics.validateCabMirrorHorizontalMotion({cabMountHorizontalMotion:invalid})
+  .some(error=>error.includes('headingDeg')));
+ const incompleteMirrors={
+  cabMountHorizontalMotion:cab,
+  mirrorHorizontalDeflection:{left:cab}
+ };
+ assert.ok(physics.validateCabMirrorHorizontalMotion(incompleteMirrors)
+  .some(error=>error.includes('mirrorHorizontalDeflection.right')));
+ const q={x:0,y:0,psi:0,psiT:0};
+ const p={...suspensionGeometryParams,mirrorOutboard:0.45,mirrorLongitudinal:3,mirrorLength:0.8};
+ const parts=physics.vehicleCollisionParts(q,p,0,true);
+ const cabPart=parts[1].components.find(component=>component.name==='кабина');
+ const mirrors=parts[1].components.filter(component=>component.name.includes('зеркало'));
+ assert.equal(cabPart.horizontalMotionStatus,'not-assessed');
+ assert.ok(mirrors.every(mirror=>mirror.horizontalMotionStatus==='not-assessed'));
+ const calibration=physics.vehicleGeometryCalibrationStatus(p);
+ assert.ok(calibration.missingBounds.some(item=>item.parameter==='cabMountHorizontalMotion'));
+ assert.ok(calibration.missingBounds.some(item=>item.parameter==='mirrorHorizontalDeflection'));
+});
