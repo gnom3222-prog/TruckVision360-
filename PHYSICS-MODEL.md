@@ -1364,3 +1364,12 @@ U=\min\left(\pi,\max\left(a,b,\frac{a+b+Md}{2}+\varepsilon_\beta\right)\right)
 Это верхняя оценка только внутри принятой кинематической модели при постоянных управлении/передаче на сегменте. Она не включает отдельную численную границу ошибки RK4, люфты, упругость седла/рамы, динамику шин и подвески, а также реальные ограничения производителя. Порог предупреждения 45° и демонстрационный стоп-порог 55° остаются программными порогами, не заводскими пределами безопасности.
 
 Для PWA v270 используются articulated-planner.js?v=20261130-14, truckvision.js?v=20261130-37, planner-worker.js?v=20261130-18 и Service Worker cache truckvision360-v270. voice.js и camera-measure.js не изменялись.
+
+
+## Fail-closed validation of the first maneuver action — PWA v274
+
+`recommendStart(states)` now requires every movement sample to contain an explicit gear of exactly `+1` or `-1` and a finite numeric steering input. Missing, malformed, or non-finite controls return `invalid-route-gear` or `invalid-route-steering`; they are no longer silently converted to forward gear or zero steering. `compareStartCandidates()` consequently reports an invalid candidate route and cannot produce a preferred side from incomplete control data.
+
+This validation prevents an incomplete route record from being presented as a straight-ahead or forward-start recommendation. It does not make the recommendation a physical steering command: the steering value is the planner's equivalent bicycle-model input, not the driver's steering-wheel angle or measured Volvo road-wheel angle. The left/right result remains a kinematic, finite-candidate recommendation subject to the documented geometry, pose, sensor and model limitations.
+
+PWA v274 uses `articulated-planner.js?v=20261130-15`, `truckvision.js?v=20261130-40`, `planner-worker.js?v=20261130-19`, and Service Worker cache `truckvision360-v274`.
