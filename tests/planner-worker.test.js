@@ -120,8 +120,8 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
     activeParameterCount:1,scenarioCount:3,testedScenarioCount:2,
     kinematicParameterUncertaintyIncluded:true,
     completedScenarios:[
-     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
-     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
+     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7},endpointSides:{wheelbase:'min'}},
+     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9},endpointSides:{wheelbase:'max'}}
     ]
    }
   }),
@@ -273,8 +273,8 @@ test('planner worker evaluates the finite joint geometry-by-initial-pose replay'
     suppliedBounds:{wheelbase:{min:3.7,max:3.9,nominal:3.8}},
     kinematicParameterUncertaintyIncluded:true,
     completedScenarios:[
-     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
-     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
+     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7},endpointSides:{wheelbase:'min'}},
+     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9},endpointSides:{wheelbase:'max'}}
     ]
    }
   }),
@@ -409,8 +409,8 @@ test('planner worker withholds a first-action recommendation when joint geometry
     suppliedBounds:{wheelbase:{min:3.7,max:3.9,nominal:3.8}},
     kinematicParameterUncertaintyIncluded:true,
     completedScenarios:[
-     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
-     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
+     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7},endpointSides:{wheelbase:'min'}},
+     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9},endpointSides:{wheelbase:'max'}}
     ]
    }
   }),
@@ -535,8 +535,8 @@ test('planner worker jointly screens manual candidates when the nominal first ac
     suppliedBounds:{wheelbase:{min:3.7,max:3.9,nominal:3.8}},
     kinematicParameterUncertaintyIncluded:true,
     completedScenarios:[
-     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
-     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
+     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7},endpointSides:{wheelbase:'min'}},
+     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9},endpointSides:{wheelbase:'max'}}
     ]
    }
   }),
