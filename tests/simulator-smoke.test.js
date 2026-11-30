@@ -2023,29 +2023,29 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v263 keeps camera coplanarity warnings and cache keys aligned',()=>{
+test('PWA v264 keeps camera warnings and horizontal-envelope cache keys aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
  const plannerWorker=fs.readFileSync(path.join(root,'planner-worker.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
- assert.match(index,/vehicle-physics\.js\?v=20261130-19/);
+ assert.match(index,/vehicle-physics\.js\?v=20261130-20/);
  assert.match(index,/articulated-planner\.js\?v=20261129-9/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261129-9/);
- assert.match(index,/truckvision\.js\?v=20261130-31/);
+ assert.match(index,/truckvision\.js\?v=20261130-32/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261130-8/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
  assert.match(index,/id="cameraObstacleCoplanarConfirmed"/);
- assert.match(app,/planner-worker\.js\?v=20261130-11/);
+ assert.match(app,/planner-worker\.js\?v=20261130-12/);
  assert.match(app,/coplanarity\.confirmed!==true/);
  assert.match(app,/sample\.coplanarityConfirmed!==true/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v263'/);
- assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-19/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-31/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v264'/);
+ assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-20/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-32/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-8/);
- assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-11/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-12/);
 });
 
 test('cab and mirror vertical-motion bounds are explicit PWA settings',()=>{
@@ -2593,4 +2593,42 @@ test('a change from synchronized to unsynchronized LiDAR data invalidates the pr
  assert.equal(stream.dataQualityBlocked,false);
  const recoveredDiagnostics=windowObject.TruckVisionGetPerceptionCoverageDiagnostics();
  assert.equal(recoveredDiagnostics.objectVisibility.lidarRayEvidence.scanSampling.routeBlocking,false);
+});
+
+test('cab and mirror horizontal-motion bounds are explicit PWA settings',()=>{
+ const root=path.join(__dirname,'..');
+ const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
+ const physicsSource=fs.readFileSync(path.join(root,'vehicle-physics.js'),'utf8');
+ assert.match(index,/id="cabMountHorizontalMotion"/);
+ assert.match(index,/id="mirrorHorizontalDeflection"/);
+ assert.match(app,/cabMountHorizontalMotion:null/);
+ assert.match(app,/mirrorHorizontalDeflection:null/);
+ assert.match(app,/cabMountHorizontalMotion','mirrorHorizontalDeflection'/);
+ assert.match(physicsSource,/continuous-yaw-extrema-local-axis-aligned-bound/);
+ assert.match(physicsSource,/bounded-composed-cab-and-mirror-motion-envelope/);
+});
+
+test('cab and mirror horizontal-motion JSON settings are parsed and validated',()=>{
+ const {elements,windowObject}=bootSimulator();
+ const axis=(min,max,uncertainty=0.005)=>({min,max,uncertainty});
+ elements.cabMountHorizontalMotion.value=JSON.stringify({
+  longitudinal:axis(-0.02,0.02),lateral:axis(-0.015,0.02),
+  headingDeg:axis(-0.8,0.8,0.1)
+ });
+ const side=offset=>({
+  longitudinal:axis(-0.01,0.01),lateral:axis(-offset,offset),
+  headingDeg:axis(-0.5,0.5,0.1)
+ });
+ elements.mirrorHorizontalDeflection.value=JSON.stringify({
+  left:side(0.02),right:side(0.03)
+ });
+ elements.apply.onclick();
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Параметры не применены/);
+ const vertical=windowObject.TruckVisionGetClearanceDiagnostics().verticalClearance;
+ assert.equal(vertical.cabMountHorizontalMotionConfigured,true);
+ assert.equal(vertical.mirrorHorizontalDeflectionConfigured,true);
+ elements.mirrorHorizontalDeflection.value=JSON.stringify({left:side(0.02)});
+ elements.apply.onclick();
+ assert.match(elements.routeAdvice.textContent,/mirrorHorizontalDeflection.right/);
 });
