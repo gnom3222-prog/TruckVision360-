@@ -9,7 +9,7 @@ const geometry=require('../camera-geometry.js');
 function bootCamera(options={}){
  const elements={},windowListeners={},documentListeners={};
  const context={clearRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},stroke(){},arc(){},fill(){},fillText(){}};
- const ids=['measureVideo','measureOverlay','cameraStatus','cameraStreamInfo','cameraStart','cameraStop','cameraCalibrate','cameraMeasureGate','cameraReset','cameraReferenceWidth','cameraReferenceHeight','cameraPointSigma','cameraReferenceSigma','gateWidth','gateWidthUncertainty','gateCenterX','gateCenterY','gateHeadingDeg','gatePostWidth','gateDepth','gatePositionUncertainty','gateHeadingUncertaintyDeg','gatePostWidthUncertainty','gateDepthUncertainty','gateLintelEnabled','gateLintelAlignmentConfirmed','gateLintelFloorUncertainty','gateLintelThickness','gateLintelThicknessUncertainty','gateLintelSpan','gateLintelSpanUncertainty','gateLintelDepth','gateLintelDepthUncertainty','gateResult','cameraMeasureObstacle','cameraClearObstacles','cameraObstacleName','cameraObstacleX','cameraObstacleY','cameraObstacleHeading','cameraObstaclePositionUncertaintyX','cameraObstaclePositionUncertaintyY','cameraObstacleHeadingUncertaintyDeg','cameraObstacleRepeatabilityWidthTolerance','cameraObstacleRepeatabilityDepthTolerance','cameraObstacleRepeatabilityStatus','cameraClearObstacleRepeats','cameraObstacleHeight','cameraObstacleHeightUncertainty','cameraObstacleBaseDatumUncertainty','cameraObstacleVerticalDatumConfirmed','cameraGateCoplanarConfirmed','cameraObstacleCoplanarConfirmed','cameraRepeatabilityWidthTolerance','cameraRepeatabilityHeightTolerance','cameraRepeatabilityStatus','cameraClearGateRepeats'];
+ const ids=['measureVideo','measureOverlay','cameraStatus','cameraStreamInfo','cameraStart','cameraStop','cameraCalibrate','cameraMeasureGate','cameraReset','cameraReferenceWidth','cameraReferenceHeight','cameraPointSigma','cameraReferenceSigma','gateWidth','gateWidthUncertainty','gateCenterX','gateCenterY','gateHeadingDeg','gatePostWidth','gateDepth','gatePositionUncertainty','gateHeadingUncertaintyDeg','gatePostWidthUncertainty','gateDepthUncertainty','gateLintelEnabled','gateLintelAlignmentConfirmed','gateLintelFloorUncertainty','gateLintelThickness','gateLintelThicknessUncertainty','gateLintelSpan','gateLintelSpanUncertainty','gateLintelDepth','gateLintelDepthUncertainty','gateResult','cameraMeasureObstacle','cameraClearObstacles','cameraObstacleName','cameraObstacleX','cameraObstacleY','cameraObstacleHeading','cameraObstaclePositionUncertaintyX','cameraObstaclePositionUncertaintyY','cameraObstacleHeadingUncertaintyDeg','cameraObstacleRepeatabilityWidthTolerance','cameraObstacleRepeatabilityDepthTolerance','cameraObstacleRepeatabilityStatus','cameraClearObstacleRepeats','cameraObstacleHeight','cameraObstacleHeightUncertainty','cameraObstacleBaseDatumUncertainty','cameraObstacleVerticalDatumConfirmed','cameraGateCoplanarConfirmed','cameraObstacleCoplanarConfirmed','cameraGateIndependentCheckConfirmed','cameraObstacleIndependentCheckConfirmed','cameraRepeatabilityWidthTolerance','cameraRepeatabilityHeightTolerance','cameraRepeatabilityStatus','cameraClearGateRepeats'];
  for(const id of ids){
   elements[id]={
    id,value:({
@@ -74,6 +74,10 @@ function bootCamera(options={}){
   if(type==='click'&&options.coplanarityConfirmed!==false){
    if(id==='cameraMeasureGate')elements.cameraGateCoplanarConfirmed.checked=true;
    if(id==='cameraMeasureObstacle')elements.cameraObstacleCoplanarConfirmed.checked=true;
+  }
+  if(type==='click'&&options.independentVerificationConfirmed!==false){
+   if(id==='cameraMeasureGate')elements.cameraGateIndependentCheckConfirmed.checked=true;
+   if(id==='cameraMeasureObstacle')elements.cameraObstacleIndependentCheckConfirmed.checked=true;
   }
   return elements[id].listeners[type][0](event);
  };
@@ -1166,6 +1170,37 @@ test('camera gate repeatability series cannot mix manually entered map poses',as
  assert.equal(camera.appliedRegistrations.length,0);
  assert.match(camera.elements.cameraStatus.textContent,/изменились внутри серии/);
  camera.fire('cameraStop','click');
+});
+
+
+test('camera gate and obstacle measurement require an explicit tape or laser cross-check',async()=>{
+ const gate=bootCamera({independentVerificationConfirmed:false});
+ await gate.fire('cameraStart','click');
+ await gate.fire('cameraCalibrate','click');
+ await gate.tap(referenceFramePoints);
+ await gate.fire('cameraMeasureGate','click');
+ assert.match(gate.elements.cameraStatus.textContent,/сверены рулеткой или лазерным дальномером/);
+ assert.equal(gate.appliedRegistrations.length,0);
+ gate.fire('cameraStop','click');
+
+ const obstacle=bootCamera({independentVerificationConfirmed:false});
+ await obstacle.fire('cameraStart','click');
+ await obstacle.fire('cameraCalibrate','click');
+ await obstacle.tap(referenceFramePoints);
+ await obstacle.fire('cameraMeasureObstacle','click');
+ assert.match(obstacle.elements.cameraStatus.textContent,/сверены рулеткой или лазерным дальномером/);
+ assert.equal(obstacle.obstacleRegistrations.length,0);
+ obstacle.fire('cameraStop','click');
+});
+
+test('clearing a camera measurement repeatability series resets the independent cross-check confirmation',()=>{
+ const camera=bootCamera();
+ camera.elements.cameraGateIndependentCheckConfirmed.checked=true;
+ camera.elements.cameraObstacleIndependentCheckConfirmed.checked=true;
+ camera.fire('cameraClearGateRepeats','click');
+ camera.fire('cameraClearObstacleRepeats','click');
+ assert.equal(camera.elements.cameraGateIndependentCheckConfirmed.checked,false);
+ assert.equal(camera.elements.cameraObstacleIndependentCheckConfirmed.checked,false);
 });
 
 test('camera UI clearly states coplanarity is an operator assertion and not vision verified',()=>{
