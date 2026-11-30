@@ -622,6 +622,32 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   if(q&&(!Number.isFinite(q.psi)||!Number.isFinite(q.psiT))){
    throw new Error('Articulation state is invalid for swept-clearance checking.');
   }
+  // Use the exact bounded cab/mirror polygons used by collision checking.
+  // The Hausdorff sweep rate must include their operator-supplied horizontal
+  // translation/yaw envelopes, not only nominal cab and mirror dimensions.
+  if(rootPhysics&&typeof rootPhysics.vehiclePolygons==='function'&&
+     typeof rootPhysics.horizontalMotionEnvelope==='function'&&
+     typeof rootPhysics.mirrorPolygons==='function'){
+   const envelopePose=q&&[q.x,q.y,q.psi,q.psiT].every(Number.isFinite)?
+    q:{x:0,y:0,psi:0,psiT:0};
+   const bodyPolygons=rootPhysics.vehiclePolygons(envelopePose,p);
+   const cabAnchor={
+    x:envelopePose.x+cabOffset*Math.cos(envelopePose.psi),
+    y:envelopePose.y+cabOffset*Math.sin(envelopePose.psi)
+   };
+   const cabEnvelope=rootPhysics.horizontalMotionEnvelope(
+    bodyPolygons[1],cabAnchor,envelopePose.psi,p.cabMountHorizontalMotion,'cabMountHorizontalMotion'
+   );
+   const mirrorComponents=rootPhysics.mirrorPolygons(envelopePose,p);
+   const horizontalComponents=[cabEnvelope.polygon,...mirrorComponents.map(component=>component.polygon)];
+   for(const polygon of horizontalComponents){
+    if(!Array.isArray(polygon))continue;
+    for(const point of polygon){
+     const radius=Math.hypot(point.x-envelopePose.x,point.y-envelopePose.y);
+     if(Number.isFinite(radius))cabRadiusFromRearAxle=Math.max(cabRadiusFromRearAxle,radius);
+    }
+   }
+  }
   const hitchYawCoupling=hitchOffset*tractorYawPerMeter;
   // Every axle may have its own measured track and tire-group width. The swept
   // envelope uses the largest combined outer width and all actual axle offsets.
