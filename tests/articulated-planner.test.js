@@ -3943,19 +3943,23 @@ test('per-wheel clearance rejects moving segments whose numeric gear or steering
  );
 });
 
-test('per-wheel clearance refuses unknown initial steering but records unknown initial gear without inventing forward',()=>{
+test('per-wheel clearance uses an orientation-independent envelope for unknown initial steering and preserves unknown initial gear',()=>{
  const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const next={...start,x:0.05,stepDistance:0.05};
+ const farObstacle={x:50,y:50,w:0.2,h:0.2,name:'unknown initial control far obstacle'};
  const unknownInitialSteer={...start,steerKnown:false};
- assert.throws(
-  ()=>planner.analyzeWheelTrajectoryClearance([unknownInitialSteer],[],params),
-  /unknown steering/
+ const steeringResult=planner.analyzeWheelTrajectoryClearance(
+  [unknownInitialSteer,next],[farObstacle],params
  );
+ assert.equal(steeringResult.initialSteeringOrientationUnknown,true);
+ assert.equal(steeringResult.segmentDiagnostics[0].initialSteeringSelectionAtSegmentStart,true);
+ assert.equal(steeringResult.segmentDiagnostics[0].controlStartPoseChecked,true);
+ assert.ok(steeringResult.wheels.every(wheel=>wheel.polygonOrientationUnverifiedSamples===1));
 
  const unknownInitialGear={...start,gearKnown:false};
- const next={...start,x:0.05,stepDistance:0.05};
- const result=planner.analyzeWheelTrajectoryClearance([unknownInitialGear,next],[],params);
- assert.equal(result.segmentsWithInitialGearSelection,1);
- assert.equal(result.segmentDiagnostics[0].gearTransition.kind,'initial-gear-selection');
- assert.equal(result.segmentDiagnostics[0].gearTransition.from,null);
- assert.equal(result.segmentDiagnostics[0].gearTransition.to,1);
+ const gearResult=planner.analyzeWheelTrajectoryClearance([unknownInitialGear,next],[],params);
+ assert.equal(gearResult.segmentsWithInitialGearSelection,1);
+ assert.equal(gearResult.segmentDiagnostics[0].gearTransition.kind,'initial-gear-selection');
+ assert.equal(gearResult.segmentDiagnostics[0].gearTransition.from,null);
+ assert.equal(gearResult.segmentDiagnostics[0].gearTransition.to,1);
 });
