@@ -2265,12 +2265,16 @@
      const dx=sample.center.x-previous.center.x;
      const dy=sample.center.y-previous.center.y;
      const centerDistance=Math.hypot(dx,dy);
+     const referenceDistance=Math.hypot(
+      state.q.x-previousState.q.x,state.q.y-previousState.q.y
+     );
      const lateralChordDisplacement=
       -Math.sin(previousState.q.psiT)*dx+Math.cos(previousState.q.psiT)*dy;
      const straightLateralTolerance=Math.max(1e-9,centerDistance*1e-8);
      let turnDirection;
-     if(centerDistance<1e-9){
-      turnDirection=Math.abs(deltaHeading)<1e-8?'stationary':'undetermined';
+     if(referenceDistance<1e-9||centerDistance<1e-9){
+      turnDirection=referenceDistance<1e-9&&centerDistance<1e-9&&
+       Math.abs(deltaHeading)<1e-8?'stationary':'undetermined';
      }else if(Math.abs(deltaHeading)>=1e-8){
       turnDirection=deltaHeading>0?'left':'right';
      }else if(Math.abs(lateralChordDisplacement)<=straightLateralTolerance){
@@ -2292,7 +2296,7 @@
      const integratedOuter=outerSide?integrated?.[outerSide]:null;
      return {
       axleIndex:axleIndex+1,centerDistance,leftWheelDistance,rightWheelDistance,
-      lateralChordDisplacement,straightLateralTolerance,
+      referenceDistance,lateralChordDisplacement,straightLateralTolerance,
       turnDirection,innerSide,outerSide,innerWheelDistance,outerWheelDistance,
       outerMinusInner:innerWheelDistance===null?null:outerWheelDistance-innerWheelDistance,
       integratedCenterDistance:integrated?.center??null,
