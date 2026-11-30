@@ -859,6 +859,37 @@ test('trailer wheel paths identify inner and outer sides for forward and reverse
  }
 });
 
+test('trailer wheel trajectory diagnostics withholds straight classification for small lateral micro-turns',()=>{
+ const p={
+  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
+  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3
+ };
+ const path=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0},
+  {x:0.5,y:0.00001,psi:0,psiT:1e-9,gear:1,steer:0}
+ ];
+ const result=physics.trailerWheelTrajectoryDiagnostics(path,p);
+ for(const segmentAxle of result.segments[0].axles){
+  assert.equal(segmentAxle.turnDirection,'undetermined');
+  assert.equal(segmentAxle.innerSide,null);
+  assert.ok(Math.abs(segmentAxle.lateralChordDisplacement)>segmentAxle.straightLateralTolerance);
+ }
+});
+
+test('trailer wheel trajectory diagnostics distinguishes a stationary segment from a straight drive',()=>{
+ const p={
+  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
+  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3
+ };
+ const result=physics.trailerWheelTrajectoryDiagnostics([
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0},
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0}
+ ],p);
+ assert.ok(result.segments[0].axles.every(axle=>
+  axle.turnDirection==='stationary'&&axle.innerSide===null
+ ));
+});
+
 test('trailer wheel trajectory diagnostics rejects malformed and sparse route data',()=>{
  const p={
   wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
