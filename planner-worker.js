@@ -2,7 +2,27 @@
 importScripts('./vehicle-physics.js?v=20261130-21','./articulated-planner.js?v=20261130-15');
 
 
-function validateParameterScenarioEvidence(sensitivity){
+function inspectRequestedParameterBounds(bounds,params){
+ const invalid=reason=>({ok:false,hasEntries:true,activeKeys:[],reason});
+ const isRecord=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
+ if(bounds===undefined||bounds===null)return {ok:true,hasEntries:false,activeKeys:[]};
+ if(!isRecord(bounds))return invalid('requested-parameter-bounds-invalid');
+ const entries=Object.entries(bounds);
+ if(!entries.length)return {ok:true,hasEntries:false,activeKeys:[]};
+ const activeKeys=[];
+ for(const [key,bound] of entries){
+  const nominal=params?.[key];
+  if(!key||!isRecord(bound)||
+     ![bound.min,bound.max,nominal].every(Number.isFinite)||
+     bound.min>bound.max||bound.min>nominal||nominal>bound.max){
+   return invalid('requested-parameter-bound-invalid');
+  }
+  if(bound.max-bound.min>1e-12)activeKeys.push(key);
+ }
+ return {ok:true,hasEntries:true,activeKeys};
+}
+
+function validateParameterScenarioEvidence(sensitivity,requestedBounds,baseParams){
  const invalid=reason=>({ok:false,reason});
  const isRecord=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
  const same=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-12;
@@ -11,6 +31,22 @@ function validateParameterScenarioEvidence(sensitivity){
  if(!isRecord(suppliedBounds))return invalid('parameter-bounds-missing');
  const entries=Object.entries(suppliedBounds);
  if(!entries.length)return invalid('parameter-bounds-empty');
+ const requested=inspectRequestedParameterBounds(requestedBounds,baseParams);
+ if(!requested.ok)return invalid(requested.reason);
+ const requestedKeys=Object.keys(requestedBounds||{}).sort();
+ const suppliedKeys=Object.keys(suppliedBounds).sort();
+ if(requestedKeys.length!==suppliedKeys.length||
+    requestedKeys.some((key,index)=>key!==suppliedKeys[index])){
+  return invalid('requested-parameter-bounds-mismatch');
+ }
+ for(const key of requestedKeys){
+  const expected=requestedBounds[key];
+  const supplied=suppliedBounds[key];
+  if(!same(supplied.min,expected.min)||!same(supplied.max,expected.max)||
+     !same(supplied.nominal,baseParams?.[key])){
+   return invalid('requested-parameter-bounds-mismatch');
+  }
+ }
  for(const [key,bound] of entries){
   if(!key||!isRecord(bound)||
      ![bound.min,bound.max,bound.nominal].every(Number.isFinite)||
@@ -285,8 +321,17 @@ self.addEventListener('message',event=>{
   const poseBoundsActive=['positionX','positionY','tractorHeadingDeg','trailerHeadingDeg'].every(key=>
    Number.isFinite(poseBounds[key])&&poseBounds[key]>0
   );
-  const activeParameterCount=Number.isInteger(parameterSensitivity.activeParameterCount)?
+  const requestedParameterBounds=inspectRequestedParameterBounds(
+   options.vehicleParameterBounds,options.params
+  );
+  const requestedActiveParameterCount=requestedParameterBounds.activeKeys.length;
+  const reportedActiveParameterCount=Number.isInteger(parameterSensitivity.activeParameterCount)?
    parameterSensitivity.activeParameterCount:0;
+  const activeParameterCount=Math.max(
+   requestedActiveParameterCount,
+   reportedActiveParameterCount,
+   requestedParameterBounds.ok?0:(requestedParameterBounds.hasEntries?1:0)
+  );
   const parameterScenarioCount=Number.isInteger(parameterSensitivity.testedScenarioCount)?
    parameterSensitivity.testedScenarioCount:0;
   const plannedParameterScenarioCount=Number.isInteger(parameterSensitivity.scenarioCount)?
@@ -303,7 +348,9 @@ self.addEventListener('message',event=>{
   const completedParameterScenarios=Array.isArray(parameterSensitivity.completedScenarios)?
    parameterSensitivity.completedScenarios:[];
   const parameterScenarioEvidence=activeParameterCount>0?
-   validateParameterScenarioEvidence(parameterSensitivity):
+   validateParameterScenarioEvidence(
+    parameterSensitivity,options.vehicleParameterBounds,options.params
+   ):
    {ok:false,reason:'no-active-parameters'};
   const parameterScenariosComplete=parameterScenarioEvidence.ok&&
    parameterScenarioCount>0&&plannedParameterScenarioCount===parameterScenarioCount&&
