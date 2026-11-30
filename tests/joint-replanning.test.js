@@ -73,7 +73,8 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=100000,maxJ
      status:'stable-across-joint-endpoint-combinations',
      coverage:'full-endpoint-combinations',
      interiorCoverage:'one-factor-midpoints',
-     activeParameterCount:1,testedScenarioCount:1,
+     activeParameterCount:1,scenarioCount:1,testedScenarioCount:1,
+     kinematicParameterUncertaintyIncluded:true,
      completedScenarios:[{
       name:'wheelbase-max',kind:'endpoint-combination',
       parameterValues:{wheelbase:3.9}
