@@ -1348,3 +1348,13 @@ Automated tests validate the workflow and provenance fields only. They do not pr
 - [ ] Verify Service Worker cache `truckvision360-v273` and `camera-measure.js?v=20261130-11`; keep `voice.js` unchanged.
 
 Acceptance boundary: this is a per-frame operator attestation gate, not an automatic tape/laser readout or comparison. The browser still does not prove that the external measurement was performed correctly.
+
+
+## PWA v274 maneuver recommendation validation
+
+- [ ] Update the installed PWA and confirm Service Worker cache `truckvision360-v274`, `articulated-planner.js?v=20261130-15`, `truckvision.js?v=20261130-40`, and `planner-worker.js?v=20261130-19`.
+- [ ] Confirm a valid route reports the first gear, steering-wheel direction, tractor yaw direction, and distance to first significant steering input.
+- [ ] In a controlled test fixture, remove a movement sample's gear or steering value; the app must report an unassessed/invalid recommendation rather than silently assuming forward or straight travel.
+- [ ] Confirm `voice.js` remains unchanged and no real-world maneuver is initiated from this test.
+
+Acceptance boundary: this is validation of planner inputs and PWA resource consistency. It does not calibrate the Volvo steering linkage or prove that the suggested action is safe on the physical vehicle.
