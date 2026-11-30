@@ -2870,8 +2870,7 @@ test('planner marks the initial transmission and steering inputs as unknown unti
 
 test('planner does not charge a steering change from an unknown initial angle',()=>{
  const target={x:0,y:0,psi:0,psiT:0};
- for(let index=0;index<12;index++)physics.rk4(target,0.7,0.12,0.05/0.7,params) &&
-  Object.assign(target,physics.rk4(target,0.7,0.12,0.05/0.7,params));
+ for(let index=0;index<12;index++)Object.assign(target,physics.rk4(target,0.7,0.12,0.05/0.7,params));
  const goal={x:target.x,y:target.y,heading:target.psi};
  const planFrom=start=>planner.plan({
   start,goal,params,obstacles:[],integrate,maxExpansions:500,
