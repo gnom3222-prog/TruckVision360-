@@ -714,6 +714,7 @@ test('camera refuses a second gate measurement from the same frozen frame',async
  await camera.fire('cameraMeasureGate','click');
  assert.match(camera.elements.cameraStatus.textContent,/Этот кадр уже использован/);
  assert.equal(camera.elements.cameraRepeatabilityStatus.textContent.includes('1/3'),true);
+ assert.equal(camera.elements.cameraGateCoplanarConfirmed.checked,false,'a rejected same-frame attempt must not leave a stale confirmation checked');
  assert.equal(camera.appliedRegistrations.length,0);
  camera.fire('cameraStop','click');
 });
