@@ -118,9 +118,10 @@ function bootSimulator(options={}){
 
 function validGateMeasurementProvenance(){
  return {
-  schemaVersion:2,source:'browser-camera',method:'planar-homography-four-corner-reference',
+  schemaVersion:3,source:'browser-camera',method:'planar-homography-four-corner-reference',
   recordedAt:'2026-11-28T20:00:04.000Z',
    coplanarity:{confirmed:true,source:'operator-checkbox',referenceAndTargetSamePlane:true,visionVerified:false},
+  independentMeasurementVerification:{confirmed:true,source:'operator-checkbox',method:'tape-or-laser-cross-check',visionVerified:false},
   camera:{requestedFacingMode:'environment',reportedFacingMode:'environment',videoWidth:1920,videoHeight:1080,deviceLabelPresent:false,
     lensModuleIdentification:'unverified',opticalZoomVerification:'unverified',lensDistortionCorrection:'not-applied',
     rollingShutterCorrection:'not-applied',intrinsicsCalibration:'not-calibrated'},
@@ -128,7 +129,7 @@ function validGateMeasurementProvenance(){
   samples:[1,2,3].map(index=>({
    frameId:index,capturedAt:'2026-11-28T20:00:0'+index+'.000Z',videoTimeSeconds:index,
    frameWidth:1920,frameHeight:1080,width:3.8+(index-2)*0.002,height:4.1+(index-2)*0.002,
-   sigmaWidth:0.01,sigmaHeight:0.01,coplanarityConfirmed:true
+   sigmaWidth:0.01,sigmaHeight:0.01,coplanarityConfirmed:true,independentMeasurementConfirmed:true
   })),
   measurement:{
    width:3.802,height:4.102,sigmaWidth:0.01,sigmaHeight:0.01,
@@ -157,9 +158,10 @@ function validGateMeasurementProvenance(){
 function validCameraObstacleMeasurementProvenance({measurement,readings,repeatability,anchor,headingRadians,name,poseUncertainty,verticalMeasurement}){
  const reference={referenceWidth:0.297,referenceHeight:0.210,sigmaPixels:2,sigmaReference:0.002};
  return {
-  schemaVersion:2,source:'browser-camera',method:'planar-homography-four-corner-reference',
+  schemaVersion:3,source:'browser-camera',method:'planar-homography-four-corner-reference',
   recordedAt:'2026-11-28T20:00:04.000Z',
   coplanarity:{confirmed:true,source:'operator-checkbox',referenceAndTargetSamePlane:true,visionVerified:false},
+  independentMeasurementVerification:{confirmed:true,source:'operator-checkbox',method:'tape-or-laser-cross-check',visionVerified:false},
   camera:{requestedFacingMode:'environment',reportedFacingMode:'environment',videoWidth:1920,videoHeight:1080,deviceLabelPresent:false,
     lensModuleIdentification:'unverified',opticalZoomVerification:'unverified',lensDistortionCorrection:'not-applied',
     rollingShutterCorrection:'not-applied',intrinsicsCalibration:'not-calibrated'},
@@ -168,7 +170,7 @@ function validCameraObstacleMeasurementProvenance({measurement,readings,repeatab
    ...reading,frameId:index+1,capturedAt:'2026-11-28T20:00:0'+(index+1)+'.000Z',
    videoTimeSeconds:index+1,frameWidth:1920,frameHeight:1080,
    referenceWidth:reference.referenceWidth,referenceHeight:reference.referenceHeight,
-   sigmaPixels:reference.sigmaPixels,sigmaReference:reference.sigmaReference,coplanarityConfirmed:true
+   sigmaPixels:reference.sigmaPixels,sigmaReference:reference.sigmaReference,coplanarityConfirmed:true,independentMeasurementConfirmed:true
   })),
   measurement:{
    width:measurement.width,height:measurement.height,
@@ -923,6 +925,9 @@ test('camera obstacle registration rejects inconsistent provenance without addin
  const mutations=[
   provenance=>{provenance.coplanarity.confirmed=false;},
   provenance=>{delete provenance.coplanarity;},
+  provenance=>{provenance.independentMeasurementVerification.confirmed=false;},
+  provenance=>{delete provenance.independentMeasurementVerification;},
+  provenance=>{provenance.samples[1].independentMeasurementConfirmed=false;},
   provenance=>{provenance.samples[0].coplanarityConfirmed=false;},
   provenance=>{provenance.samples[1].capturedAt=provenance.samples[0].capturedAt;},
   provenance=>{provenance.samples[2].frameWidth=1280;},
@@ -1029,6 +1034,9 @@ test('camera gate provenance rejects inconsistent timestamps, frame dimensions, 
  const cases=[
   provenance=>{provenance.coplanarity.confirmed=false;},
   provenance=>{delete provenance.coplanarity;},
+  provenance=>{provenance.independentMeasurementVerification.confirmed=false;},
+  provenance=>{delete provenance.independentMeasurementVerification;},
+  provenance=>{provenance.samples[1].independentMeasurementConfirmed=false;},
   provenance=>{provenance.samples[0].coplanarityConfirmed=false;},
   provenance=>{provenance.samples[1].capturedAt=provenance.samples[0].capturedAt;},
   provenance=>{provenance.samples[2].frameWidth=1280;},
@@ -2054,7 +2062,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v271 keeps camera lens-limit provenance and articulation diagnostics aligned',()=>{
+test('PWA v272 requires independent camera dimension checks and keeps articulation diagnostics aligned',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2064,11 +2072,14 @@ test('PWA v271 keeps camera lens-limit provenance and articulation diagnostics a
  assert.match(index,/articulated-planner\.js\?v=20261130-14/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-21/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261130-14/);
- assert.match(index,/truckvision\.js\?v=20261130-38/);
+ assert.match(index,/truckvision\.js\?v=20261130-39/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
- assert.match(index,/camera-measure\.js\?v=20261130-9/);
+ assert.match(index,/camera-measure\.js\?v=20261130-10/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
  assert.match(index,/id="cameraObstacleCoplanarConfirmed"/);
+ assert.match(index,/id="cameraGateIndependentCheckConfirmed"/);
+ assert.match(index,/id="cameraObstacleIndependentCheckConfirmed"/);
+ assert.match(index,/сверены отдельно рулеткой или лазерным дальномером/);
  assert.match(app,/planner-worker\.js\?v=20261130-18/);
  assert.match(app,/coplanarity\.confirmed!==true/);
  assert.match(app,/sample\.coplanarityConfirmed!==true/);
@@ -2078,11 +2089,11 @@ test('PWA v271 keeps camera lens-limit provenance and articulation diagnostics a
  assert.match(app,/articulationBoundIncomplete/);
  assert.match(app,/articulationUpperBoundComplete/);
  assert.match(app,/Lipschitz-границе/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v271'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v272'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-21/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-38/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-39/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
- assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-9/);
+ assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-10/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-18/);
 });
 
