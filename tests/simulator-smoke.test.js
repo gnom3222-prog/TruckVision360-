@@ -2080,7 +2080,7 @@ test('PWA v276 validates strict start-action controls and complete parameter evi
  assert.match(index,/id="cameraGateIndependentCheckConfirmed"/);
  assert.match(index,/id="cameraObstacleIndependentCheckConfirmed"/);
  assert.match(index,/сверены отдельно рулеткой или лазерным дальномером/);
- assert.match(app,/planner-worker\.js\?v=20261130-21/);
+ assert.match(app,/planner-worker\.js\?v=20261130-22/);
  assert.match(app,/coplanarity\.confirmed!==true/);
  assert.match(app,/sample\.coplanarityConfirmed!==true/);
  assert.match(app,/горизонтальный зазор кабины не подтверждён/);
