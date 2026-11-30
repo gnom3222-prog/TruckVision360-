@@ -18,6 +18,7 @@ const flatRoadSurface={
  surfaceResidualUncertainty:0.001
 };
 const pose={x:0,y:0,psi:0,psiT:0};
+const wheelClearanceInitialPose={...pose,steer:0,steerKnown:true,gearKnown:false,stepDistance:0};
 const allProfiles={
  'tractor-body':{zMin:0.2,zMax:3.0,uncertaintyMargin:0.05},
  'tractor-cab':{zMin:0.3,zMax:3.5,uncertaintyMargin:0.05},
@@ -129,11 +130,61 @@ test('auxiliary axle hardware can carry its own measured vertical interval',()=>
  assert.ok(physics.validateVehicleParams({...p,auxiliaryEnvelopes:[partial]}).length>0);
 });
 
+test('per-wheel clearance keeps an unknown initial gear unknown in diagnostic snapshots',()=>{
+ const p={...params,roadSurface:flatRoadSurface,vehicleVerticalProfiles:allProfiles};
+ const wheel=physics.wheelFootprints(pose,p,0)[0];
+ const obstacle={name:'Контроль начального колеса',x:wheel.center.x,y:wheel.center.y,w:0.1,h:0.1,zMin:0,zMax:1.1,zUncertainty:0.02};
+ const result=planner.analyzeWheelTrajectoryClearance([wheelClearanceInitialPose],[obstacle],p);
+ const record=result.wheels.find(item=>item.name===wheel.name);
+ assert.ok(record&&record.minimumSampledEnvelopeDetail);
+ assert.equal(record.minimumSampledEnvelopeDetail.state.gear,null);
+ assert.equal(record.minimumSampledEnvelopeDetail.state.gearKnown,false);
+ assert.equal(record.minimumSampledEnvelopeDetail.state.steer,0);
+ assert.equal(record.minimumSampledEnvelopeDetail.state.steerKnown,true);
+});
+
+test('per-wheel clearance rejects unknown initial steering because tire heading is unavailable',()=>{
+ const unknownSteering={...pose,gearKnown:false,steerKnown:false,stepDistance:0};
+ assert.throws(()=>planner.analyzeWheelTrajectoryClearance([unknownSteering],[{x:100,y:100,w:1,h:1}],params),/unknown steering/);
+});
+
+test('per-wheel clearance rejects missing or explicitly unknown gear on moving segments',()=>{
+ const q1=physics.rk4(pose,0.7,0.1,0.1/0.7,params);
+ const start={...pose,steer:0.1,steerKnown:true,gearKnown:false,stepDistance:0};
+ const missingGear={...q1,steer:0.1,stepDistance:0.1};
+ const unknownGear={...q1,gear:1,gearKnown:false,steer:0.1,stepDistance:0.1};
+ const obstacle=[{x:100,y:100,w:1,h:1}];
+ assert.throws(()=>planner.analyzeWheelTrajectoryClearance([start,missingGear],obstacle,params),/unknown gear/);
+ assert.throws(()=>planner.analyzeWheelTrajectoryClearance([start,unknownGear],obstacle,params),/unknown gear/);
+});
+
+test('per-wheel clearance rejects missing or explicitly unknown steering on moving segments',()=>{
+ const q1=physics.rk4(pose,0.7,0.1,0.1/0.7,params);
+ const start={...pose,steer:0.1,steerKnown:true,gearKnown:false,stepDistance:0};
+ const missingSteering={...q1,gear:1,stepDistance:0.1};
+ const unknownSteering={...q1,gear:1,steer:0.1,steerKnown:false,stepDistance:0.1};
+ const obstacle=[{x:100,y:100,w:1,h:1}];
+ assert.throws(()=>planner.analyzeWheelTrajectoryClearance([start,missingSteering],obstacle,params),/unknown steering/);
+ assert.throws(()=>planner.analyzeWheelTrajectoryClearance([start,unknownSteering],obstacle,params),/unknown steering/);
+});
+
+test('per-wheel clearance reconstructs a moving segment only from explicit controls',()=>{
+ const q1=physics.rk4(pose,0.7,0.1,0.1/0.7,params);
+ const start={...pose,steer:0.1,steerKnown:true,gearKnown:false,stepDistance:0};
+ const finish={...q1,gear:1,steer:0.1,stepDistance:0.1};
+ const result=planner.analyzeWheelTrajectoryClearance([start,finish],[{x:100,y:100,w:1,h:1}],params);
+ assert.equal(result.segmentsWithIntermediateKinematicSamples,1);
+ assert.equal(result.segmentsWithoutIntermediateKinematicSamples,0);
+ assert.equal(result.segmentDiagnostics[0].initialGearSelectionAtSegmentStart,true);
+ assert.equal(result.segmentDiagnostics[0].gearTransition.from,null);
+ assert.equal(result.segmentDiagnostics[0].gearTransition.to,1);
+});
+
 test('per-wheel swept diagnostics apply measured tire height intervals',()=>{
  const p={...params,roadSurface:flatRoadSurface,vehicleVerticalProfiles:allProfiles};
  const wheel=physics.wheelFootprints(pose,p,0)[0];
  const obstacle={name:'Балка над передним колесом',x:wheel.center.x,y:wheel.center.y,w:0.1,h:0.1,zMin:2.5,zMax:2.8,zUncertainty:0.02};
- const result=planner.analyzeWheelTrajectoryClearance([pose],[obstacle],p);
+ const result=planner.analyzeWheelTrajectoryClearance([wheelClearanceInitialPose],[obstacle],p);
  const record=result.wheels.find(item=>item.name===wheel.name);
  assert.ok(record);
  assert.ok(record.minimumSampledEnvelopeClearance>1.3);
@@ -144,7 +195,7 @@ test('per-wheel swept diagnostics apply measured tire height intervals',()=>{
 test('per-wheel vertical clearance remains conservative when tire height is unknown',()=>{
  const wheel=physics.wheelFootprints(pose,params,0)[0];
  const obstacle={name:'Неизвестная балка',x:wheel.center.x,y:wheel.center.y,w:0.1,h:0.1,zMin:2.5,zMax:2.8,zUncertainty:0.02};
- const result=planner.analyzeWheelTrajectoryClearance([pose],[obstacle],{...params,roadSurface:flatRoadSurface});
+ const result=planner.analyzeWheelTrajectoryClearance([wheelClearanceInitialPose],[obstacle],{...params,roadSurface:flatRoadSurface});
  const record=result.wheels.find(item=>item.name===wheel.name);
  assert.equal(record.minimumSampledEnvelopeClearance,0);
  assert.equal(record.minimumSampledEnvelopeDetail.verticalStatus,'vehicle-height-unverified');
@@ -289,7 +340,7 @@ test('per-wheel vertical clearance uses the selected axle-specific profile',()=>
  }};
  const wheel=physics.wheelFootprints(pose,p,0).find(w=>w.vehiclePart==='полуприцеп'&&w.axleIndex===1&&w.side==='left');
  const obstacle={name:'Балка на высоте первой оси',x:wheel.center.x,y:wheel.center.y,w:0.1,h:0.1,zMin:1.5,zMax:1.6,zUncertainty:0.01};
- const result=planner.analyzeWheelTrajectoryClearance([pose],[obstacle],p);
+ const result=planner.analyzeWheelTrajectoryClearance([wheelClearanceInitialPose],[obstacle],p);
  const record=result.wheels.find(item=>item.name===wheel.name);
  assert.ok(record);
  assert.equal(record.minimumSampledEnvelopeClearance,0);
