@@ -2083,7 +2083,7 @@ test('PWA v280 verifies explicit wheel control metadata and resource alignment',
  assert.match(app,/planner-worker\.js\?v=20261130-23/);
  assert.match(app,/wheelTrackSegmentsMissingControlMetadata/);
  assert.match(app,/частично не определена: передача отсутствует в/);
- assert.match(app,/передача и\\/или угол руля отсутствуют в/);
+ assert.match(app,/передача и\/или угол руля отсутствуют в/);
  assert.match(app,/result.segmentsMissingControlMetadata>0/);
  assert.match(app,/coplanarity\.confirmed!==true/);
  assert.match(app,/sample\.coplanarityConfirmed!==true/);
