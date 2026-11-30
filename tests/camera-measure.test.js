@@ -10,7 +10,7 @@ function makeHarness(options={}){
   const el={id,value:'',textContent:'',style:{},listeners:{},addEventListener(type,fn){this.listeners[type]=fn;},fire(type,event={}){return this.listeners[type]?.(event);}};
   elements[id]=el;return el;
  };
- const ids=['measureVideo','measureOverlay','cameraStatus','cameraStart','cameraStop','cameraReferenceWidth','cameraReferenceHeight','cameraPointSigma','cameraReferenceSigma','cameraCalibrate','cameraMeasureGate','cameraMeasureObstacle','cameraReset','cameraObstacleName','cameraObstacleHeading','cameraObstacleX','cameraObstacleY','cameraObstaclePositionUncertaintyX','cameraObstaclePositionUncertaintyY','cameraObstacleHeadingUncertaintyDeg','cameraObstacleRepeatabilityWidthTolerance','cameraObstacleRepeatabilityDepthTolerance','cameraObstacleVerticalDatumConfirmed','cameraObstacleHeight','cameraObstacleHeightUncertainty','cameraObstacleBaseDatumUncertainty','cameraObstacleRepeatabilityStatus','cameraStreamInfo','gateCenterX','gateCenterY','gateHeadingDeg','gatePostWidth','gateDepth','gatePositionUncertainty','gateHeadingUncertaintyDeg','gatePostWidthUncertainty','gateDepthUncertainty','gateLintelEnabled','gateLintelAlignmentConfirmed','gateLintelFloorUncertainty','gateLintelThickness','gateLintelThicknessUncertainty','gateLintelSpan','gateLintelSpanUncertainty','gateLintelDepth','gateLintelDepthUncertainty','gateResult','cameraRepeatabilityWidthTolerance','cameraRepeatabilityHeightTolerance','cameraRepeatabilityStatus','cameraClearGateRepeats'];
+ const ids=['measureVideo','measureOverlay','cameraStatus','cameraStart','cameraStop','cameraReferenceWidth','cameraReferenceHeight','cameraPointSigma','cameraReferenceSigma','cameraCalibrate','cameraMeasureGate','cameraMeasureObstacle','cameraReset','cameraObstacleName','cameraObstacleHeading','cameraObstacleX','cameraObstacleY','cameraObstaclePositionUncertaintyX','cameraObstaclePositionUncertaintyY','cameraObstacleHeadingUncertaintyDeg','cameraObstacleRepeatabilityWidthTolerance','cameraObstacleRepeatabilityDepthTolerance','cameraObstacleVerticalDatumConfirmed','cameraObstacleHeight','cameraObstacleHeightUncertainty','cameraObstacleBaseDatumUncertainty','cameraObstacleRepeatabilityStatus','cameraStreamInfo','gateCenterX','gateCenterY','gateHeadingDeg','gatePostWidth','gateDepth','gatePositionUncertainty','gateHeadingUncertaintyDeg','gatePostWidthUncertainty','gateDepthUncertainty','gateLintelEnabled','gateLintelAlignmentConfirmed','gateLintelFloorUncertainty','gateLintelThickness','gateLintelThicknessUncertainty','gateLintelSpan','gateLintelSpanUncertainty','gateLintelDepth','gateLintelDepthUncertainty','gateResult','cameraRepeatabilityWidthTolerance','cameraRepeatabilityHeightTolerance','cameraRepeatabilityStatus','cameraClearGateRepeats','cameraGateCoplanarConfirmed','cameraObstacleCoplanarConfirmed'];
  ids.forEach(makeElement);
  const video=elements.measureVideo;
  Object.assign(video,{videoWidth:640,videoHeight:480,clientWidth:640,clientHeight:480,offsetLeft:0,offsetTop:0,readyState:4,currentTime:0.1,paused:true,srcObject:null,playCalls:0,pauseCalls:0,play(){this.playCalls++;this.currentTime+=0.1;this.paused=false;return Promise.resolve();},pause(){this.pauseCalls++;this.paused=true;}});
@@ -145,6 +145,7 @@ test('calibration and gate points use three separately frozen frames before map 
   assert.equal(app.video.paused,true,'calibration must freeze the live video frame');
   app.tapQuad();
   assert.match(app.elements.cameraStatus.textContent,/Плоскость откалибрована/i);
+  app.elements.cameraGateCoplanarConfirmed.checked=true;
   app.elements.cameraMeasureGate.fire('click');
   assert.equal(app.video.paused,true,'gate measurement must keep the calibration frame frozen');
   app.tapQuad();
@@ -153,6 +154,7 @@ test('calibration and gate points use three separately frozen frames before map 
  assert.equal(app.video.paused,true,'successful registration must not silently resume a moving image');
  app.elements.cameraReset.fire('click');
  assert.equal(app.video.paused,false,'reset must resume the live camera before a new calibration');
+ app.elements.cameraGateCoplanarConfirmed.checked=true;
  app.elements.cameraMeasureGate.fire('click');
  assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/);
 });
@@ -198,6 +200,7 @@ test('gate measurement is not transferred to the map when nonlinear uncertainty 
   if(index)app.elements.cameraReset.fire('click');
   app.elements.cameraCalibrate.fire('click');
   app.tapQuad();
+  app.elements.cameraGateCoplanarConfirmed.checked=true;
   app.elements.cameraMeasureGate.fire('click');
   app.tapQuad();
  }
@@ -213,6 +216,7 @@ test('obstacle capture records calibration inputs on each of three separately fr
   if(index)app.elements.cameraReset.fire('click');
   app.elements.cameraCalibrate.fire('click');
   app.tapQuad();
+  app.elements.cameraObstacleCoplanarConfirmed.checked=true;
   app.elements.cameraMeasureObstacle.fire('click');
   app.tapQuad();
   assert.equal(app.obstacleCalls,index===2?1:0);
@@ -240,6 +244,7 @@ test('camera obstacle is not added when nonlinear uncertainty validation is unav
  await app.elements.cameraStart.fire('click');
  app.elements.cameraCalibrate.fire('click');
  app.tapQuad();
+ app.elements.cameraObstacleCoplanarConfirmed.checked=true;
  app.elements.cameraMeasureObstacle.fire('click');
  app.tapQuad();
  assert.equal(app.obstacleCalls,0);
@@ -254,6 +259,7 @@ test('gate measurement is not transferred when the joint uncertainty screen is u
   if(index)app.elements.cameraReset.fire('click');
   app.elements.cameraCalibrate.fire('click');
   app.tapQuad();
+  app.elements.cameraGateCoplanarConfirmed.checked=true;
   app.elements.cameraMeasureGate.fire('click');
   app.tapQuad();
  }
@@ -266,6 +272,7 @@ test('camera obstacle is not added when the joint uncertainty screen is incomple
  await app.elements.cameraStart.fire('click');
  app.elements.cameraCalibrate.fire('click');
  app.tapQuad();
+ app.elements.cameraObstacleCoplanarConfirmed.checked=true;
  app.elements.cameraMeasureObstacle.fire('click');
  app.tapQuad();
  assert.equal(app.obstacleCalls,0);
