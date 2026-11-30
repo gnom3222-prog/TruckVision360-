@@ -2690,3 +2690,74 @@ test('cab and mirror horizontal-motion JSON settings are parsed and validated',(
  elements.apply.onclick();
  assert.match(elements.routeAdvice.textContent,/mirrorHorizontalDeflection.right/);
 });
+
+
+test('route control metadata reports complete forward/reverse and steering metrics only from explicit controls',()=>{
+ const simulator=bootSimulator();
+ const summarize=simulator.windowObject.TruckVisionRouteControlMetadata;
+ assert.equal(typeof summarize,'function');
+ const result=summarize([
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,psi:0,psiT:0,gear:1,steer:0.2,stepDistance:1},
+  {x:2,y:0,psi:0,psiT:0,gear:-1,steer:0.2,stepDistance:1},
+  {x:1,y:0,psi:0,psiT:0,gear:-1,steer:0.4,stepDistance:1}
+ ]);
+ assert.equal(result.complete,true);
+ assert.equal(result.gearChanges,1);
+ assert.equal(result.reverseDistance,2);
+ assert.equal(result.reverseSegments,1);
+ assert.equal(result.steeringChanges,2);
+ assert.equal(result.turns,3);
+});
+
+test('route control metadata withholds reverse metrics when gear is absent or marked unknown',()=>{
+ const simulator=bootSimulator();
+ const summarize=simulator.windowObject.TruckVisionRouteControlMetadata;
+ const result=summarize([
+  {x:0,y:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,gear:1,steer:0.2,stepDistance:1},
+  {x:2,y:0,steer:0.2,stepDistance:1},
+  {x:3,y:0,gear:-1,steer:0.2,gearKnown:false,stepDistance:1}
+ ]);
+ assert.equal(result.complete,false);
+ assert.equal(result.gearComplete,false);
+ assert.equal(result.missingGearStateCount,2);
+ assert.equal(result.gearChanges,null);
+ assert.equal(result.reverseDistance,null);
+ assert.equal(result.reverseSegments,null);
+ assert.equal(result.steeringComplete,true);
+ assert.equal(result.steeringChanges,1);
+ assert.equal(result.turns,null);
+});
+
+test('route control metadata withholds steering complexity when steer is absent, invalid or marked unknown',()=>{
+ const simulator=bootSimulator();
+ const summarize=simulator.windowObject.TruckVisionRouteControlMetadata;
+ const missing=summarize([
+  {x:0,y:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,gear:-1,stepDistance:1}
+ ]);
+ assert.equal(missing.gearComplete,true);
+ assert.equal(missing.gearChanges,1);
+ assert.equal(missing.steeringComplete,false);
+ assert.equal(missing.missingSteeringStateCount,1);
+ assert.equal(missing.steeringChanges,null);
+ assert.equal(missing.turns,null);
+
+ const invalid=summarize([
+  {x:0,y:0,gear:1,steer:0,stepDistance:0},
+  {x:1,y:0,gear:0,steer:Infinity,stepDistance:1}
+ ]);
+ assert.equal(invalid.invalidGearStateCount,1);
+ assert.equal(invalid.invalidSteeringStateCount,1);
+ assert.equal(invalid.gearChanges,null);
+ assert.equal(invalid.steeringChanges,null);
+
+ const flaggedUnknown=summarize([
+  {x:0,y:0,gear:1,steer:0,gearKnown:false,steerKnown:false,stepDistance:0},
+  {x:1,y:0,gear:-1,steer:0.2,stepDistance:1}
+ ]);
+ assert.equal(flaggedUnknown.missingGearStateCount,1);
+ assert.equal(flaggedUnknown.missingSteeringStateCount,1);
+ assert.equal(flaggedUnknown.complete,false);
+});
