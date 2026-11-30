@@ -117,7 +117,12 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
    candidateRoutes:[{index:0,states}],
    parameterSensitivity:{
     status:'stable-across-joint-endpoint-combinations',
-    activeParameterCount:1,testedScenarioCount:2
+    activeParameterCount:1,scenarioCount:3,testedScenarioCount:2,
+    kinematicParameterUncertaintyIncluded:true,
+    completedScenarios:[
+     {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
+     {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
+    ]
    }
   }),
   analyzeInitialPoseUncertainty:()=>({
@@ -154,9 +159,11 @@ test('planner worker discloses that geometry and initial-pose uncertainty screen
  assert.equal(coverage.evaluated,false);
  assert.equal(coverage.activeParameterCount,1);
  assert.equal(coverage.parameterScenarioCount,2);
+ assert.equal(coverage.plannedParameterScenarioCount,3,
+  'the worker must preserve the planner-reported planned scenario count');
  assert.equal(coverage.poseScenarioCount,17);
  assert.equal(coverage.crossProductScenarioCount,0);
- assert.match(coverage.note,/набор завершённых геометрических сценариев неполон/);
+ assert.match(coverage.note,/плановое и завершённое число геометрических сценариев не совпадает/);
  poseScreenOk=false;
  recommendationScreenOk=true;
  onMessage({data:{
@@ -260,7 +267,8 @@ test('planner worker evaluates the finite joint geometry-by-initial-pose replay'
     status:'stable-across-joint-endpoint-combinations',
     coverage:'full-endpoint-combinations',
     interiorCoverage:'one-factor-midpoints',
-    activeParameterCount:1,testedScenarioCount:2,
+    activeParameterCount:1,scenarioCount:2,testedScenarioCount:2,
+    kinematicParameterUncertaintyIncluded:true,
     completedScenarios:[
      {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
      {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
@@ -392,7 +400,8 @@ test('planner worker withholds a first-action recommendation when joint geometry
    parameterSensitivity:{
     status:'stable-across-joint-endpoint-combinations',
     coverage:'full-endpoint-combinations',interiorCoverage:'one-factor-midpoints',
-    activeParameterCount:1,testedScenarioCount:2,
+    activeParameterCount:1,scenarioCount:2,testedScenarioCount:2,
+    kinematicParameterUncertaintyIncluded:true,
     completedScenarios:[
      {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
      {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}
@@ -514,7 +523,8 @@ test('planner worker jointly screens manual candidates when the nominal first ac
    })),
    parameterSensitivity:{
     status:'stable-across-joint-endpoint-combinations',
-    activeParameterCount:1,testedScenarioCount:2,
+    activeParameterCount:1,scenarioCount:2,testedScenarioCount:2,
+    kinematicParameterUncertaintyIncluded:true,
     completedScenarios:[
      {name:'wheelbase-min',kind:'endpoint-combination',parameterValues:{wheelbase:3.7}},
      {name:'wheelbase-max',kind:'endpoint-combination',parameterValues:{wheelbase:3.9}}

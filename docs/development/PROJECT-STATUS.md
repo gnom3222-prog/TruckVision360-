@@ -371,3 +371,9 @@ PWA подготовлена к v225: `truckvision.js?v=20261128-37`, `planner-w
 - Cloudflare Workers build failed on build `1184ca06-1c04-49d9-8521-99decf76b700`; its private dashboard log was inaccessible. No root `package.json`, Wrangler config, or server Worker entrypoint was found in the repository; `planner-worker.js` is the browser Worker used by the PWA. Treat the Workers build as a separate deployment follow-up, not evidence that Pages failed.
 - `voice.js` remains unchanged at `67e9f981f1d69109b8ed760e0cea9fcad874ec18`.
 - Joint replay is a finite fixed-control RK4 screen, not per-scenario route re-optimization, a continuous worst-case bound, or a real-vehicle safety guarantee. Real iPhone/Safari validation, tape/laser comparison, and Volvo FH / trailer calibration remain outstanding.
+
+## 2026-11-30 — строгая проверка полноты сценариев геометрии × исходной позы
+
+В рабочей ветке `fix/require-complete-parameter-sensitivity-v275` добавлена fail-closed проверка в Planner Worker: плановое число геометрических сценариев должно совпадать с числом завершённых; каждая запись должна содержать конечные значения параметров; статус должен быть успешным, а `kinematicParameterUncertaintyIncluded` — явно true. При несогласованном или частичном наборе joint replay остаётся `not-evaluated`, без устойчивой рекомендации и без разрешения виртуального автопроезда.
+
+PWA v276 согласована: `truckvision.js?v=20261130-42`, `planner-worker.js?v=20261130-21`, Service Worker cache `truckvision360-v276`. Автоматические CI ещё не завершены; PR не объединён. Это проверка полноты конечного набора endpoint/covering-array и midpoint-сценариев, а не непрерывная worst-case граница. Реальная калибровка Volvo FH/полуприцепа и ручные испытания iPhone Safari остаются незавершёнными.
