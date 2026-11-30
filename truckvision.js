@@ -65,6 +65,8 @@ const cfg={
  vehicleVerticalProfiles:{},
  roadSurface:null,
  suspensionTravel:null,
+ cabMountVerticalTravel:null,
+ mirrorVerticalDeflection:null,
  verticalObstacles:[],
  trailerMass:30000,
  mu:0.7,
@@ -537,10 +539,10 @@ function readSettings(){
    candidate[key]=!!(input&&input.checked);
    continue;
   }
-  if(['auxiliaryEnvelopes','vehicleVerticalProfiles','roadSurface','suspensionTravel','verticalObstacles'].includes(key)){
+  if(['auxiliaryEnvelopes','vehicleVerticalProfiles','roadSurface','suspensionTravel','cabMountVerticalTravel','mirrorVerticalDeflection','verticalObstacles'].includes(key)){
    const input=$(key);
    if(input){
-    const fallback=key==='roadSurface'||key==='suspensionTravel'?'null':key==='vehicleVerticalProfiles'?'{}':'[]';
+    const fallback=['roadSurface','suspensionTravel','cabMountVerticalTravel','mirrorVerticalDeflection'].includes(key)?'null':key==='vehicleVerticalProfiles'?'{}':'[]';
     try{candidate[key]=JSON.parse(String(input.value||fallback));}
     catch(error){return {ok:false,changed:false,errors:[key+': введите корректный JSON.']};}
    }
