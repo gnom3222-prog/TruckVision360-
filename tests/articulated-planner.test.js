@@ -2868,6 +2868,32 @@ test('planner marks the initial transmission and steering inputs as unknown unti
  assert.equal(result.states[0].steerKnown,false);
 });
 
+test('planner does not charge a steering change from an unknown initial angle',()=>{
+ const target={x:0,y:0,psi:0,psiT:0};
+ for(let index=0;index<12;index++)physics.rk4(target,0.7,0.12,0.05/0.7,params) &&
+  Object.assign(target,physics.rk4(target,0.7,0.12,0.05/0.7,params));
+ const goal={x:target.x,y:target.y,heading:target.psi};
+ const planFrom=start=>planner.plan({
+  start,goal,params,obstacles:[],integrate,maxExpansions:500,
+  positionTolerance:0.001,headingTolerance:0.001,maxTerminalArticulation:0.5,
+  firstActionConstraint:{initialGear:1,firstTurn:'left'}
+ });
+ const unknown=planFrom({x:0,y:0,psi:0,psiT:0,gear:null,steer:0.12,
+  gearKnown:false,steerKnown:false});
+ const knownAligned=planFrom({x:0,y:0,psi:0,psiT:0,gear:null,steer:0.12,
+  gearKnown:false,steerKnown:true});
+ const knownNeutral=planFrom({x:0,y:0,psi:0,psiT:0,gear:null,steer:0,
+  gearKnown:false,steerKnown:true});
+ assert.equal(unknown.ok,true,JSON.stringify(unknown));
+ assert.equal(knownAligned.ok,true,JSON.stringify(knownAligned));
+ assert.equal(knownNeutral.ok,true,JSON.stringify(knownNeutral));
+ assert.equal(unknown.states[0].steer,null);
+ assert.equal(unknown.states[0].steerKnown,false);
+ assert.ok(Math.abs(unknown.length-0.6096)<1e-7,unknown.length);
+ assert.ok(Math.abs(knownAligned.length-unknown.length)<1e-7);
+ assert.ok(Math.abs(knownNeutral.length-(unknown.length+0.1))<1e-7);
+});
+
 test('per-wheel clearance treats the first reverse selection as an unknown initial control, not a measured gear change',()=>{
  const p={...params,footprintUncertainty:0.02};
  const start={
