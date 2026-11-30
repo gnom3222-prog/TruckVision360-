@@ -165,7 +165,7 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=200000,maxJ
     trailerAxleSpacing:1.3,footprintUncertainty:0
    },
    obstacles:[],
-   vehicleParameterBounds:{wheelbase:{min:3.8,max:3.9}},
+   vehicleParameterBounds:{wheelbase:{min:3.7,max:3.9}},
    initialPoseUncertainty:{
     positionX:0.1,positionY:0.1,
     tractorHeadingDeg:1,trailerHeadingDeg:1
