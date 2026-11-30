@@ -67,6 +67,8 @@ const cfg={
  suspensionTravel:null,
  cabMountVerticalTravel:null,
  mirrorVerticalDeflection:null,
+ cabMountHorizontalMotion:null,
+ mirrorHorizontalDeflection:null,
  verticalObstacles:[],
  trailerMass:30000,
  mu:0.7,
@@ -539,10 +541,10 @@ function readSettings(){
    candidate[key]=!!(input&&input.checked);
    continue;
   }
-  if(['auxiliaryEnvelopes','vehicleVerticalProfiles','roadSurface','suspensionTravel','cabMountVerticalTravel','mirrorVerticalDeflection','verticalObstacles'].includes(key)){
+  if(['auxiliaryEnvelopes','vehicleVerticalProfiles','roadSurface','suspensionTravel','cabMountVerticalTravel','mirrorVerticalDeflection','cabMountHorizontalMotion','mirrorHorizontalDeflection','verticalObstacles'].includes(key)){
    const input=$(key);
    if(input){
-    const fallback=['roadSurface','suspensionTravel','cabMountVerticalTravel','mirrorVerticalDeflection'].includes(key)?'null':key==='vehicleVerticalProfiles'?'{}':'[]';
+    const fallback=['roadSurface','suspensionTravel','cabMountVerticalTravel','mirrorVerticalDeflection','cabMountHorizontalMotion','mirrorHorizontalDeflection'].includes(key)?'null':key==='vehicleVerticalProfiles'?'{}':'[]';
     try{candidate[key]=JSON.parse(String(input.value||fallback));}
     catch(error){return {ok:false,changed:false,errors:[key+': введите корректный JSON.']};}
    }
@@ -1311,7 +1313,9 @@ window.TruckVisionGetClearanceDiagnostics=()=>({
   configuredProfileClasses:Object.keys(cfg.vehicleVerticalProfiles||{}),
   suspensionTravelStatus:physics.suspensionTravelStatus(cfg),
   cabMountVerticalTravelConfigured:!!cfg.cabMountVerticalTravel,
-  mirrorVerticalDeflectionConfigured:!!cfg.mirrorVerticalDeflection
+  mirrorVerticalDeflectionConfigured:!!cfg.mirrorVerticalDeflection,
+  cabMountHorizontalMotionConfigured:!!cfg.cabMountHorizontalMotion,
+  mirrorHorizontalDeflectionConfigured:!!cfg.mirrorHorizontalDeflection
  },
  cameraObstacles:cameraObstacles.map(obstacle=>({
   name:obstacle.name,
@@ -2166,7 +2170,7 @@ function runPlannerWorker(options,onProgress){
   };
   const cancel=reason=>finish(new Error(reason));
   try{
-   worker=new Worker('./planner-worker.js?v=20261130-11');
+   worker=new Worker('./planner-worker.js?v=20261130-12');
    plannerWorker=worker;
    plannerReject=cancel;
    timeout=setTimeout(()=>finish(new Error('Фоновый расчёт превысил 90 секунд и был остановлен. Попробуйте более близкую конечную точку.')),90000);
