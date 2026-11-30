@@ -482,3 +482,9 @@ A new branch, fix-collision-clearance-unknown-steering-v289, removes the remaini
 PWA v289 resources: vehicle-physics.js?v=20261130-26, articulated-planner.js?v=20261130-17, truckvision.js?v=20261130-51, planner-worker.js?v=20261130-26, Service Worker cache truckvision360-v289. Tests and documentation updated. New PR and full CI are pending; v289 is not yet merged or confirmed published.
 
 voice.js and camera-measure.js were not changed. Physical Volvo FH/three-axle trailer calibration, iPhone Safari validation, optical calibration, and closed-course tests remain incomplete. The new envelope is a conservative static geometry approximation, not a safety guarantee.
+
+## 2026-11-30 — PWA v290: articulation snapshots preserve unknown controls
+
+The collision-geometry work in v289 is extended so articulation peak diagnostics do not convert an unknown initial gear into forward or an unknown initial steering angle into zero. The initial planner snapshot carries null values and explicit false known-flags; articulationExposure() reports those flags while continuing to calculate articulation from tractor/trailer headings.
+
+PWA v290: articulated-planner.js?v=20261130-18, planner-worker.js?v=20261130-27, vehicle-physics.js?v=20261130-26, truckvision.js?v=20261130-51, Service Worker truckvision360-v290. The new PR head must pass both full GitHub Actions suites. Cloudflare Pages Preview has passed for the preceding v289 head; the Cloudflare Workers build check failed without an accessible diagnostic. No production publication or physical-device validation is claimed.
