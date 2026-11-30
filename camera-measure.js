@@ -9,6 +9,7 @@ function requirePlaneConfirmation(target){
  const id=target==='gate'?'cameraGateCoplanarConfirmed':'cameraObstacleCoplanarConfirmed';
  const input=$(id);
  if(!input||input.checked!==true){
+  clearPlaneConfirmation();
   say(target==='gate'?'Подтвердите, что эталон и все четыре угла ворот находятся в одной плоскости. Гомография не исправляет параллакс между разными плоскостями.':'Подтвердите, что эталон и четыре угла основания препятствия находятся в одной плоскости пола. Гомография не исправляет параллакс между разными плоскостями.');
   return false;
  }
@@ -381,17 +382,17 @@ async function start(){
 }
 function stop(){streamRequestId++;startPending=false;const activeStream=stream;stream=null;cameraCaptureInfo=null;frameCapturedAt=null;v.pause();activeStream?.getTracks().forEach(t=>t.stop());v.srcObject=null;setStreamInfo('Параметры потока недоступны: камера выключена.');Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];frameLocked=false;clearPlaneConfirmation();clearGateRepeatability(true);clearObstacleRepeatability(true);ctx.clearRect(0,0,c.width,c.height);say('Камера выключена. При следующем запуске нужна новая калибровка.');}
 function choose(m){
- if(!stream||!v.videoWidth){say('Сначала включите камеру.');return;}
- if((m==='gate'||m==='obstacle')&&!Hcal){say('Сначала выполните калибровку.');return;}
- if(m==='gate'&&gateRepeatabilityComplete){say('Серия ворот уже завершена. Очистите повторные измерения для новой серии.');return;}
- if(m==='gate'&&lastGateMeasurementFrameId===frameCaptureId){say('Этот кадр уже использован. Сбросьте калибровку, дождитесь нового кадра и повторите измерение.');return;}
- if(m==='obstacle'&&obstacleRepeatabilityComplete){say('Серия препятствия уже завершена. Очистите повторы для нового объекта.');return;}
- if(m==='obstacle'&&lastObstacleMeasurementFrameId===frameCaptureId){say('Этот кадр уже использован. Сбросьте калибровку, дождитесь нового кадра и повторите измерение.');return;}
+ if(!stream||!v.videoWidth){if(m==='gate'||m==='obstacle')clearPlaneConfirmation();say('Сначала включите камеру.');return;}
+ if((m==='gate'||m==='obstacle')&&!Hcal){clearPlaneConfirmation();say('Сначала выполните калибровку.');return;}
+ if(m==='gate'&&gateRepeatabilityComplete){clearPlaneConfirmation();say('Серия ворот уже завершена. Очистите повторные измерения для новой серии.');return;}
+ if(m==='gate'&&lastGateMeasurementFrameId===frameCaptureId){clearPlaneConfirmation();say('Этот кадр уже использован. Сбросьте калибровку, дождитесь нового кадра и повторите измерение.');return;}
+ if(m==='obstacle'&&obstacleRepeatabilityComplete){clearPlaneConfirmation();say('Серия препятствия уже завершена. Очистите повторы для нового объекта.');return;}
+ if(m==='obstacle'&&lastObstacleMeasurementFrameId===frameCaptureId){clearPlaneConfirmation();say('Этот кадр уже использован. Сбросьте калибровку, дождитесь нового кадра и повторите измерение.');return;}
  if(m==='reference'){
   clearPlaneConfirmation();Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;
   if(!lockFrame())return;
  }else if(!frameLocked){
-  say('Кадр измерения не зафиксирован. Сбросьте калибровку и выполните её заново.');return;
+  clearPlaneConfirmation();say('Кадр измерения не зафиксирован. Сбросьте калибровку и выполните её заново.');return;
  }else if(!requirePlaneConfirmation(m))return;
  mode=m;pts=[];draw();
  say(m==='reference'
