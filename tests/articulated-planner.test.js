@@ -159,23 +159,23 @@ test('trajectory clearance attributes sampled and swept lower bounds to each veh
  assert.ok(cab.minimumClearanceLowerBound>=tractor.minimumClearanceLowerBound);
 });
 
-test('per-part trajectory clearance rejects missing or invalid gear and steering controls',()=>{
+test('per-part trajectory clearance rejects missing or invalid moving controls but allows an unknown initial pose',()=>{
  const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
  const next={x:0.05,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0.05};
  const invalidGear={...next,gear:0};
  const invalidSteer={...next,steer:Math.PI/2};
- const missingGearStart={...start},missingGearEnd={...next};
- const missingSteerStart={...start},missingSteerEnd={...next};
- delete missingGearStart.gear;
- delete missingGearEnd.gear;
- delete missingSteerStart.steer;
- delete missingSteerEnd.steer;
+ const missingGearEnd={...next,gearKnown:false};
+ const missingSteerEnd={...next,steerKnown:false};
  assert.throws(()=>planner.analyzeTrajectoryClearance([start,invalidGear],[],params),/invalid or missing gear/);
  assert.throws(()=>planner.analyzeTrajectoryClearance([start,invalidSteer],[],params),/steering angle/);
- assert.throws(()=>planner.analyzeTrajectoryClearance([missingGearStart,next],[],params),/invalid or missing gear/);
  assert.throws(()=>planner.analyzeTrajectoryClearance([start,missingGearEnd],[],params),/invalid or missing gear/);
- assert.throws(()=>planner.analyzeTrajectoryClearance([missingSteerStart,next],[],params),/steering angle/);
  assert.throws(()=>planner.analyzeTrajectoryClearance([start,missingSteerEnd],[],params),/steering angle/);
+
+ const unknownInitial={...start,gearKnown:false,steerKnown:false};
+ const initialResult=planner.analyzeTrajectoryClearance([unknownInitial,next],[],params);
+ assert.equal(initialResult.initialSteeringOrientationStatus,'unknown-circumscribed-envelope');
+ const checkerResult=planner.createClearanceChecker([],params)(unknownInitial);
+ assert.equal(checkerResult.steeringOrientationStatus,'unknown-circumscribed-envelope');
 });
 
 test('per-part trajectory clearance rejects a chord longer than the declared integration distance',()=>{
