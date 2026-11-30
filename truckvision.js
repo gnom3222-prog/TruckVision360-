@@ -1779,8 +1779,17 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
    }
   }
  }
- const articulationPeak=planner.articulationExposure(path);
- maxBeta=articulationPeak.maxAngleDegrees;
+ const articulationPeak=planner.articulationExposure(path,{params:cfg});
+ const articulationBoundIncomplete=articulationPeak.articulationUpperBoundRequested===true&&
+  articulationPeak.articulationUpperBoundComplete!==true;
+ maxBeta=articulationPeak.articulationUpperBoundComplete===true&&
+  Number.isFinite(articulationPeak.conservativeUpperBoundDegrees)?
+  articulationPeak.conservativeUpperBoundDegrees:articulationPeak.maxAngleDegrees;
+ const articulationLimitDistance=articulationPeak.articulationUpperBoundComplete===true&&
+  Number.isFinite(articulationPeak.conservativeUpperBoundDegrees)&&
+  articulationPeak.conservativeUpperBoundDegrees>articulationPeak.maxAngleDegrees?
+  (articulationPeak.maxInterSegmentUpperBoundDistanceAlongRoute??articulationPeak.distanceAlongRoute):
+  articulationPeak.distanceAlongRoute;
  const scrubExposure=physics.trailerAxleScrubExposure(path,cfg,0.7);
  const wheelTrajectory=physics.trailerWheelTrajectoryDiagnostics(path,cfg);
  let tireTrajectory=null,tireTrajectoryError=null;
@@ -1856,7 +1865,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  const wheelClearanceSpacingUncertaintyIncomplete=!!wheelClearance&&routeObstacles.length>0&&
   wheelClearance.axleSpacingUncertaintyStatus!=='complete';
  const clearanceInsufficient=!!clearanceError||!!wheelClearanceError||wheelClearanceIncomplete||
-  wheelClearanceSpacingUncertaintyIncomplete||perceptionRouteCoverageIncomplete||
+  wheelClearanceSpacingUncertaintyIncomplete||perceptionRouteCoverageIncomplete||articulationBoundIncomplete||
   (Number.isFinite(effectiveClearance)&&effectiveClearance<0.35);
  const articulationWarning=maxBeta>=ARTICULATION_WARNING_DEG;
  const articulationBlocked=maxBeta>=ARTICULATION_STOP_DEMO_DEG;
@@ -1928,26 +1937,32 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  if(terminalHeadingMismatch)reasons.push('конечный курс тягача вне допуска');
  if(terminalArticulationMismatch)reasons.push('полуприцеп не выровнен в заданном допуске');
  if(articulationBlocked){
-  reasons.push('пиковый угол сочленения достиг программного порога '+ARTICULATION_STOP_DEMO_DEG+
-   '° на '+articulationPeak.distanceAlongRoute.toFixed(1)+' м пути');
+  reasons.push('пиковая оценка угла сочленения достигла программного порога '+ARTICULATION_STOP_DEMO_DEG+
+   '° около '+articulationLimitDistance.toFixed(1)+' м пути');
  }else if(articulationWarning){
-  reasons.push('повышенный пиковый угол сочленения '+maxBeta.toFixed(1)+'° на '+
-   articulationPeak.distanceAlongRoute.toFixed(1)+' м пути');
+  reasons.push('повышенная оценка пикового угла сочленения '+maxBeta.toFixed(1)+'° около '+
+   articulationLimitDistance.toFixed(1)+' м пути');
  }
  const sampledAngleGradientText=Number.isFinite(articulationPeak.maxSampledAngleChangePerMeterDegrees)?
   'максимальное выборочное изменение угла на метр пути '+
    articulationPeak.maxSampledAngleChangePerMeterDegrees.toFixed(2)+'°/м на сегменте '+
    (articulationPeak.maxSampledAngleChangePerMeterSegmentIndex+1):
   'выборочное изменение угла на метр не оценено из-за отсутствия ненулевых интервалов';
- reasons.push('пиковый угол сочленения — дискретная оценка по '+
-  articulationPeak.sampleCount+' точкам; максимальный шаг '+
-  articulationPeak.maxSampleSpacing.toFixed(3)+' м; максимальное изменение угла между соседними точками '+
+ const articulationBoundText=articulationPeak.articulationUpperBoundComplete===true?
+  'межузловая верхняя оценка '+articulationPeak.conservativeUpperBoundDegrees.toFixed(1)+
+   '° по двухконцевой Lipschitz-границе при постоянных передаче и рулевом угле; это оценка внутри кинематической модели, без границы ошибки интегрирования и физических отклонений':
+  'межузловая верхняя оценка не рассчитана ('+(articulationPeak.boundFailureReasons||[]).slice(0,3).join('; ')+
+   '); виртуальный автопроезд заблокирован';
+ reasons.push('пиковый угол сочленения по '+articulationPeak.sampleCount+
+  ' узлам маршрута: '+articulationPeak.maxAngleDegrees.toFixed(1)+'°; максимальный шаг узлов '+
+  articulationPeak.maxSampleSpacing.toFixed(3)+' м; максимальное изменение угла между узлами '+
   articulationPeak.maxAdjacentAngleChangeDegrees.toFixed(1)+'°; '+sampledAngleGradientText+
+  '; '+articulationBoundText+
   (articulationPeak.zeroDistanceAngleChangeCount>0?
-   '; обнаружено изменений угла без перемещения: '+articulationPeak.zeroDistanceAngleChangeCount:'')+
-  '; непрерывный максимум между точками не подтверждён');
+   '; обнаружено изменений угла без перемещения: '+articulationPeak.zeroDistanceAngleChangeCount:''));
  if(perceptionRouteCoverageIncomplete)reasons.push('маршрут не подтверждён по заявленным дальностям угловых секторов датчиков: '+(perceptionRouteCoverage.reason||perceptionRouteCoverage.note||perceptionRouteCoverage.status)+'; виртуальный автопроезд заблокирован');
- if(clearanceInsufficient)reasons.push('недостаточный зазор или неполная проверка после резерва погрешности');
+ if(articulationBoundIncomplete)reasons.push('межузловая оценка угла сочленения неполная; виртуальный автопроезд заблокирован');
+ if(clearanceInsufficient)reasons.push('недостаточный зазор или неполная проверка маршрута после учёта погрешности');
  if(wheelClearanceIncomplete)reasons.push('промежуточная кинематическая проверка колёс не завершена для '+wheelClearance.segmentsWithoutIntermediateKinematicSamples+' сегментов; виртуальный автопроезд заблокирован');
  if(wheelClearanceSpacingUncertaintyIncomplete)reasons.push('нижняя оценка зазора по колёсам условна: отсутствует положительная погрешность расстояния между осями 1–2 и/или 2–3; для препятствий виртуальный автопроезд заблокирован до ввода обеих границ');
  if(wheelClearanceError)reasons.push('индивидуальная проверка колёс не подтверждена: '+wheelClearanceError);
@@ -2020,6 +2035,15 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
    maxSampledAngleChangePerMeterSegmentIndex:articulationPeak.maxSampledAngleChangePerMeterSegmentIndex,
    maxSampledAngleChangePerMeterDistanceAlongRoute:articulationPeak.maxSampledAngleChangePerMeterDistanceAlongRoute,
    zeroDistanceAngleChangeCount:articulationPeak.zeroDistanceAngleChangeCount,
+   articulationUpperBoundStatus:articulationPeak.articulationUpperBoundStatus,
+   articulationUpperBoundComplete:articulationPeak.articulationUpperBoundComplete,
+   conservativeUpperBoundDegrees:articulationPeak.conservativeUpperBoundDegrees,
+   maxRateBoundDegreesPerMeter:articulationPeak.maxRateBoundDegreesPerMeter,
+   maxInterSegmentUpperBoundSegmentIndex:articulationPeak.maxInterSegmentUpperBoundSegmentIndex,
+   maxInterSegmentUpperBoundDistanceAlongRoute:articulationPeak.maxInterSegmentUpperBoundDistanceAlongRoute,
+   segmentsWithBound:articulationPeak.segmentsWithBound,
+   segmentsWithoutBound:articulationPeak.segmentsWithoutBound,
+   boundFailureReasons:articulationPeak.boundFailureReasons,
    continuousPeakVerified:articulationPeak.continuousPeakVerified
   },
   clearance:minClearance,clearanceDetail:minClearanceDetail,
@@ -2028,6 +2052,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   perceptionRouteCoverage,
   wheelClearance,limitingWheelClearance,wheelClearanceError,intermediateWheelContact,wheelClearanceIncomplete,
   wheelClearanceSpacingUncertaintyIncomplete,
+  articulationBoundIncomplete,
   vehicleGeometryCalibration,clearanceGeometryCalibration,clearanceGeometryCalibrationIncomplete,
   gearTransitionEvents:Array.isArray(wheelClearance?.temporalEvents)?wheelClearance.temporalEvents:[],
   timeModelComplete:false,totalDurationSeconds:null,
@@ -2178,7 +2203,7 @@ function runPlannerWorker(options,onProgress){
   };
   const cancel=reason=>finish(new Error(reason));
   try{
-   worker=new Worker('./planner-worker.js?v=20261130-17');
+   worker=new Worker('./planner-worker.js?v=20261130-18');
    plannerWorker=worker;
    plannerReject=cancel;
    timeout=setTimeout(()=>finish(new Error('Фоновый расчёт превысил 90 секунд и был остановлен. Попробуйте более близкую конечную точку.')),90000);
@@ -3020,14 +3045,20 @@ const parameterAxleScrubNote=parameterAxleScrub.status==='sampled-envelope-compl
    'изменение на метр не оценено';
   const zeroDistanceAngleText=m.articulationPeak.zeroDistanceAngleChangeCount>0?
    '; изменения угла без перемещения: '+m.articulationPeak.zeroDistanceAngleChangeCount:'';
-  const articulationPeakText='пик угла сочленения '+m.articulationPeak.maxAngleDegrees.toFixed(1)+
+  const articulationUpperBoundText=m.articulationPeak.articulationUpperBoundComplete===true?
+   'межузловая верхняя оценка '+m.articulationPeak.conservativeUpperBoundDegrees.toFixed(1)+
+    '° около '+(Number.isFinite(m.articulationPeak.maxInterSegmentUpperBoundDistanceAlongRoute)?
+     m.articulationPeak.maxInterSegmentUpperBoundDistanceAlongRoute.toFixed(1):m.articulationPeak.distanceAlongRoute.toFixed(1))+
+    ' м пути; Lipschitz-граница предполагает постоянные передачу и рулевой угол, не включает ошибку интегрирования и физические отклонения':
+   'межузловая верхняя оценка не рассчитана; виртуальный автопроезд заблокирован';
+  const articulationPeakText='выборочный пик угла сочленения '+m.articulationPeak.maxAngleDegrees.toFixed(1)+
    '° на '+m.articulationPeak.distanceAlongRoute.toFixed(1)+' м пути (X '+
    m.articulationPeak.state.x.toFixed(1)+' м, Y '+m.articulationPeak.state.y.toFixed(1)+' м), '+peakGearText+
-   '; дискретная оценка по '+m.articulationPeak.sampleCount+' точкам, максимальная длина сегмента '+
+   '; узлов маршрута '+m.articulationPeak.sampleCount+', максимальный шаг '+
    m.articulationPeak.maxSampleSpacing.toFixed(3)+' м (источник: '+m.articulationPeak.distanceSource+'); максимальная хорда '+
-   m.articulationPeak.maxSampleChordSpacing.toFixed(3)+' м; максимальное изменение угла между соседними точками '+
+   m.articulationPeak.maxSampleChordSpacing.toFixed(3)+' м; максимальное изменение угла между соседними узлами '+
    m.articulationPeak.maxAdjacentAngleChangeDegrees.toFixed(1)+'°; '+sampledAngleGradientText+
-   zeroDistanceAngleText+'; непрерывный максимум между точками не подтверждён';
+   '; '+articulationUpperBoundText+zeroDistanceAngleText;
   $('routeAdvice').textContent=
    'Начало манёвра: '+gearText+'; первое рулевое действие: '+firstTurnText+
    '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+jointAdviceNote+recommendationNote+selectionEvidenceText+axleScrubEvidenceText+sensitivityNote+parameterNote+parameterAxleScrubNote+' Маршрут до точки ('
