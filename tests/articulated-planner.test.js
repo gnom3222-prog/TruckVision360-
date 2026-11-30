@@ -3028,6 +3028,49 @@ test('gear transition boundary is the last waypoint reached before the new gear 
  assert.equal(planner.nextGearTransitionBoundary(initialReverse,1,-1),null);
 });
  
+test('gear transition boundary refuses unknown current and future gear metadata',()=>{
+ const states=[{gear:null},{gear:1},{gear:-1,gearKnown:false}];
+ assert.deepEqual(
+  planner.nextGearTransitionBoundary(states,1,null),
+  {invalid:true,reason:'unknown-current-gear',index:1}
+ );
+ assert.deepEqual(
+  planner.nextGearTransitionBoundary(states,1,1),
+  {invalid:true,reason:'unknown-route-gear',index:2}
+ );
+ const missing=[{gear:null},{gear:1},{}];
+ assert.deepEqual(
+  planner.nextGearTransitionBoundary(missing,1,1),
+  {invalid:true,reason:'unknown-route-gear',index:2}
+ );
+});
+
+test('candidate route scoring refuses missing or stale moving control metadata',()=>{
+ const initial={x:0,y:0,psi:0,psiT:0,gear:null,steer:null,
+  gearKnown:false,steerKnown:false,stepDistance:0};
+ const unknownGear={x:1,y:0,psi:0,psiT:0,gear:null,steer:0,
+  gearKnown:false,steerKnown:true,stepDistance:1};
+ const gearScore=planner.scoreCandidateRoute({
+  states:[initial,unknownGear],minimumClearanceLowerBound:1,requiredClearance:0.5
+ },params);
+ assert.equal(gearScore.status,'not-evaluated');
+ assert.equal(gearScore.reason,'unknown-gear');
+ assert.equal(gearScore.invalidStateIndex,1);
+ const unknownSteering={...unknownGear,gear:1,gearKnown:true,steer:0,steerKnown:false};
+ const steeringScore=planner.scoreCandidateRoute({
+  states:[initial,unknownSteering],minimumClearanceLowerBound:1,requiredClearance:0.5
+ },params);
+ assert.equal(steeringScore.status,'not-evaluated');
+ assert.equal(steeringScore.reason,'unknown-steering');
+ const valid={...unknownGear,gear:1,gearKnown:true,steer:0,steerKnown:true};
+ const validScore=planner.scoreCandidateRoute({
+  states:[initial,valid],minimumClearanceLowerBound:1,requiredClearance:0.5
+ },params);
+ assert.equal(validScore.status,'complete');
+ assert.equal(validScore.gearChanges,0);
+ assert.ok(Number.isFinite(validScore.cost));
+});
+ 
 test('per-axle trailer tire widths are used by individual clearance and swept bounds',()=>{
  const base={
   ...params,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
