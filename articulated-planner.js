@@ -512,7 +512,32 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     verticalUnverifiedCount:perPart.reduce((sum,item)=>sum+item.verticalUnverifiedObstacleCount,0),verticalEvaluatedCount:perPart.reduce((sum,item)=>sum+item.verticalEvaluatedObstacleCount,0),perPart};
   };
  }
- function sweptDisplacementRatesPerMeter(steer,p,q=null,maxDistance=0.05){
+ function horizontalCabMirrorRadiusFromRearAxle(p){
+  if(!rootPhysics||typeof rootPhysics.vehiclePolygons!=='function'||
+     typeof rootPhysics.horizontalMotionEnvelope!=='function'||
+     typeof rootPhysics.mirrorPolygons!=='function')return NaN;
+  // Radial distance is invariant to global x/y and tractor heading, so one
+  // canonical pose is sufficient for a per-parameter precomputation.
+  const pose={x:0,y:0,psi:0,psiT:0};
+  const cabOffset=p.cabOffset??2.1;
+  const bodyPolygons=rootPhysics.vehiclePolygons(pose,p);
+  if(!Array.isArray(bodyPolygons)||!Array.isArray(bodyPolygons[1]))return NaN;
+  const cabEnvelope=rootPhysics.horizontalMotionEnvelope(
+   bodyPolygons[1],{x:cabOffset,y:0},0,p.cabMountHorizontalMotion,'cabMountHorizontalMotion'
+  );
+  const mirrorComponents=rootPhysics.mirrorPolygons(pose,p);
+  const polygons=[cabEnvelope.polygon,...mirrorComponents.map(component=>component.polygon)];
+  let maximum=0,found=false;
+  for(const polygon of polygons){
+   if(!Array.isArray(polygon))continue;
+   for(const point of polygon){
+    const radius=Math.hypot(point.x,point.y);
+    if(Number.isFinite(radius)){maximum=Math.max(maximum,radius);found=true;}
+   }
+  }
+  return found?maximum:NaN;
+ }
+ function sweptDisplacementRatesPerMeter(steer,p,q=null,maxDistance=0.05,precomputedCabMirrorRadius=null){
   if(!p||typeof p!=='object')throw new Error('Vehicle geometry is missing for swept-clearance checking.');
   if(!Number.isFinite(steer)||Math.abs(steer)>=Math.PI/2)throw new Error('Steering angle is outside the valid range.');
   const geometryErrors=rootPhysics&&typeof rootPhysics.validateVehicleParams==='function'?
@@ -622,31 +647,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   if(q&&(!Number.isFinite(q.psi)||!Number.isFinite(q.psiT))){
    throw new Error('Articulation state is invalid for swept-clearance checking.');
   }
-  // Use the exact bounded cab/mirror polygons used by collision checking.
-  // The Hausdorff sweep rate must include their operator-supplied horizontal
-  // translation/yaw envelopes, not only nominal cab and mirror dimensions.
-  if(rootPhysics&&typeof rootPhysics.vehiclePolygons==='function'&&
-     typeof rootPhysics.horizontalMotionEnvelope==='function'&&
-     typeof rootPhysics.mirrorPolygons==='function'){
-   const envelopePose=q&&[q.x,q.y,q.psi,q.psiT].every(Number.isFinite)?
-    q:{x:0,y:0,psi:0,psiT:0};
-   const bodyPolygons=rootPhysics.vehiclePolygons(envelopePose,p);
-   const cabAnchor={
-    x:envelopePose.x+cabOffset*Math.cos(envelopePose.psi),
-    y:envelopePose.y+cabOffset*Math.sin(envelopePose.psi)
-   };
-   const cabEnvelope=rootPhysics.horizontalMotionEnvelope(
-    bodyPolygons[1],cabAnchor,envelopePose.psi,p.cabMountHorizontalMotion,'cabMountHorizontalMotion'
-   );
-   const mirrorComponents=rootPhysics.mirrorPolygons(envelopePose,p);
-   const horizontalComponents=[cabEnvelope.polygon,...mirrorComponents.map(component=>component.polygon)];
-   for(const polygon of horizontalComponents){
-    if(!Array.isArray(polygon))continue;
-    for(const point of polygon){
-     const radius=Math.hypot(point.x-envelopePose.x,point.y-envelopePose.y);
-     if(Number.isFinite(radius))cabRadiusFromRearAxle=Math.max(cabRadiusFromRearAxle,radius);
-    }
-   }
+  const boundedCabMirrorRadius=Number.isFinite(precomputedCabMirrorRadius)&&precomputedCabMirrorRadius>0?
+   precomputedCabMirrorRadius:horizontalCabMirrorRadiusFromRearAxle(p);
+  if(Number.isFinite(boundedCabMirrorRadius)){
+   cabRadiusFromRearAxle=Math.max(cabRadiusFromRearAxle,boundedCabMirrorRadius);
   }
   const hitchYawCoupling=hitchOffset*tractorYawPerMeter;
   // Every axle may have its own measured track and tire-group width. The swept
@@ -696,14 +700,15 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    axlePositionUncertaintyBounds
   };
  }
- function sweptDisplacementPerMeter(steer,p,q=null,maxDistance=0.05){
-  const rates=sweptDisplacementRatesPerMeter(steer,p,q,maxDistance);
+ function sweptDisplacementPerMeter(steer,p,q=null,maxDistance=0.05,precomputedCabMirrorRadius=null){
+  const rates=sweptDisplacementRatesPerMeter(steer,p,q,maxDistance,precomputedCabMirrorRadius);
   return Math.max(rates.tractor,rates.cab,rates.trailer);
  }
  function clearance(q,obstacles,p,steerOverride){return createClearanceChecker(obstacles,p)(q,steerOverride);}
  function analyzeTrajectoryClearance(states,obstacles,p){
   if(!Array.isArray(states)||states.length===0)throw new Error('Route states are required for per-part clearance analysis.');
   const check=createClearanceChecker(obstacles,p);
+  const cabMirrorEnvelopeRadius=horizontalCabMirrorRadiusFromRearAxle(p);
   const partNames=['тягач','кабина','полуприцеп'];
   const parts=partNames.map((vehiclePart,bodyIndex)=>({
    vehiclePart,bodyIndex,minimumSampledClearance:Infinity,minimumSampledDetail:null,
@@ -753,7 +758,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      throw new Error('Route state '+index+' moves farther than its integration stepDistance; per-part swept bound is invalid.');
     }
     const rates=sweptDisplacementRatesPerMeter(
-     Number.isFinite(state.steer)?state.steer:0,p,previousState,stepDistance
+     Number.isFinite(state.steer)?state.steer:0,p,previousState,stepDistance,cabMirrorEnvelopeRadius
     );
     const rateByPart=[rates.tractor,rates.cab,rates.trailer];
     for(let partIndex=0;partIndex<parts.length;partIndex++){
@@ -1339,6 +1344,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const maxTerminalArticulation=options.maxTerminalArticulation??12*Math.PI/180;
   const goalOptions={positionTolerance,headingTolerance,maxTerminalArticulation};
   const checkClearance=createClearanceChecker(obstacles,params);
+  const cabMirrorEnvelopeRadius=horizontalCabMirrorRadiusFromRearAxle(params);
   const key=q=>[
    Math.round(q.x/step),Math.round(q.y/step),
    Math.round(norm(q.psi)/angleStep),Math.round(norm(q.psiT)/angleStep)
@@ -1442,7 +1448,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      if(Number.isFinite(currentClearance)){
       const margin=currentClearance-requiredClearance;
       if(margin<=1e-9){valid=false;break;}
-      displacementRate=sweptDisplacementPerMeter(steer,params,q,travel);
+      displacementRate=sweptDisplacementPerMeter(steer,params,q,travel,cabMirrorEnvelopeRadius);
       travel=Math.min(travel,0.8*margin/displacementRate);
      }
      if(travel<5e-3){valid=false;break;}
