@@ -1337,3 +1337,14 @@ PWA v269 — проверка отсутствующей геометрии
 - [ ] Do not interpret the cross-check as optical calibration. Lens identity, distortion, rolling shutter, stabilization crop and camera intrinsics remain unverified/uncompensated.
 
 Automated tests validate the workflow and provenance fields only. They do not prove that a real tape/laser check occurred or that the camera result is physically accurate.
+
+
+## Camera measurement series fail-closed check — v273
+
+- [ ] Keep the gate independent tape/laser checkbox checked while capturing all three frames; use the calibration reset between frames and confirm the series attestation remains active.
+- [ ] Repeat for an obstacle footprint with its own width/depth tape or laser cross-check.
+- [ ] In a controlled test only, clear the independent-check checkbox after starting a frozen frame but before completing its four selected points; confirm the three-frame registration is rejected and no gate or obstacle is added.
+- [ ] Confirm the warning says the series must be cleared and all three frames repeated; clear the series and verify the checkbox resets.
+- [ ] Verify Service Worker cache `truckvision360-v273` and `camera-measure.js?v=20261130-11`; keep `voice.js` unchanged.
+
+Acceptance boundary: this is a per-frame operator attestation gate, not an automatic tape/laser readout or comparison. The browser still does not prove that the external measurement was performed correctly.
