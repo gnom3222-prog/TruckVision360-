@@ -2069,9 +2069,9 @@ test('PWA v281 requires explicit controls for per-part clearance and aligns reso
  const plannerWorker=fs.readFileSync(path.join(root,'planner-worker.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  assert.match(index,/vehicle-physics\.js\?v=20261130-22/);
- assert.match(index,/articulated-planner\.js\?v=20261130-15/);
+ assert.match(index,/articulated-planner\.js\?v=20261130-16/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-22/);
- assert.match(plannerWorker,/articulated-planner\.js\?v=20261130-15/);
+ assert.match(plannerWorker,/articulated-planner\.js\?v=20261130-16/);
  assert.match(index,/truckvision\.js\?v=20261130-45/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261130-11/);
@@ -2093,9 +2093,10 @@ test('PWA v281 requires explicit controls for per-part clearance and aligns reso
  assert.match(app,/articulationBoundIncomplete/);
  assert.match(app,/articulationUpperBoundComplete/);
  assert.match(app,/Lipschitz-границе/);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v280'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v281'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-22/);
  assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-45/);
+ assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261130-16/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-11/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261130-23/);
