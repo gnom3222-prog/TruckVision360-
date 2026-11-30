@@ -3964,3 +3964,25 @@ test('per-wheel clearance uses an orientation-independent envelope for unknown i
  assert.equal(gearResult.segmentDiagnostics[0].gearTransition.from,null);
  assert.equal(gearResult.segmentDiagnostics[0].gearTransition.to,1);
 });
+
+
+test('start recommendation rejects stale numeric gear and steering marked unknown on moving segments',()=>{
+ const initial={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,gearKnown:false,steerKnown:false,stepDistance:0};
+ const moving={x:0.5,y:0,psi:0.02,psiT:0.01,gear:1,steer:0.2,stepDistance:0.5};
+ const unknownGear={...moving,gearKnown:false};
+ const unknownSteer={...moving,steerKnown:false};
+ assert.deepEqual(planner.recommendStart([initial,unknownGear]),{
+  ok:false,reason:'invalid-route-gear',index:1
+ });
+ assert.deepEqual(planner.recommendStart([initial,unknownSteer]),{
+  ok:false,reason:'invalid-route-steering',index:1
+ });
+ assert.equal(
+  planner.compareStartCandidates([{states:[initial,unknownGear],cost:1}]).reason,
+  'invalid-candidate-route'
+ );
+ const valid=planner.recommendStart([initial,moving]);
+ assert.equal(valid.ok,true);
+ assert.equal(valid.initialGear,1);
+ assert.equal(valid.firstTurn,'left');
+});
