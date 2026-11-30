@@ -1359,9 +1359,9 @@ Acceptance boundary: this is a per-frame operator attestation gate, not an autom
 
 Acceptance boundary: this is validation of planner inputs and PWA resource consistency. It does not calibrate the Volvo steering linkage or prove that the suggested action is safe on the physical vehicle.
 
-## PWA v275 — согласованность доказательств параметрической неопределённости
+## PWA v276 — согласованность доказательств параметрической неопределённости
 
-- [ ] Обновить установленную PWA и проверить Service Worker cache `truckvision360-v275`, `truckvision.js?v=20261130-41` и `planner-worker.js?v=20261130-20`.
+- [ ] Обновить установленную PWA и проверить Service Worker cache `truckvision360-v276`, `truckvision.js?v=20261130-42` и `planner-worker.js?v=20261130-21`.
 - [ ] В контролируемом тестовом сценарии задать активные границы геометрии и исходной позы; убедиться, что joint replay показывает плановое и завершённое количество геометрических сценариев отдельно.
 - [ ] В тестовой заглушке/регрессионном сценарии намеренно задать `scenarioCount !== testedScenarioCount`, неполный `completedScenarios`, отсутствующий `kinematicParameterUncertaintyIncluded` или неуспешный статус; Worker должен вернуть `not-evaluated`, не публиковать устойчивую рекомендацию и блокировать виртуальный автопроезд.
 - [ ] Убедиться, что при полном согласованном наборе прежние 17 сценариев исходной позы на каждую геометрию продолжают выполняться.
