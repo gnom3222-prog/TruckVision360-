@@ -1313,7 +1313,9 @@ window.TruckVisionGetClearanceDiagnostics=()=>({
   configuredProfileClasses:Object.keys(cfg.vehicleVerticalProfiles||{}),
   suspensionTravelStatus:physics.suspensionTravelStatus(cfg),
   cabMountVerticalTravelConfigured:!!cfg.cabMountVerticalTravel,
-  mirrorVerticalDeflectionConfigured:!!cfg.mirrorVerticalDeflection,
+  mirrorVerticalDeflectionConfigured:!!cfg.mirrorVerticalDeflection
+ },
+ horizontalClearance:{
   cabMountHorizontalMotionConfigured:!!cfg.cabMountHorizontalMotion,
   mirrorHorizontalDeflectionConfigured:!!cfg.mirrorHorizontalDeflection
  },
