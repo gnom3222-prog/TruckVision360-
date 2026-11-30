@@ -1742,23 +1742,35 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const steeringThreshold=Number.isFinite(options.steeringThreshold)&&options.steeringThreshold>0?options.steeringThreshold:0.08;
   let distance=0;
   const first=states[1];
-  const initialGear=(first.gear??1)<0?-1:1;
+  if(!first||(first.gear!==1&&first.gear!==-1)){
+   return {ok:false,reason:'invalid-route-gear',index:1};
+  }
+  if(typeof first.steer!=='number'||!Number.isFinite(first.steer)){
+   return {ok:false,reason:'invalid-route-steering',index:1};
+  }
+  const initialGear=first.gear;
   let firstTurn=null;
   let firstTurnDistance=null;
   let firstTurnGear=null;
   let tractorYawDirection=null;
   for(let i=1;i<states.length;i++){
    const previous=states[i-1],current=states[i];
+   if(!current||(current.gear!==1&&current.gear!==-1)){
+    return {ok:false,reason:'invalid-route-gear',index:i};
+   }
+   if(typeof current.steer!=='number'||!Number.isFinite(current.steer)){
+    return {ok:false,reason:'invalid-route-steering',index:i};
+   }
    try{
     distance+=routeSegmentDistance(previous,current,i,'start recommendation').distance;
    }catch(error){
     return {ok:false,reason:'invalid-route-distance',message:error&&error.message?error.message:String(error)};
    }
-   const steer=Number(current.steer)||0;
+   const steer=current.steer;
    if(Math.abs(steer)>=steeringThreshold){
     firstTurn=steer>0?'left':'right';
     firstTurnDistance=distance;
-    firstTurnGear=(current.gear??initialGear)<0?-1:1;
+    firstTurnGear=current.gear;
     // Positive yaw is counter-clockwise (left); reverse gear flips yaw for the same steering angle.
     tractorYawDirection=steer*firstTurnGear>0?'left':'right';
     break;
