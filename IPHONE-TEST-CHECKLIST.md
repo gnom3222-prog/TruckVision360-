@@ -1487,3 +1487,19 @@ Acceptance boundary: this is validation of planner inputs and PWA resource consi
 - [ ] For an initial pose marked `gearKnown:false` and `steerKnown:false`, verify the articulation peak snapshot reports gear and steer as unknown/null rather than +1 and 0.
 - [ ] Confirm the articulation angle still derives from tractor and trailer headings and is not suppressed solely because gear/steering are unknown.
 - [ ] Re-run the v289 unknown-steering collision-envelope checks after the v290 Service Worker update.
+
+
+## PWA v291 — проверка управляющих данных виртуального маршрута
+
+- [ ] Подтвердить Service Worker cache `truckvision360-v291`.
+- [ ] Подтвердить загрузку `articulated-planner.js?v=20261130-19`, `truckvision.js?v=20261130-52` и `planner-worker.js?v=20261130-28`.
+- [ ] Подтвердить, что основной поток и Planner Worker используют один URL `articulated-planner.js?v=20261130-19`.
+- [ ] На тестовом маршруте с подтверждёнными передачами +1/−1 проверить, что граница смены передачи остаётся последним узлом предыдущего сегмента и требует отдельного виртуального подтверждения.
+- [ ] Передать узел с отсутствующей передачей или `gearKnown:false`; проверить, что `nextGearTransitionBoundary()` возвращает `invalid`, а не предполагает движение вперёд.
+- [ ] Передать движущийся узел без конечного подтверждённого угла руля; проверить `scoreCandidateRoute()` со статусом `not-evaluated`.
+- [ ] Проверить, что `planAlternatives()` не выдаёт рекомендацию, если ограниченное первое действие получило неполные управляющие данные.
+- [ ] Попытаться запустить виртуальное воспроизведение с неполной передачей или рулём в любом движущемся узле; убедиться, что запуск блокируется до начала движения.
+- [ ] Во время тестового воспроизведения подменить управляющие данные текущего узла на неизвестные; проверить остановку с объяснением причины.
+- [ ] Поставить воспроизведение на паузу, сделать управляющие данные неполными и попробовать продолжить; убедиться, что повторная проверка блокирует продолжение.
+- [ ] После остановки подтвердить, что неактивное состояние не хранит фиктивную текущую передачу.
+- [ ] Не считать эти проверки подтверждением фактического включения КПП, сцепления или времени переключения на реальном Volvo FH.
