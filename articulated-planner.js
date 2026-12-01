@@ -3588,6 +3588,12 @@ function summarizeTrailerAxleClearanceParameterSamples(samples,options={}){
   const left=valid.map(sample=>sample.perAxle[index].leftMinimumClearanceLowerBound);
   const right=valid.map(sample=>sample.perAxle[index].rightMinimumClearanceLowerBound);
   const nominal=samples.find(sample=>sample.kind==='nominal')?.perAxle?.[index];
+  const axleSpacingUncertaintySources=[...new Set(valid.map(sample=>
+   sample.perAxle[index].axleSpacingUncertaintySource||'missing'
+  ))];
+  const commonSpacingFallbackScenarioCount=valid.filter(sample=>
+   sample.perAxle[index].axleSpacingUncertaintySource==='common-fallback'
+  ).length;
   const limiting=valid.reduce((best,sample)=>
    sample.perAxle[index].minimumClearanceLowerBound<
     best.perAxle[index].minimumClearanceLowerBound?sample:best,valid[0]);
@@ -3601,6 +3607,7 @@ function summarizeTrailerAxleClearanceParameterSamples(samples,options={}){
    left:{minimum:leftMin,maximum:leftMax,span:leftMax-leftMin},
    right:{minimum:rightMin,maximum:rightMax,span:rightMax-rightMin},
    sampleCount:valid.length,expectedSampleCount,
+   axleSpacingUncertaintySources,commonSpacingFallbackScenarioCount,
    limitingWheelName:limiting.perAxle[index].limitingWheelName||null,
    limitingObstacle:limiting.perAxle[index].limitingObstacle||null
   };
