@@ -571,3 +571,12 @@ PR №110 объединён в main коммитом 5d02ec7740c192be86d94f78ee
 Добавлены отдельные сводки нижних горизонтальных оценок левого и правого зеркал по завершённым сценариям физических параметров. В числовые диапазоны включаются только сценарии с заданной геометрией обоих зеркал и тем же первым действием, что в номинальном варианте. Отсутствующая геометрия, пустой набор препятствий, неполные результаты и изменившееся действие остаются несопоставимыми; нулевой зазор вместо них не подставляется.
 
 Ресурсы PWA согласованы с версиями 20261201-06 / truckvision360-v299. voice.js и camera-measure.js не изменялись. Сводка основана на конечном наборе сценариев, не является непрерывным доказательством неопределённости и не моделирует физическую гибкость кронштейнов зеркал. Реальные размеры Volvo FH и испытания iPhone Safari/на закрытой площадке остаются незавершёнными.
+
+
+## 2026-12-01 — PWA v301: combined 3D mirror clearance
+
+PR #112 merged as 99a4e588fdd6fab49a5c8b047043d636feff7008 after the TruckVision unit/smoke workflow, vehicle-physics workflow and Cloudflare Pages Preview succeeded. The separate Cloudflare Workers Builds check remained failed; repository history identifies this as a distinct deployment integration issue because the browser Planner Worker is not a Cloudflare Worker entrypoint. It is not treated as a successful production deployment.
+
+The next branch feat-mirror-3d-clearance-v301 adds separate nearest horizontal and combined 3D mirror distances, plus a cab/mirror segment lower bound for combined distance. New tests cover the case where the nearest horizontal obstacle is vertically separated but a farther same-height obstacle is the limiting 3D result, the segment lower bound, and fail-closed horizontal fallback when vertical datum is unverified. PWA resource versions are prepared for articulated-planner.js?v=20261201-07, truckvision.js?v=20261201-08, planner-worker.js?v=20261201-07, Service Worker truckvision360-v301.
+
+This remains a geometric model with static vertical intervals and a planar road surface. Real Volvo FH geometry, mirror bracket vibration/deflection, non-planar terrain, iPhone field calibration and closed-course tests remain unverified. voice.js and camera-measure.js are not modified by this stage.
