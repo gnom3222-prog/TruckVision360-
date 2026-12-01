@@ -1961,7 +1961,14 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     return notEvaluated('unknown-steering',i);
    }
   }
-  let pathLength=0,gearChanges=0,previousGear=null;
+  const initial=states[0];
+  const initialGearKnown=!!initial&&initial.gearKnown!==false&&
+   (initial.gear===1||initial.gear===-1);
+  if(initial&&initial.gearKnown===true&&!initialGearKnown){
+   return notEvaluated('invalid-initial-gear',0);
+  }
+  const initialGearChange=initialGearKnown&&states[1].gear!==initial.gear;
+  let pathLength=0,gearChanges=0,previousGear=initialGearKnown?initial.gear:null;
   for(let i=1;i<states.length;i++){
    const previous=states[i-1],current=states[i];
    pathLength+=routeSegmentDistance(previous,current,i,'candidate route scoring').distance;
@@ -2013,7 +2020,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   return {
    status:'complete',
    cost:pathLength+gearChangePenalty+articulationPenalty+clearancePenalty,
-   pathLength,gearChanges,maxArticulationDegrees:peak.maxAngleDegrees,
+   pathLength,gearChanges,initialGearKnown,initialGearChange,
+   maxArticulationDegrees:peak.maxAngleDegrees,
    minimumClearanceLowerBound:Number.isFinite(clearance)?clearance:null,
    components:{pathLength,gearChangePenalty,articulationPenalty,clearancePenalty},
    axleScrubExposure
