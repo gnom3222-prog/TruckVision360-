@@ -4367,3 +4367,90 @@ test('configured mirror trajectory clearance distinguishes an empty obstacle set
  assert.ok(result.mirrorClearances.every(item=>item.status==='no-obstacles'));
  assert.ok(result.mirrorClearances.every(item=>item.minimumHorizontalClearanceLowerBound===Infinity));
 });
+
+
+function makeVerticalMirrorClearanceFixture(){
+ const axle=()=>({
+  left:{compression:0.03,rebound:0.04,uncertainty:0.005},
+  right:{compression:0.03,rebound:0.04,uncertainty:0.005}
+ });
+ const p={
+  ...params,
+  wheelbaseUncertainty:0.02,
+  tractorFrontTrack:2.05,tractorFrontTrackUncertainty:0.02,
+  tractorRearTrack:2.05,tractorRearTrackUncertainty:0.02,
+  trailerAxleSpacing:1.3,trailerAxleSpacingUncertainty:0.02,
+  trailerTrack:2.11,trailerTrackUncertainty:0.02,
+  suspensionTravel:{
+   tractor:{front:axle(),rear:axle()},
+   trailer:{axle1:axle(),axle2:axle(),axle3:axle()}
+  },
+  cabMountVerticalTravel:{min:-0.01,max:0.01,uncertainty:0.005},
+  mirrorVerticalDeflection:{
+   left:{min:-0.01,max:0.01,uncertainty:0.005},
+   right:{min:-0.02,max:0.015,uncertainty:0.006}
+  },
+  mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8,
+  vehicleVerticalProfiles:{
+   mirror:{zMin:2.4,zMax:2.8,uncertaintyMargin:0.02}
+  },
+  roadSurface:flatRoadSurface
+ };
+ const q={x:0,y:0,psi:0,psiT:0};
+ const leftMirror=physics.mirrorPolygons(q,p).find(item=>item.sideKey==='left');
+ assert.ok(leftMirror?.verticalRange,'fixture must provide a bounded left-mirror vertical interval');
+ const xs=leftMirror.polygon.map(point=>point.x);
+ const ys=leftMirror.polygon.map(point=>point.y);
+ const bounds={minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)};
+ const centerX=(bounds.minX+bounds.maxX)/2,centerY=(bounds.minY+bounds.maxY)/2;
+ const obstacles=[
+  {x:centerX,y:centerY,w:0.1,h:0.1,zMin:0.1,zMax:1.0,zUncertainty:0.01,name:'low post below mirror'},
+  {x:bounds.maxX+0.1,y:centerY,w:0.1,h:0.1,zMin:2.3,zMax:2.9,zUncertainty:0.01,name:'same-height post'}
+ ];
+ return {p,q,obstacles,bounds};
+}
+
+test('mirror checker selects the closest combined 3D obstacle independently from the horizontal nearest obstacle',()=>{
+ const {p,q,obstacles}=makeVerticalMirrorClearanceFixture();
+ const result=planner.createClearanceChecker(obstacles,p)(q);
+ const left=result.perMirror.find(item=>item.sideKey==='left');
+ assert.ok(left);
+ assert.equal(left.obstacle,'low post below mirror');
+ assert.equal(left.verticalStatus,'vertical-separated');
+ assert.equal(left.distanceObstacle,'same-height post');
+ assert.equal(left.distanceVerticalStatus,'vertical-overlap');
+ assert.ok(left.horizontalDistance<1e-9);
+ assert.ok(left.distance>0);
+ assert.ok(left.distanceHorizontalDistance>0);
+ assert.ok(left.distance<1,'same-height obstacle must be the limiting combined-distance result');
+});
+
+test('mirror trajectory reports a segment lower bound for combined 3D distance and keeps horizontal clearance separate',()=>{
+ const {p,q,obstacles}=makeVerticalMirrorClearanceFixture();
+ const start={...q,gear:1,steer:0.2,stepDistance:0};
+ const finish={
+  ...physics.rk4(start,0.7,start.steer,0.05/0.7,p),
+  gear:1,steer:start.steer,stepDistance:0.05
+ };
+ const result=planner.analyzeTrajectoryClearance([start,finish],obstacles,p);
+ const left=result.mirrorClearances.find(item=>item.sideKey==='left');
+ assert.ok(left);
+ assert.ok(Number.isFinite(left.minimumSampledClearance));
+ assert.ok(left.minimumClearanceLowerBound<=left.minimumSampledClearance);
+ assert.equal(left.limitingClearanceDetail.kind,'segment-3d-distance-lower-bound');
+ assert.equal(left.limitingClearanceDetail.distanceObstacleAtReference,'same-height post');
+ assert.equal(left.limitingClearanceDetail.verticalStatus,'vertical-overlap');
+ const expectedRate=planner.sweptDisplacementRatesPerMeter(start.steer,p,start,0.05).cab;
+ assert.ok(Math.abs(left.limitingClearanceDetail.displacementRate-expectedRate)<1e-12);
+ assert.ok(left.minimumHorizontalClearanceLowerBound<=left.minimumSampledHorizontalClearance);
+});
+
+test('mirror combined distance falls back to horizontal-only when obstacle or vehicle vertical datum is unverified',()=>{
+ const p={...params,mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8};
+ const q={x:0,y:0,psi:0,psiT:0};
+ const obstacle={x:3,y:1.75,w:0.2,h:0.2,zMin:0.2,zMax:1.0,zUncertainty:0.01,name:'unverified vertical post'};
+ const left=planner.createClearanceChecker([obstacle],p)(q).perMirror.find(item=>item.sideKey==='left');
+ assert.ok(left);
+ assert.equal(left.distance,left.horizontalDistance);
+ assert.equal(left.distanceVerticalStatus,'road-surface-unverified');
+});

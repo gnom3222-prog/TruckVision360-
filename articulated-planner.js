@@ -488,6 +488,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     .map(component=>({
      name:component.name,sideKey:component.sideKey,vehiclePart:group.vehiclePart,bodyIndex:group.bodyIndex,
      obstacle:null,horizontalDistance:Infinity,verticalGap:null,verticalStatus:null,
+     distance:Infinity,distanceObstacle:null,distanceHorizontalDistance:Infinity,
+     distanceVerticalGap:null,distanceVerticalStatus:null,distanceRoadSurfaceStatus:null,
      roadSurfaceStatus:null,horizontalMotionStatus:component.horizontalMotionStatus||'not-assessed',
      horizontalMotionModel:component.horizontalMotionModel||'nominal-static-polygon-only',
      verticalUnverifiedObstacleCount:0,verticalEvaluatedObstacleCount:0,
@@ -502,7 +504,9 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
       const aabbLowerBound=aabbDistance(bounds,obstacle.bounds);
       const mirror=mirrorByComponent.get(component);
       const improvesPart=aabbLowerBound<perPart[i].distance;
-      const improvesMirror=!!mirror&&aabbLowerBound<mirror.horizontalDistance;
+      const improvesMirror=!!mirror&&(
+       aabbLowerBound<mirror.horizontalDistance||aabbLowerBound<mirror.distance
+      );
       if(!improvesPart&&!improvesMirror)continue;
       const componentVerticalRange=adjustVerticalRangeToRoadSurface(component.verticalRange,component.polygon,p);
       const measure=distanceWithVertical(component.polygon,obstacle,componentVerticalRange);
@@ -521,6 +525,15 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
         horizontalDistance:measure.horizontalDistance,
         verticalGap:measure.verticalGap,verticalStatus:measure.verticalStatus,
         roadSurfaceStatus:measure.roadSurfaceStatus,obstacle:obstacle.name
+       });
+      }
+      if(improvesMirror&&measure.distance<mirror.distance){
+       Object.assign(mirror,{
+        distance:measure.distance,distanceObstacle:obstacle.name,
+        distanceHorizontalDistance:measure.horizontalDistance,
+        distanceVerticalGap:measure.verticalGap,
+        distanceVerticalStatus:measure.verticalStatus,
+        distanceRoadSurfaceStatus:measure.roadSurfaceStatus
        });
       }
       if(improvesPart&&measure.distance<perPart[i].distance){
@@ -768,7 +781,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    {name:'левое зеркало',sideKey:'left'},
    {name:'правое зеркало',sideKey:'right'}
   ].map(item=>({
-   ...item,componentSeen:false,minimumSampledHorizontalClearance:Infinity,minimumSampledDetail:null,
+   ...item,componentSeen:false,
+   minimumSampledClearance:Infinity,minimumSampledClearanceDetail:null,
+   minimumClearanceLowerBound:Infinity,limitingClearanceDetail:null,
+   minimumSampledHorizontalClearance:Infinity,minimumSampledDetail:null,
    minimumHorizontalClearanceLowerBound:Infinity,limitingDetail:null,
    horizontalMotionStatus:'not-assessed',horizontalMotionModel:'nominal-static-polygon-only'
   }));
@@ -826,6 +842,29 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     mirror.componentSeen=true;
     mirror.horizontalMotionStatus=sample.horizontalMotionStatus||'not-assessed';
     mirror.horizontalMotionModel=sample.horizontalMotionModel||'nominal-static-polygon-only';
+    if(sample.distance<mirror.minimumSampledClearance){
+     mirror.minimumSampledClearance=sample.distance;
+     mirror.minimumSampledClearanceDetail=Number.isFinite(sample.distance)?{
+      obstacle:sample.distanceObstacle||sample.obstacle,distance:sample.distance,
+      horizontalDistance:sample.distanceHorizontalDistance,
+      verticalStatus:sample.distanceVerticalStatus||sample.verticalStatus,
+      verticalGap:sample.distanceVerticalGap??sample.verticalGap,
+      roadSurfaceStatus:sample.distanceRoadSurfaceStatus||sample.roadSurfaceStatus,
+      state:snapshot(state),distanceAlongRoute
+     }:null;
+    }
+    if(sample.distance<mirror.minimumClearanceLowerBound){
+     mirror.minimumClearanceLowerBound=sample.distance;
+     mirror.limitingClearanceDetail=Number.isFinite(sample.distance)?{
+      kind:'sampled-pose',lowerBound:sample.distance,
+      obstacle:sample.distanceObstacle||sample.obstacle,
+      horizontalDistance:sample.distanceHorizontalDistance,
+      verticalStatus:sample.distanceVerticalStatus||sample.verticalStatus,
+      verticalGap:sample.distanceVerticalGap??sample.verticalGap,
+      roadSurfaceStatus:sample.distanceRoadSurfaceStatus||sample.roadSurfaceStatus,
+      state:snapshot(state),distanceAlongRoute
+     }:null;
+    }
     if(sample.horizontalDistance<mirror.minimumSampledHorizontalClearance){
      mirror.minimumSampledHorizontalClearance=sample.horizontalDistance;
      mirror.minimumSampledDetail=Number.isFinite(sample.horizontalDistance)?{
@@ -875,15 +914,39 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     const previousMirrors=new Map((previousCheck.perMirror||[]).map(item=>[item.sideKey,item]));
     for(const mirror of mirrorClearances){
      const reference=previousMirrors.get(mirror.sideKey);
-     if(!reference||!Number.isFinite(reference.horizontalDistance))continue;
-     // The cab rate uses the maximum radius of the cab and both configured mirror
-     // envelopes, so it is conservative for either individual mirror component.
-     const lowerBound=reference.horizontalDistance-rates.cab*stepDistance;
-     if(lowerBound<mirror.minimumHorizontalClearanceLowerBound){
-      mirror.minimumHorizontalClearanceLowerBound=lowerBound;
+     if(!reference)continue;
+     // The cab rate includes the largest configured mirror radius and the
+     // planar-road gradient scale. It bounds combined 3D distance only for the
+     // static vertical intervals supplied to this model; bracket dynamics remain
+     // outside the bound unless represented by a conservative configured interval.
+     if(Number.isFinite(reference.distance)){
+      const lowerBound=reference.distance-rates.cab*stepDistance;
+      if(lowerBound<mirror.minimumClearanceLowerBound){
+       mirror.minimumClearanceLowerBound=lowerBound;
+       mirror.limitingClearanceDetail={
+        kind:'segment-3d-distance-lower-bound',lowerBound,component:mirror.name,
+        distanceObstacleAtReference:reference.distanceObstacle||reference.obstacle,
+        referenceDistance:reference.distance,
+        referenceHorizontalDistance:reference.distanceHorizontalDistance,
+        verticalStatus:reference.distanceVerticalStatus||reference.verticalStatus,
+        verticalGap:reference.distanceVerticalGap??reference.verticalGap,
+        roadSurfaceStatus:reference.distanceRoadSurfaceStatus||reference.roadSurfaceStatus,
+        displacementRate:rates.cab,stepDistance,distanceAlongRoute,
+        horizontalMotionStatus:reference.horizontalMotionStatus||'not-assessed',
+        horizontalMotionModel:reference.horizontalMotionModel||'nominal-static-polygon-only',
+        from:snapshot(previousState),to:snapshot(state),
+        gear:state.gear,steer:state.steer
+       };
+      }
+     }
+     if(!Number.isFinite(reference.horizontalDistance))continue;
+     // Preserve the independent horizontal bound for side-to-side diagnosis.
+     const horizontalLowerBound=reference.horizontalDistance-rates.cab*stepDistance;
+     if(horizontalLowerBound<mirror.minimumHorizontalClearanceLowerBound){
+      mirror.minimumHorizontalClearanceLowerBound=horizontalLowerBound;
       mirror.limitingDetail={
-       kind:'segment-lower-bound',lowerBound,component:mirror.name,
-       obstacleAtReference:reference.obstacle,referenceDistance:reference.distance,
+       kind:'segment-lower-bound',lowerBound:horizontalLowerBound,component:mirror.name,
+       obstacleAtReference:reference.obstacle,referenceDistance:reference.horizontalDistance,
        displacementRate:rates.cab,stepDistance,distanceAlongRoute,
        horizontalMotionStatus:reference.horizontalMotionStatus||'not-assessed',
        horizontalMotionModel:reference.horizontalMotionModel||'nominal-static-polygon-only',
@@ -914,9 +977,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    parts,minimumClearanceLowerBound:limitingPart.minimumClearanceLowerBound,verticalUnverifiedChecks,verticalEvaluatedChecks,
    limitingPart:limitingPart.vehiclePart,limitingDetail:limitingPart.limitingDetail,
    mirrorClearances:reportedMirrorClearances,mirrorClearanceStatus,
-   mirrorClearanceScope:'per-side mirror component distances at sampled poses with a cab-and-mirror group displacement lower bound between route nodes; vertical separation is evaluated at sampled poses only, and mirror/bracket deflection is included only when configured',
+   mirrorClearanceScope:'per-side horizontal and combined 3D distances at sampled poses; the combined-distance lower bound is extended over each segment with the cab-and-mirror displacement bound and planar-road gradient scale. Vertical separation is usable only when both obstacle and mirror ranges share the calibrated road datum; bracket dynamics are not modelled.',
+   mirrorClearanceMethod:'sampled per-side 3D/horizontal distances plus segment Hausdorff lower bound for combined distance',
    method:'per-part Hausdorff displacement bound from each segment start pose',
-   note:'Для сегмента атрибутируется часть автопоезда; ближайшее препятствие в середине сегмента может отличаться от препятствия в начальной позе. Индивидуальные оценки зеркал используют общую границу перемещения группы кабины и зеркал; это не отдельная динамическая модель кронштейнов и не непрерывная вертикальная проверка.'
+   note:'Для каждого зеркала отдельно сохраняются горизонтальная дистанция и комбинированная 3D-дистанция. Между узлами маршрута комбинированная нижняя граница уменьшается на верхнюю границу перемещения кабины и зеркал с учётом заданного уклона плоской дороги. Вертикальное разделение учитывается только при наличии согласованных интервалов препятствия и зеркала относительно откалиброванного datum. Подвижность кронштейна, вибрация и динамическое изменение зеркала не моделируются, если не покрыты заданным консервативным интервалом.'
   };
  }
  // A wheel's circumscribed tire envelope is orientation-independent. This lets

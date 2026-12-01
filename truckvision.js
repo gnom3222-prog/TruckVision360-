@@ -2217,22 +2217,33 @@ function mirrorClearanceSummaryText(metrics){
  if(status!=='computed'||items.length!==2){
   return ' ВНИМАНИЕ: раздельная проверка левого и правого зеркал неполная; не считайте её подтверждённой.';
  }
+ const formatDistance=value=>Number.isFinite(value)?value.toFixed(2)+' м':
+  value===Infinity?'нет ограничивающего препятствия':'не оценено';
  const format=item=>{
-  const value=Number.isFinite(item.minimumHorizontalClearanceLowerBound)?
-   item.minimumHorizontalClearanceLowerBound.toFixed(2)+' м':
-   item.minimumHorizontalClearanceLowerBound===Infinity?'нет горизонтально ограничивающего препятствия':'не оценено';
-  const detail=item.limitingDetail||item.minimumSampledDetail||{};
-  const obstacle=detail.obstacleAtReference||detail.obstacle||null;
+  const combined=formatDistance(item.minimumClearanceLowerBound);
+  const horizontal=formatDistance(item.minimumHorizontalClearanceLowerBound);
+  const detail=item.limitingClearanceDetail||item.minimumSampledClearanceDetail||{};
+  const obstacle=detail.distanceObstacleAtReference||detail.obstacle||null;
+  const verticalStatus=detail.verticalStatus||item.minimumSampledClearanceDetail?.verticalStatus||null;
+  const vertical=verticalStatus==='vertical-separated'?
+   'вертикальные интервалы раздельны в опорной позе':
+   verticalStatus==='vertical-overlap'?'вертикальные интервалы перекрываются':
+   verticalStatus==='road-surface-unverified'||verticalStatus==='vehicle-height-unverified'?
+    'вертикальное разделение не подтверждено; используется горизонтальная дистанция':
+    verticalStatus==='2d-obstacle'?'препятствие задано только в 2D':'вертикальный статус не подтверждён';
+  const boundWarning=Number.isFinite(item.minimumClearanceLowerBound)&&item.minimumClearanceLowerBound<=0?
+   ' нижняя граница не подтверждает положительный зазор':'';
   const motion=item.horizontalMotionStatus==='not-assessed'?'подвижность зеркала не оценена':
    item.horizontalMotionStatus==='partial-mirror-motion-only'?'учтено только движение кронштейна зеркала':
    item.horizontalMotionStatus==='partial-cab-motion-only'?'учтено только движение кабины':
    item.horizontalMotionStatus==='bounded-composed-cab-and-mirror-motion-envelope'?'учтены заданные границы движения кабины и зеркала':
    'модель движения: '+(item.horizontalMotionStatus||'неизвестна');
-  return item.name+' — '+value+(obstacle?' у препятствия «'+obstacle+'»':'')+'; '+motion;
+  return item.name+' — нижняя оценка комбинированной дистанции '+combined+
+   '; горизонтальная нижняя оценка '+horizontal+
+   (obstacle?' у препятствия «'+obstacle+'»':'')+'; '+vertical+boundWarning+'; '+motion;
  };
- return ' Зазоры левого и правого зеркал (нижняя горизонтальная оценка): '+
-  items.map(format).join('; ')+
-  '. Вертикальное разделение проверяется по заданным профилям в выборочных позах, а не как непрерывная вертикальная граница.';
+ return ' Зазоры левого и правого зеркал: '+items.map(format).join('; ')+
+  '. Сегментная нижняя граница комбинированной дистанции использует общую границу перемещения кабины и зеркал и заданный уклон плоской дороги; динамика кронштейнов и вибрация не моделируются.';
 }
 
 function wheelClearanceSummaryText(metrics){
@@ -2425,7 +2436,7 @@ function runPlannerWorker(options,onProgress){
   };
   const cancel=reason=>finish(new Error(reason));
   try{
-   worker=new Worker('./planner-worker.js?v=20261201-06');
+   worker=new Worker('./planner-worker.js?v=20261201-07');
    plannerWorker=worker;
    plannerReject=cancel;
    timeout=setTimeout(()=>finish(new Error('Фоновый расчёт превысил 90 секунд и был остановлен. Попробуйте более близкую конечную точку.')),90000);

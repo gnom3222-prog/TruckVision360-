@@ -2077,7 +2077,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v300 preserves control metadata and aligns planner resources',()=>{
+test('PWA v301 preserves control metadata and aligns planner resources',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2086,10 +2086,10 @@ test('PWA v300 preserves control metadata and aligns planner resources',()=>{
  const plannerWorker=fs.readFileSync(path.join(root,'planner-worker.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  assert.match(index,/vehicle-physics\.js\?v=20261130-26/);
- assert.match(index,/articulated-planner\.js\?v=20261201-06/);
+ assert.match(index,/articulated-planner\.js\?v=20261201-07/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-26/);
- assert.match(plannerWorker,/articulated-planner\.js\?v=20261201-06/);
- assert.match(index,/truckvision\.js\?v=20261201-07/);
+ assert.match(plannerWorker,/articulated-planner\.js\?v=20261201-07/);
+ assert.match(index,/truckvision\.js\?v=20261201-08/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261130-11/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
@@ -2097,7 +2097,7 @@ test('PWA v300 preserves control metadata and aligns planner resources',()=>{
  assert.match(index,/id="cameraGateIndependentCheckConfirmed"/);
  assert.match(index,/id="cameraObstacleIndependentCheckConfirmed"/);
  assert.match(index,/сверены отдельно рулеткой или лазерным дальномером/);
- assert.match(app,/planner-worker\.js\?v=20261201-06/);
+ assert.match(app,/planner-worker\.js\?v=20261201-07/);
  assert.match(app,/trailerAxleClearances/);
  assert.match(app,/Минимальные нижние оценки по трём осям полуприцепа/);
  assert.match(app,/агрегация шинных оболочек/);
@@ -2124,6 +2124,9 @@ test('PWA v300 preserves control metadata and aligns planner resources',()=>{
  assert.match(physicsSource,/unknown-circumscribed-envelope/);
  assert.match(physicsSource,/orientation-independent-circumscribed-envelope/);
  assert.match(plannerSource,/moving per-part clearance analysis/);
+ assert.match(plannerSource,/minimumClearanceLowerBound:Infinity/);
+ assert.match(plannerSource,/segment-3d-distance-lower-bound/);
+ assert.match(app,/комбинированной дистанции/);
  assert.match(plannerSource,/current\.gearKnown!==false/);
  assert.match(plannerSource,/current\.steerKnown!==false/);
  assert.equal(plannerSource.includes('current.gear??1'),false);
@@ -2134,13 +2137,13 @@ test('PWA v300 preserves control metadata and aligns planner resources',()=>{
  assert.match(app,/steer:null,steerKnown:false/);
  assert.equal(app.includes('path[0]?.gear||1'),false);
  assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v300'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v301'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-26/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261201-07/);
- assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261201-06/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261201-08/);
+ assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261201-07/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-11/);
- assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261201-06/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261201-07/);
 });
 
 test('cab and mirror vertical-motion bounds are explicit PWA settings',()=>{
@@ -2814,18 +2817,22 @@ test('route clearance advice discloses common tridem axle-spacing fallback assum
 });
 
 
-test('PWA v300 exposes separate left and right mirror trajectory clearances',()=>{
+test('PWA v301 exposes separate combined 3D and horizontal mirror trajectory clearance',()=>{
  const plannerSource=fs.readFileSync(path.join(__dirname,'..','articulated-planner.js'),'utf8');
  const appSource=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ const worker=fs.readFileSync(path.join(__dirname,'..','planner-worker.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');
- assert.match(plannerSource,/mirrorClearanceStatus/);
- assert.match(plannerSource,/perMirror/);
+ assert.match(plannerSource,/minimumClearanceLowerBound:Infinity/);
+ assert.match(plannerSource,/segment-3d-distance-lower-bound/);
+ assert.match(plannerSource,/mirrorClearanceMethod/);
  assert.match(appSource,/function mirrorClearanceSummaryText/);
- assert.match(appSource,/Зазоры левого и правого зеркал/);
- assert.match(index,/articulated-planner\.js\?v=20261201-06/);
- assert.match(index,/truckvision\.js\?v=20261201-07/);
- assert.match(serviceWorker,/truckvision360-v300/);
+ assert.match(appSource,/комбинированной дистанции/);
+ assert.match(appSource,/нижняя граница не подтверждает положительный зазор/);
+ assert.match(index,/articulated-planner\.js\?v=20261201-07/);
+ assert.match(index,/truckvision\.js\?v=20261201-08/);
+ assert.match(worker,/articulated-planner\.js\?v=20261201-07/);
+ assert.match(serviceWorker,/truckvision360-v301/);
 });
 
 
