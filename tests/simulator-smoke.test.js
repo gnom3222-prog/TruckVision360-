@@ -2126,7 +2126,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v304 preserves control metadata and aligns planner resources',()=>{
+test('PWA v305 preserves control metadata and aligns planner resources',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2188,7 +2188,7 @@ test('PWA v304 preserves control metadata and aligns planner resources',()=>{
  assert.match(app,/steer:null,steerKnown:false/);
  assert.equal(app.includes('path[0]?.gear||1'),false);
  assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v304'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v305'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-26/);
  assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261201-11/);
  assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261201-09/);
@@ -2868,7 +2868,7 @@ test('route clearance advice discloses common tridem axle-spacing fallback assum
 });
 
 
-test('PWA v304 exposes separate combined 3D and horizontal mirror trajectory clearance',()=>{
+test('PWA v305 exposes separate combined 3D and horizontal mirror trajectory clearance',()=>{
  const plannerSource=fs.readFileSync(path.join(__dirname,'..','articulated-planner.js'),'utf8');
  const appSource=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
@@ -2885,7 +2885,7 @@ test('PWA v304 exposes separate combined 3D and horizontal mirror trajectory cle
  assert.match(index,/articulated-planner\.js\?v=20261201-09/);
  assert.match(index,/truckvision\.js\?v=20261201-11/);
  assert.match(worker,/articulated-planner\.js\?v=20261201-09/);
- assert.match(serviceWorker,/truckvision360-v304/);
+ assert.match(serviceWorker,/truckvision360-v305/);
 });
 
 
