@@ -1560,11 +1560,11 @@ Acceptance boundary: this is validation of planner inputs and PWA resource consi
 - [ ] На реальном iPhone Safari проверить масштаб страницы, прокрутку длинной сводки и читаемость предупреждений при портретной и альбомной ориентации.
 
 
-## PWA v299 — mirror clearance across physical-parameter scenarios
+## PWA v299 — зазоры зеркал в сценариях неопределённости физических параметров
 
-- [ ] With measured positive mirrorOutboard, mirrorLongitudinal and mirrorLength, verify that the parameter-sensitivity report contains separate left/right horizontal clearance ranges.
-- [ ] Vary mirrorOutboard from zero to a positive upper bound; verify zero-width scenarios are marked not-configured, excluded from numeric ranges and never shown as zero clearance.
-- [ ] Verify empty-obstacle scenarios remain no-obstacles, not an infinite measured free-space claim.
-- [ ] Verify incomplete or changed-first-action scenarios are excluded from comparable mirror ranges and reported as partial.
-- [ ] Confirm the report states that ranges cover only the finite tested parameter scenarios, not a continuous uncertainty interval.
-- [ ] On iPhone Safari, check that the longer mirror-sensitivity explanation remains readable in portrait and landscape layouts.
+- [ ] При измеренных положительных mirrorOutboard, mirrorLongitudinal и mirrorLength убедиться, что отчёт чувствительности показывает отдельные диапазоны горизонтальных зазоров слева и справа.
+- [ ] Изменить mirrorOutboard от нуля до положительной верхней границы; проверить, что сценарии с нулевой шириной получают статус not-configured, исключаются из числовых диапазонов и никогда не отображаются как нулевой зазор.
+- [ ] Проверить, что сценарии с пустым набором препятствий получают статус no-obstacles, а не трактуются как измеренное свободное пространство.
+- [ ] Проверить, что неполные сценарии или сценарии с изменившимся первым действием исключаются из сопоставимых диапазонов и отражаются как partial.
+- [ ] Убедиться, что отчёт явно ограничивает диапазоны конечным набором проверенных сценариев, а не непрерывным интервалом неопределённости.
+- [ ] На реальном iPhone Safari проверить читаемость расширенного объяснения по зеркалам в портретной и альбомной ориентации.
