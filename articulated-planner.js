@@ -2164,7 +2164,14 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    if(!sameAction(selectedAction,actionOf(candidate)))alternatives.push({index,candidate});
   }
   alternatives.sort((a,b)=>a.candidate.cost-b.candidate.cost||a.index-b.index);
-  const selectedSummary={index:selectedIndex,label:selected.label||'выбранный вариант',cost:selected.cost,action:selectedAction,axleScrubExposure:selected.axleScrubExposure||null};
+  const selectedSummary={
+   index:selectedIndex,label:selected.label||'выбранный вариант',cost:selected.cost,
+   action:selectedAction,
+   initialGearKnown:selected.initialGearKnown??null,
+   initialGearChange:selected.initialGearChange??null,
+   gearChanges:selected.gearChanges??null,
+   axleScrubExposure:selected.axleScrubExposure||null
+  };
   if(!alternatives.length)return {
    ok:true,status:'no-different-action-alternative',selected:selectedSummary,alternative:null,
    candidatesCompared:candidates.length,firstTurnDistanceTolerance,
@@ -2177,6 +2184,9 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const alternativeSummary={
    index:alternative.index,label:alternative.candidate.label||'альтернатива',
    cost:alternative.candidate.cost,action:actionOf(alternative.candidate),
+   initialGearKnown:alternative.candidate.initialGearKnown??null,
+   initialGearChange:alternative.candidate.initialGearChange??null,
+   gearChanges:alternative.candidate.gearChanges??null,
    axleScrubExposure:alternative.candidate.axleScrubExposure||null
   };
   const keys=['pathLength','gearChangePenalty','articulationPenalty','clearancePenalty'];
@@ -2209,7 +2219,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    selectedHasLowerTotalScore:scoreDelta>0,candidatesCompared:candidates.length,
    firstTurnDistanceTolerance,
    axleScrubExposureComparison:compareAxleScrubExposure(selected,alternative.candidate),
-   note:'Разложение показывает арифметический вклад компонентов эвристического балла; оно не доказывает причинность и не является вероятностью безопасности.'
+   note:'Штраф за переключения учитывает переход от начальной передачи только если она подтверждена; неизвестная исходная передача не считается выдуманным переключением. Разложение показывает арифметический вклад компонентов эвристического балла, но не доказывает причинность и не является вероятностью безопасности.'
   };
  }
 
