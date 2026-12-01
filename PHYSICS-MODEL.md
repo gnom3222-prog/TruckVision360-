@@ -1521,3 +1521,13 @@ PWA v293 uses `articulated-planner.js?v=20261130-21`, `truckvision.js?v=20261130
 Per-wheel clearance results now distinguish separate `trailerAxleSpacing12` / `trailerAxleSpacing23` inputs from the common `trailerAxleSpacing` fallback. When either outer axle offset inherits the common value, the route summary and recommendation reasons explicitly identify the affected adjacent spacing and state that equality is an assumption, not an individual measurement. Positive uncertainty around the common fallback bounds only that assumed common value; it does not establish that the real 1–2 and 2–3 spacings are equal.
 
 PWA v294 uses `articulated-planner.js?v=20261201-01`, `truckvision.js?v=20261201-01`, `planner-worker.js?v=20261201-01` and Service Worker cache `truckvision360-v294`. This disclosure does not change the kinematic model or verify measurement provenance.
+
+## PWA v295 — учитывать подтверждённое начальное переключение передачи
+
+`scoreCandidateRoute()` теперь инициализирует предыдущую передачу значением начального состояния только если она действительно подтверждена: `gear` равна `+1` или `−1`, а `gearKnown` не помечен как `false`. Если первая движущаяся команда требует другой передачи, это считается одним переключением и входит в эвристический штраф переключений. Если начальная передача неизвестна, переход не выдумывается и не начисляется; устаревшее числовое значение с `gearKnown: false` игнорируется. Некорректная начальная передача, явно помеченная известной, либо заданная ненулевым/non-null значением без флага неизвестности, приводит к `not-evaluated`.
+
+Сводка кандидатов и `explainStartActionComparison()` теперь показывают `initialGearKnown`, `initialGearChange` и общее `gearChanges`, чтобы причина штрафа была видна при сравнении вариантов.
+
+Это меняет только эвристический балл маршрута. Коэффициент штрафа не является временем переключения и не моделирует сцепление, задержку КПП, работу трансмиссии или фактическое состояние селектора Volvo FH. Геометрическая траектория и границы зазора этим изменением не меняются.
+
+PWA v295 использует `articulated-planner.js?v=20261201-02`, `truckvision.js?v=20261201-02`, `planner-worker.js?v=20261201-02` и Service Worker cache `truckvision360-v295`. Автоматические проверки последнего PR-head обязательны до объединения; реальная калибровка и испытания автопоезда остаются отдельным этапом.
