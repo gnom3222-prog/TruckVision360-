@@ -3333,14 +3333,25 @@ function selectedCandidateMirrorClearanceSample(result){
  const bySide={};
  for(const sideKey of ['left','right']){
   const item=trajectory.mirrorClearances.find(candidate=>candidate.sideKey===sideKey);
-  const value=item?.minimumHorizontalClearanceLowerBound;
-  if(!item||item.status!=='computed'||!Number.isFinite(value)){
+  const combinedLower=item?.minimumClearanceLowerBound;
+  const combinedSample=item?.minimumSampledClearance;
+  const horizontalLower=item?.minimumHorizontalClearanceLowerBound;
+  const horizontalSample=item?.minimumSampledHorizontalClearance;
+  if(!item||item.status!=='computed'||
+     !Number.isFinite(combinedLower)||!Number.isFinite(combinedSample)||
+     !Number.isFinite(horizontalLower)||!Number.isFinite(horizontalSample)){
    return {status:'incomplete',bySide:null};
   }
-  const detail=item.limitingDetail||item.minimumSampledDetail||{};
+  const combinedDetail=item.limitingClearanceDetail||item.minimumSampledClearanceDetail||{};
+  const horizontalDetail=item.limitingDetail||item.minimumSampledDetail||{};
   bySide[sideKey]={
-   minimumHorizontalClearanceLowerBound:value,
-   limitingObstacle:detail.obstacleAtReference||detail.obstacle||null,
+   minimumClearanceLowerBound:combinedLower,
+   minimumSampledClearance:combinedSample,
+   limitingObstacle3D:combinedDetail.distanceObstacleAtReference||combinedDetail.obstacle||null,
+   verticalStatus3D:combinedDetail.verticalStatus||null,
+   minimumHorizontalClearanceLowerBound:horizontalLower,
+   minimumSampledHorizontalClearance:horizontalSample,
+   limitingObstacleHorizontal:horizontalDetail.obstacleAtReference||horizontalDetail.obstacle||null,
    horizontalMotionStatus:item.horizontalMotionStatus||'not-assessed'
   };
  }
@@ -3350,25 +3361,49 @@ function selectedCandidateMirrorClearanceSample(result){
 function summarizeMirrorClearanceParameterSamples(samples,options={}){
  const valid=samples.filter(sample=>
   sample.actionStableWithNominal!==false&&sample.status==='computed'&&
-  sample.bySide&&['left','right'].every(sideKey=>
-   Number.isFinite(sample.bySide[sideKey]?.minimumHorizontalClearanceLowerBound)
-  )
+  sample.bySide&&['left','right'].every(sideKey=>{
+   const side=sample.bySide[sideKey];
+   return Number.isFinite(side?.minimumClearanceLowerBound)&&
+    Number.isFinite(side?.minimumSampledClearance)&&
+    Number.isFinite(side?.minimumHorizontalClearanceLowerBound)&&
+    Number.isFinite(side?.minimumSampledHorizontalClearance);
+  })
  );
  const perSide=['left','right'].map(sideKey=>{
-  const values=valid.map(sample=>sample.bySide[sideKey].minimumHorizontalClearanceLowerBound);
-  if(!values.length)return {
+  const combined=valid.map(sample=>sample.bySide[sideKey].minimumClearanceLowerBound);
+  const horizontal=valid.map(sample=>sample.bySide[sideKey].minimumHorizontalClearanceLowerBound);
+  if(!combined.length)return {
    sideKey,name:sideKey==='left'?'левое зеркало':'правое зеркало',status:'not-assessed'
   };
   const nominal=samples.find(sample=>sample.kind==='nominal'&&sample.status==='computed');
+  const combinedMinimum=Math.min(...combined),combinedMaximum=Math.max(...combined);
+  const horizontalMinimum=Math.min(...horizontal),horizontalMaximum=Math.max(...horizontal);
+  const combinedLimiting=valid.reduce((best,sample)=>
+   sample.bySide[sideKey].minimumClearanceLowerBound<
+    best.bySide[sideKey].minimumClearanceLowerBound?sample:best,valid[0]);
+  const horizontalLimiting=valid.reduce((best,sample)=>
+   sample.bySide[sideKey].minimumHorizontalClearanceLowerBound<
+    best.bySide[sideKey].minimumHorizontalClearanceLowerBound?sample:best,valid[0]);
   return {
    sideKey,name:sideKey==='left'?'левое зеркало':'правое зеркало',
    status:'sampled',
    nominal:Number.isFinite(nominal?.bySide?.[sideKey]?.minimumHorizontalClearanceLowerBound)?
     nominal.bySide[sideKey].minimumHorizontalClearanceLowerBound:null,
-   minimum:Math.min(...values),
-   maximum:Math.max(...values),
-   span:Math.max(...values)-Math.min(...values),
-   finiteSampleCount:values.length
+   minimum:horizontalMinimum,maximum:horizontalMaximum,span:horizontalMaximum-horizontalMinimum,
+   finiteSampleCount:horizontal.length,
+   horizontal:{
+    nominal:Number.isFinite(nominal?.bySide?.[sideKey]?.minimumHorizontalClearanceLowerBound)?
+     nominal.bySide[sideKey].minimumHorizontalClearanceLowerBound:null,
+    minimum:horizontalMinimum,maximum:horizontalMaximum,span:horizontalMaximum-horizontalMinimum
+   },
+   combined3D:{
+    nominal:Number.isFinite(nominal?.bySide?.[sideKey]?.minimumClearanceLowerBound)?
+     nominal.bySide[sideKey].minimumClearanceLowerBound:null,
+    minimum:combinedMinimum,maximum:combinedMaximum,span:combinedMaximum-combinedMinimum
+   },
+   limitingObstacle3D:combinedLimiting.bySide[sideKey].limitingObstacle3D,
+   verticalStatus3D:combinedLimiting.bySide[sideKey].verticalStatus3D,
+   limitingObstacleHorizontal:horizontalLimiting.bySide[sideKey].limitingObstacleHorizontal
   };
  });
  const expectedSampleCount=options.expectedSampleCount??samples.length;
@@ -3391,7 +3426,7 @@ function summarizeMirrorClearanceParameterSamples(samples,options={}){
   notConfiguredScenarioCount,noObstacleScenarioCount,
   incompleteScenarioCount,actionChangedScenarioCount,
   perSide,separateMirrorPenaltyAdded:false,
-  note:'Диапазоны рассчитаны по выбранным маршрутам конечных сценариев физических параметров. Сценарии с отсутствующей геометрией зеркал, пустым набором препятствий, неполной проверкой или изменившимся первым действием не трактуются как нулевой зазор. Это не непрерывная граница неопределённости.'
+  note:'Для каждого зеркала отдельно показаны конечные диапазоны комбинированной 3D-нижней границы и горизонтальной нижней границы. В сравнение входят только сценарии с тем же первым действием и полными результатами; отсутствующие данные не заменяются нулём. Это конечная выборка сценариев, не непрерывная граница неопределённости.'
  };
 }
 
