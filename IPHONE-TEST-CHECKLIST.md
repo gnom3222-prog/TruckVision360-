@@ -1630,7 +1630,7 @@ Acceptance boundary: this is validation of planner inputs and PWA resource consi
 ## Gate camera measurement provenance — regression coverage
 
 - [ ] After three separately frozen gate frames, verify that map registration carries schema version 3 provenance and exactly three samples with increasing frame IDs, video times and capture timestamps.
-- [ ] Verify each sample retains the reference dimensions, pixel/reference uncertainty inputs, frame dimensions, coplanarity confirmation and operator independent-measurement confirmation.
+- [ ] Verify the series-level reference configuration retains reference dimensions and pixel/reference uncertainty inputs; each frame sample retains its own frame dimensions, measured width/height and per-frame `sigmaWidth`/`sigmaHeight`, plus coplanarity and operator independent-measurement confirmations.
 - [ ] Verify the camera record says that rear-facing mode was requested/reported, while lens module, optical zoom, intrinsics, distortion correction and rolling-shutter correction remain explicitly unverified/not applied.
 - [ ] Verify no image bytes, device ID or device label are stored in the provenance record; a boolean indicating that a browser label was present is not a device identifier.
 - [ ] Verify gate center, heading, jamb geometry and their uncertainty bounds remain marked as manually entered, not camera-derived.
