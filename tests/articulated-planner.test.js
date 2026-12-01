@@ -1873,7 +1873,7 @@ test('vehicle parameter bounds accept a calibrated front tire track interval',()
  assert.equal(result.parameterSensitivity.coverage,'full-endpoint-combinations');
 });
 
-test('vehicle parameter bounds include a possible mirror projection from a zero nominal width',()=>{
+test('vehicle parameter bounds include combined 3D and horizontal mirror ranges from a zero nominal width',()=>{
  const geometryParams={
   ...params,cabOffset:2.1,cabFront:1.35,cabRear:0.9,cabWidth:2.25,
   mirrorOutboard:0,mirrorLongitudinal:3.0,mirrorLength:0.8
@@ -1905,7 +1905,15 @@ test('vehicle parameter bounds include a possible mirror projection from a zero 
  assert.equal(mirrorSensitivity.comparableSampleCount,2);
  assert.equal(mirrorSensitivity.perSide.length,2);
  assert.ok(mirrorSensitivity.perSide.every(side=>
-  side.status==='sampled'&&Number.isFinite(side.minimum)&&Number.isFinite(side.maximum)&&side.minimum<=side.maximum
+  side.status==='sampled'&&Number.isFinite(side.minimum)&&Number.isFinite(side.maximum)&&side.minimum<=side.maximum&&
+  Number.isFinite(side.combined3D?.minimum)&&Number.isFinite(side.combined3D?.maximum)&&
+  side.combined3D.minimum<=side.combined3D.maximum&&
+  Number.isFinite(side.horizontal?.minimum)&&Number.isFinite(side.horizontal?.maximum)&&
+  side.horizontal.minimum<=side.horizontal.maximum
+ ));
+ assert.ok(mirrorSensitivity.perSide.every(side=>
+  Math.abs(side.combined3D.minimum-side.horizontal.minimum)<1e-12&&
+  Math.abs(side.combined3D.maximum-side.horizontal.maximum)<1e-12
  ));
 });
 

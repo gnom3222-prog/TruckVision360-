@@ -580,3 +580,12 @@ PR #112 merged as 99a4e588fdd6fab49a5c8b047043d636feff7008 after the TruckVision
 The next branch feat-mirror-3d-clearance-v301 adds separate nearest horizontal and combined 3D mirror distances, plus a cab/mirror segment lower bound for combined distance. New tests cover the case where the nearest horizontal obstacle is vertically separated but a farther same-height obstacle is the limiting 3D result, the segment lower bound, and fail-closed horizontal fallback when vertical datum is unverified. PWA resource versions are prepared for articulated-planner.js?v=20261201-07, truckvision.js?v=20261201-08, planner-worker.js?v=20261201-07, Service Worker truckvision360-v301.
 
 This remains a geometric model with static vertical intervals and a planar road surface. Real Volvo FH geometry, mirror bracket vibration/deflection, non-planar terrain, iPhone field calibration and closed-course tests remain unverified. voice.js and camera-measure.js are not modified by this stage.
+
+
+## 2026-12-01 — PWA v302: combined 3D mirror parameter sensitivity
+
+PR #113 merged as 83df7ff3c51820e0db3e15679193d01188ab51de. Both GitHub Actions suites passed 690/690 tests and Cloudflare Pages Preview succeeded. The separate Cloudflare Workers Builds check failed; the repository contains no Wrangler configuration or Cloudflare Worker entrypoint, only the browser Planner Web Worker. Production deployment is not claimed.
+
+The next branch feat-mirror-3d-parameter-sensitivity-v302 extends selected-route parameter sensitivity to preserve separate combined 3D and horizontal mirror lower-bound ranges for each side. It also retains the limiting obstacle and vertical status for the combined-distance result. The ranges remain diagnostic-only and do not add a separate mirror penalty to the candidate score. PWA assets are bumped to articulated-planner.js?v=20261201-08, truckvision.js?v=20261201-09, planner-worker.js?v=20261201-08, Service Worker truckvision360-v302.
+
+Physical calibration of the Volvo FH, mirror brackets, trailer geometry, iPhone camera accuracy and closed-course tests remain outstanding. voice.js and camera-measure.js are unchanged.
