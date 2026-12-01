@@ -3184,10 +3184,21 @@ function planAlternativesWithVehicleParameterBounds(options={}){
  const gateBounds=options.gateGeometry;
  const hasGateBounds=!!gateBounds&&[
   gateBounds.widthUncertainty??0,
+  gateBounds.postWidthUncertainty??0,
+  gateBounds.depthUncertainty??0,
   gateBounds.positionUncertainty??0,
   gateBounds.headingUncertaintyDeg??0
  ].some(value=>Number.isFinite(value)&&value>0);
- const geometryScenarioCount=hasGeometryBounds||hasGateBounds?2:1;
+ const hasPerObstaclePoseEnvelope=options.obstacles.some(obstacle=>{
+  if(!Array.isArray(obstacle?.nominalPolygon)||!Array.isArray(obstacle?.polygon))return false;
+  if(obstacle.nominalPolygon.length!==obstacle.polygon.length)return true;
+  return obstacle.nominalPolygon.some((point,index)=>
+   Math.hypot(point.x-obstacle.polygon[index].x,point.y-obstacle.polygon[index].y)>1e-9
+  );
+ });
+ // Keep the outer progress budget in sync with the nested geometry planner:
+ // gate post/depth bounds and per-obstacle pose envelopes each add a second search.
+ const geometryScenarioCount=hasGeometryBounds||hasGateBounds||hasPerObstaclePoseEnvelope?2:1;
  if(activeDimensions.length>31){
   return {ok:false,reason:'invalid-input',errors:['Поддерживается не более 31 активного параметра неопределённости.'],expanded:0};
  }
