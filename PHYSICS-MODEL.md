@@ -1557,3 +1557,10 @@ PWA v297 использует `articulated-planner.js?v=20261201-04`, `truckvisi
 Вертикальное разделение проверяется по заданным профилям в выборочных позах; непрерывная вертикальная граница для зеркал не строится. Оценки используют существующие геометрические оболочки и общую границу перемещения кабины/зеркал, не включают подтверждённую физическую упругость кронштейна, вибрацию, деформацию, удар или полную ошибку датчиков. Это диагностический результат модели, а не гарантия безопасного прохождения.
 
 PWA v298 использует `articulated-planner.js?v=20261201-05`, `truckvision.js?v=20261201-05`, `planner-worker.js?v=20261201-05` и Service Worker cache `truckvision360-v298`. Добавлены тесты для независимых левого/правого зеркал, нижней оценки сегмента, отсутствующей геометрии зеркал и пустого набора препятствий.
+
+
+## PWA v299 — side-specific mirror clearance across vehicle-parameter scenarios
+
+planAlternativesWithVehicleParameterBounds() now retains the selected route's left/right mirror horizontal lower bounds for each completed vehicle-parameter scenario. The summary reports per-side finite ranges only from scenarios where mirror geometry is configured, both sides were computed, and the selected first action matches the nominal recommendation. Scenarios with missing mirror geometry, no obstacles, incomplete diagnostics, or a changed first action remain explicitly non-comparable; they are not substituted with zero clearance.
+
+This is a post-selection diagnostic. It does not add a separate mirror penalty to the heuristic score, does not create a continuous interval bound, and does not model flexible mirror brackets. The overall route collision geometry continues to include configured mirror components. A stable first action across the sampled parameter scenarios is not proof of a safe route or a complete uncertainty analysis.
