@@ -1514,3 +1514,10 @@ PWA v293 uses `articulated-planner.js?v=20261130-21`, `truckvision.js?v=20261130
 ## Полевой лист калибровки конкретного автопоезда
 
 Перед вводом реальных размеров Volvo FH 4×2 и трёхосного полуприцепа используйте [VEHICLE-CALIBRATION-CHECKLIST.md](./VEHICLE-CALIBRATION-CHECKLIST.md). Он фиксирует базовые точки отсчёта для wheelbase, steering kingpin track, седла, шкворня, раздельных шагов осей 1–2/2–3, колей и групп шин, а также требования к повторным измерениям, границам неопределённости и независимой проверке ворот. Документ не подставляет значения: неизвестные размеры должны оставаться неподтверждёнными.
+
+
+## PWA v294 — disclose common fallback for tridem axle spacing
+
+Per-wheel clearance results now distinguish separate `trailerAxleSpacing12` / `trailerAxleSpacing23` inputs from the common `trailerAxleSpacing` fallback. When either outer axle offset inherits the common value, the route summary and recommendation reasons explicitly identify the affected adjacent spacing and state that equality is an assumption, not an individual measurement. Positive uncertainty around the common fallback bounds only that assumed common value; it does not establish that the real 1–2 and 2–3 spacings are equal.
+
+PWA v294 uses `articulated-planner.js?v=20261201-01`, `truckvision.js?v=20261201-01`, `planner-worker.js?v=20261201-01` and Service Worker cache `truckvision360-v294`. This disclosure does not change the kinematic model or verify measurement provenance.

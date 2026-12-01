@@ -924,6 +924,12 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    {axleIndex:2,bound:0,source:'equivalent-center'},
    {axleIndex:3,bound:axleSpacingInfo.bounds[1],source:axleSpacingInfo.sources[1]}
   ]:[];
+  const axleSpacingFallbacks=axleSpacingInfo?[
+   {axleIndex:1,spacing:'1–2',parameter:'trailerAxleSpacing12',source:axleSpacingInfo.sources[0]},
+   {axleIndex:3,spacing:'2–3',parameter:'trailerAxleSpacing23',source:axleSpacingInfo.sources[1]}
+  ].filter(item=>item.source==='common-fallback'):[];
+  const axleSpacingGeometryStatus=!axleSpacingInfo?'unavailable':
+   axleSpacingFallbacks.length?'common-spacing-fallback-assumption':'individual-spacing-inputs';
   const tireLength=p.tireLength??0.72,tireWidth=p.tireWidth??0.44;
   const records=new Map();
   let previousState=null,previousChecks=null,distanceAlongRoute=0;
@@ -1352,10 +1358,14 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    initialSteeringOrientationUnknown,
    axleSpacingUncertaintyStatus,
    axleSpacingUncertaintyByAxle,
+   axleSpacingGeometryStatus,
+   axleSpacingFallbacks,
    wheelTrackCalibration,
    minimumClearanceLowerBoundCompleteForAxleSpacing:axleSpacingUncertaintyStatus==='complete',
    minimumClearanceLowerBoundScope:(axleSpacingUncertaintyStatus==='complete'?
-    'includes entered adjacent axle-spacing bounds; other vehicle, pose, obstacle and model uncertainties remain separate':
+    (axleSpacingGeometryStatus==='common-spacing-fallback-assumption'?
+     'includes entered uncertainty bounds around a common trailerAxleSpacing fallback assumption; individual 1–2 and/or 2–3 spacing inputs are missing; other vehicle, pose, obstacle and model uncertainties remain separate':
+     'includes entered adjacent axle-spacing bounds from separate 1–2 and 2–3 inputs; other vehicle, pose, obstacle and model uncertainties remain separate'):
     'conditional on nominal outer-axle positions; missing adjacent axle-spacing bounds are not included')+
     (initialSteeringOrientationUnknown?'; initial tire orientation was unknown and its stationary footprint used an orientation-independent circumscribed envelope':'') ,
    roadSurfaceStatus:prepared.some(obstacle=>obstacle.hasVerticalDefinition)?

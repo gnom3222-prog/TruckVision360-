@@ -1523,3 +1523,11 @@ Acceptance boundary: this is validation of planner inputs and PWA resource consi
 ## Калибровка конкретного Volvo FH и полуприцепа
 
 Перед полевым тестом камеры и виртуального манёвра заполнить [VEHICLE-CALIBRATION-CHECKLIST.md](./VEHICLE-CALIBRATION-CHECKLIST.md). Особенно проверить, что эталон камеры и измеряемая плоскость ворот копланарны, а размеры проёма независимо подтверждены рулеткой/лазерным дальномером. Пиксельная повторяемость не заменяет полную границу оптической и геометрической неопределённости.
+
+
+## PWA v294 — common fallback for the three-axle group
+
+- [ ] With both individual spacings omitted and a positive common `trailerAxleSpacing` plus positive uncertainty entered, verify the route summary explicitly says both 1–2 and 2–3 use the common fallback and that equal spacing is an assumption.
+- [ ] With only `trailerAxleSpacing12` entered, verify the summary names only 2–3 as using the common fallback; repeat with only `trailerAxleSpacing23` entered and verify only 1–2 is named.
+- [ ] With both individual spacings and their separate positive uncertainties entered, verify the common-fallback warning disappears and the route summary identifies separate adjacent-spacing inputs.
+- [ ] Do not treat a complete uncertainty interval around the common fallback as proof that the actual trailer axle spacings are equal. Record and measure 1–2 and 2–3 independently using the vehicle calibration checklist.
