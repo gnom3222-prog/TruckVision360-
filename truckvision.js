@@ -3283,14 +3283,17 @@ const parameterAxleScrubNote=parameterAxleScrub.status==='sampled-envelope-compl
  ' Диапазон бокового proxy по физическим сценариям не оценён; отсутствующие результаты не считаются нулевыми.':'';
 const parameterMirrorSensitivity=parameterSensitivity.mirrorClearanceSensitivity||{};
 const parameterMirrorRanges=(parameterMirrorSensitivity.perSide||[]).map(side=>
- side&&side.status==='sampled'&&Number.isFinite(side.minimum)&&Number.isFinite(side.maximum)?
-  side.name+' '+side.minimum.toFixed(2)+'–'+side.maximum.toFixed(2)+' м':
+ side&&side.status==='sampled'&&
+ Number.isFinite(side.combined3D?.minimum)&&Number.isFinite(side.combined3D?.maximum)&&
+ Number.isFinite(side.horizontal?.minimum)&&Number.isFinite(side.horizontal?.maximum)?
+  side.name+' 3D '+side.combined3D.minimum.toFixed(2)+'–'+side.combined3D.maximum.toFixed(2)+
+   ' м; XY '+side.horizontal.minimum.toFixed(2)+'–'+side.horizontal.maximum.toFixed(2)+' м':
   (side?.name||'зеркало')+' не оценено'
 ).join('; ');
 const parameterMirrorNote=parameterMirrorSensitivity.status==='sampled-envelope-complete'?
- ' Диапазоны нижних горизонтальных оценок зазора зеркал по конечным сценариям физических размеров: '+parameterMirrorRanges+'. Это выборка сценариев, не непрерывная граница.':
+ ' Диапазоны комбинированных 3D-нижних и горизонтальных нижних оценок зазора зеркал по конечным сценариям физических размеров: '+parameterMirrorRanges+'. Это выборка сценариев, не непрерывная граница.':
  parameterMirrorSensitivity.status==='partial'?
- ' Диапазоны зазоров зеркал по сценариям физических размеров оценены частично: '+parameterMirrorRanges+
+ ' Диапазоны 3D- и горизонтальных зазоров зеркал по сценариям физических размеров оценены частично: '+parameterMirrorRanges+
   (parameterMirrorSensitivity.notConfiguredScenarioCount>0?
    '; геометрия зеркал отсутствовала в '+parameterMirrorSensitivity.notConfiguredScenarioCount+' сценариях и не считалась свободным зазором':'')+
   (parameterMirrorSensitivity.noObstacleScenarioCount>0?
