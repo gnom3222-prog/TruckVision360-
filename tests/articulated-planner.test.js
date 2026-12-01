@@ -4242,9 +4242,9 @@ test('vehicle-parameter progress budget includes gate post-width and depth envel
   obstaclePositionUncertainty:0,
   obstacleSizeUncertainty:0,
   vehicleFootprintUncertainty:0,
-  vehicleParameterBounds:{},
+  vehicleParameterBounds:{wheelbase:{min:3.79,max:3.81}},
   onProgress:progress=>reportedBudgets.push(progress.maxExpansions)
  });
  assert.ok(reportedBudgets.length>0,JSON.stringify(result));
- assert.ok(reportedBudgets.every(value=>value===10),JSON.stringify({reportedBudgets,result}));
+ assert.ok(reportedBudgets.every(value=>value===30),JSON.stringify({reportedBudgets,result}));
 });
