@@ -49,7 +49,7 @@ function makeHarness(options={}){
  Object.assign(elements.gateHeadingUncertaintyDeg,{value:'1'});
  Object.assign(elements.gatePostWidthUncertainty,{value:'0.02'});
  Object.assign(elements.gateDepthUncertainty,{value:'0.03'});
- let permissionCalls=0,registrationCalls=0,obstacleCalls=0,trackStops=0,requestedConstraints=null;
+ let permissionCalls=0,registrationCalls=0,obstacleCalls=0,trackStops=0,requestedConstraints=null,gateRegistration=null;
  const obstacleArguments=[];
  const tracks=[];
  function createStream(){
@@ -89,7 +89,7 @@ function makeHarness(options={}){
  registerGateOnMap(){return {centerX:12,centerY:0,headingDeg:90,clearWidth:4,clearHeight:2,widthUncertaintyBound:0.02,heightUncertaintyBound:0.04,openingStart:{x:12,y:-2},openingEnd:{x:12,y:2}};}
  };
  const windowListeners={};
- const window={TruckVisionCameraGeometry:geometry,TruckVisionApplyGateRegistration(){registrationCalls++;return true;},TruckVisionAddCameraObstacle(...args){obstacleCalls++;obstacleArguments.push(args);return true;},addEventListener(type,fn){(windowListeners[type]||(windowListeners[type]=[])).push(fn);}};
+ const window={TruckVisionCameraGeometry:geometry,TruckVisionApplyGateRegistration(registration){registrationCalls++;gateRegistration=registration;return true;},TruckVisionAddCameraObstacle(...args){obstacleCalls++;obstacleArguments.push(args);return true;},addEventListener(type,fn){(windowListeners[type]||(windowListeners[type]=[])).push(fn);}};
  const documentListeners={};
  const document={visibilityState:'visible',getElementById(id){return elements[id]||null;},addEventListener(type,fn){(documentListeners[type]||(documentListeners[type]=[])).push(fn);}};
  const navigator={mediaDevices:{getSupportedConstraints(){return options.facingModeSupported===false?{}:{facingMode:true};},async getUserMedia(constraints){
@@ -108,7 +108,7 @@ function makeHarness(options={}){
  const tapQuad=()=>{
   for(const [clientX,clientY] of [[10,10],[630,10],[630,470],[10,470]])canvas.fire('pointerdown',{clientX,clientY});
  };
- return {elements,video,tapQuad,tracks,obstacleArguments,setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get requestedConstraints(){return requestedConstraints;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;},fireWindow(type){for(const fn of windowListeners[type]||[])fn();}};
+ return {elements,video,tapQuad,tracks,obstacleArguments,get gateRegistration(){return gateRegistration;},setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get requestedConstraints(){return requestedConstraints;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;},fireWindow(type){for(const fn of windowListeners[type]||[])fn();}};
 }
 
 test('camera permission is requested only after an explicit user action and targets the rear camera',async()=>{
@@ -162,6 +162,69 @@ test('calibration and gate points use three separately frozen frames before map 
  app.elements.cameraGateCoplanarConfirmed.checked=true;
  app.elements.cameraMeasureGate.fire('click');
  assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/);
+});
+
+test('gate registration preserves three-frame camera provenance without storing images or device identifiers',async()=>{
+ const app=makeHarness();
+ await app.elements.cameraStart.fire('click');
+ for(let index=0;index<3;index++){
+  if(index)app.elements.cameraReset.fire('click');
+  app.elements.cameraCalibrate.fire('click');
+  app.tapQuad();
+  app.elements.cameraGateCoplanarConfirmed.checked=true;
+  app.elements.cameraMeasureGate.fire('click');
+  app.tapQuad();
+ }
+ const registration=app.gateRegistration;
+ assert.ok(registration,'the accepted gate series must reach map registration');
+ const provenance=registration.measurementProvenance;
+ assert.ok(provenance,'gate registration must carry measurement provenance');
+ assert.equal(provenance.schemaVersion,3);
+ assert.equal(provenance.source,'browser-camera');
+ assert.equal(provenance.method,'planar-homography-four-corner-reference');
+ assert.equal(provenance.coplanarity.confirmed,true);
+ assert.equal(provenance.coplanarity.visionVerified,false);
+ assert.equal(provenance.independentMeasurementVerification.confirmed,true);
+ assert.equal(provenance.independentMeasurementVerification.visionVerified,false);
+ const camera=provenance.camera;
+ assert.equal(camera.requestedFacingMode,'environment');
+ assert.equal(camera.reportedFacingMode,'environment');
+ assert.equal(camera.videoWidth,640);
+ assert.equal(camera.videoHeight,480);
+ assert.equal(camera.lensModuleIdentification,'unverified');
+ assert.equal(camera.opticalZoomVerification,'unverified');
+ assert.equal(camera.lensDistortionCorrection,'not-applied');
+ assert.equal(camera.rollingShutterCorrection,'not-applied');
+ assert.equal(camera.intrinsicsCalibration,'not-calibrated');
+ assert.equal(Object.prototype.hasOwnProperty.call(camera,'deviceId'),false);
+ assert.equal(Object.prototype.hasOwnProperty.call(camera,'deviceLabel'),false);
+ assert.equal(provenance.samples.length,3);
+ for(const sample of provenance.samples){
+  assert.equal(sample.referenceWidth,0.297);
+  assert.equal(sample.referenceHeight,0.210);
+  assert.equal(sample.sigmaPixels,2);
+  assert.equal(sample.sigmaReference,0.002);
+  assert.equal(sample.frameWidth,640);
+  assert.equal(sample.frameHeight,480);
+  assert.equal(sample.coplanarityConfirmed,true);
+  assert.equal(sample.independentMeasurementConfirmed,true);
+ }
+ assert.ok(provenance.samples[1].frameId>provenance.samples[0].frameId);
+ assert.ok(provenance.samples[2].frameId>provenance.samples[1].frameId);
+ assert.ok(provenance.samples[1].videoTimeSeconds>provenance.samples[0].videoTimeSeconds);
+ assert.ok(provenance.samples[2].videoTimeSeconds>provenance.samples[1].videoTimeSeconds);
+ assert.ok(Date.parse(provenance.samples[1].capturedAt)>Date.parse(provenance.samples[0].capturedAt));
+ assert.ok(Date.parse(provenance.samples[2].capturedAt)>Date.parse(provenance.samples[1].capturedAt));
+ assert.equal(provenance.repeatability.count,3);
+ assert.equal(provenance.repeatability.withinTolerance,true);
+ assert.equal(provenance.mapRegistration.positionSource,'operator-manual');
+ assert.equal(provenance.mapRegistration.headingSource,'operator-manual');
+ assert.equal(provenance.mapRegistration.anchor.x,12);
+ assert.equal(provenance.mapRegistration.anchor.y,0);
+ assert.equal(provenance.mapRegistration.headingDeg,90);
+ assert.equal(provenance.imagesStored,false);
+ assert.equal(provenance.deviceIdentifiersStored,false);
+ assert.equal(provenance.independenceClaimed,false);
 });
 
 test('stopping the camera pauses video and releases every media track',async()=>{
