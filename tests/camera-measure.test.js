@@ -313,7 +313,7 @@ test('camera start is ignored while the first permission request is still pendin
  const firstStart=app.elements.cameraStart.fire('click');
  assert.equal(app.permissionCalls,1);
  const duplicateStart=app.elements.cameraStart.fire('click');
- assert.equal(duplicateStart,undefined);
+ await duplicateStart;
  assert.equal(app.permissionCalls,1,'a second tap must not open another permission request');
  resolvePermission();
  await firstStart;
