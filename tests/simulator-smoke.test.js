@@ -2840,3 +2840,13 @@ test('parameter sensitivity exposes per-side mirror clearance and keeps missing 
  assert.match(appSource,/геометрия зеркал отсутствовала в/);
  assert.match(appSource,/не считалась свободным зазором/);
 });
+
+
+test('route playback uses the same inclusive articulation stop threshold as route assessment',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
+ assert.match(source,/const ARTICULATION_STOP_DEMO_DEG=55/);
+ assert.match(source,/const articulationBlocked=maxBeta>=ARTICULATION_STOP_DEMO_DEG/);
+ assert.equal((source.match(/safety\.beta>55/g)||[]).length,0);
+ assert.equal((source.match(/safety\.beta>=ARTICULATION_STOP_DEMO_DEG/g)||[]).length,4);
+ assert.match(source,/угол сочленения достиг программного порога '\+ARTICULATION_STOP_DEMO_DEG/);
+});
