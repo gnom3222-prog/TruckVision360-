@@ -2812,3 +2812,18 @@ test('route clearance advice discloses common tridem axle-spacing fallback assum
  assert.match(source,/индивидуальные значения для указанных шагов не введены/);
  assert.match(source,/Проверьте именно указанные расстояния отдельно/);
 });
+
+
+test('PWA v298 exposes separate left and right mirror trajectory clearances',()=>{
+ const plannerSource=fs.readFileSync(path.join(__dirname,'..','articulated-planner.js'),'utf8');
+ const appSource=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
+ const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ const serviceWorker=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');
+ assert.match(plannerSource,/mirrorClearanceStatus/);
+ assert.match(plannerSource,/perMirror/);
+ assert.match(appSource,/function mirrorClearanceSummaryText/);
+ assert.match(appSource,/Зазоры левого и правого зеркал/);
+ assert.match(index,/articulated-planner\\.js\\?v=20261201-05/);
+ assert.match(index,/truckvision\\.js\\?v=20261201-05/);
+ assert.match(serviceWorker,/truckvision360-v298/);
+});
