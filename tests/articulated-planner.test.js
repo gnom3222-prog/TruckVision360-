@@ -1765,6 +1765,12 @@ test('vehicle parameter bounds evaluate all endpoint combinations for one active
  assert.ok(Math.abs(midpoint.parameterValues.wheelbase-3.79995)<1e-10);
  assert.equal(result.parameterSensitivity.allParameterCombinationsEvaluated,true);
  assert.equal(result.parameterSensitivity.pairwiseEndpointCoverage,false);
+ const axleClearance=result.parameterSensitivity.trailerAxleClearanceSensitivity;
+ assert.equal(axleClearance.status,'no-obstacles');
+ assert.equal(axleClearance.sampleCount,4);
+ assert.ok(axleClearance.perAxle.every(axle=>
+  axle.status==='not-assessed'&&axle.reason==='no-obstacles'
+ ));
  assert.deepEqual(params,originalParams);
  assert.deepEqual(bounds,{wheelbase:{min:3.7999,max:3.8}});
 });
@@ -1898,6 +1904,12 @@ test('vehicle parameter bounds include combined 3D and horizontal mirror ranges 
  assert.equal(result.parameterSensitivity.coverage,'full-endpoint-combinations');
  assert.equal(result.parameterSensitivity.suppliedBounds.mirrorOutboard.min,0);
  assert.equal(result.parameterSensitivity.suppliedBounds.mirrorOutboard.max,0.02);
+ const axleClearance=result.parameterSensitivity.trailerAxleClearanceSensitivity;
+ assert.equal(axleClearance.status,'not-assessed');
+ assert.equal(axleClearance.incompleteScenarioCount,4);
+ assert.ok(axleClearance.perAxle.every(axle=>
+  axle.status==='not-assessed'&&axle.reason==='incomplete-or-missing'
+ ));
  const mirrorSensitivity=result.parameterSensitivity.mirrorClearanceSensitivity;
  assert.equal(mirrorSensitivity.status,'partial');
  assert.equal(mirrorSensitivity.notConfiguredScenarioCount,2);
@@ -1914,6 +1926,59 @@ test('vehicle parameter bounds include combined 3D and horizontal mirror ranges 
  assert.ok(mirrorSensitivity.perSide.every(side=>
   Math.abs(side.combined3D.minimum-side.horizontal.minimum)<1e-12&&
   Math.abs(side.combined3D.maximum-side.horizontal.maximum)<1e-12
+ ));
+});
+
+test('vehicle parameter bounds report per-axle clearances and disclose a common axle-spacing fallback',()=>{
+ const geometryParams={
+  ...params,
+  trailerAxleSpacing:1.3,trailerAxleSpacingUncertainty:0.02,
+  tractorFrontTrackUncertainty:0.02,
+  tractorRearTrackUncertainty:0.02,
+  trailerTrackUncertainty:0.03,
+  tractorSteeringTrackUncertainty:0.02,
+  trailerAxle1TireGroupWidth:0.72,trailerAxle2TireGroupWidth:0.72,trailerAxle3TireGroupWidth:0.72,
+  trailerAxle1TireGroupWidthUncertainty:0.02,
+  trailerAxle2TireGroupWidthUncertainty:0.02,
+  trailerAxle3TireGroupWidthUncertainty:0.02
+ };
+ const start={x:0,y:0,psi:0,psiT:0};
+ let target={...start};
+ for(let i=0;i<12;i++)target=physics.rk4(target,0.7,0.24,0.05/0.7,geometryParams);
+ const result=planner.planAlternativesWithVehicleParameterBounds({
+  start,goal:{x:target.x,y:target.y,heading:target.psi},
+  params:geometryParams,
+  obstacles:[{x:25,y:15,w:0.2,h:0.2,zMin:0,zMax:1,zUncertainty:0.01,name:'axle clearance sensitivity reference'}],
+  integrate,
+  alternativeMaxExpansions:1200,
+  positionTolerance:0.05,headingTolerance:0.02,
+  maxTerminalArticulation:0.5,minClearance:0.30,
+  measurementUncertainty:0,
+  obstaclePositionUncertainty:0,
+  obstacleSizeUncertainty:0,
+  vehicleFootprintUncertainty:0,
+  vehicleParameterBounds:{trailerAxleSpacing:{min:1.299,max:1.301}}
+ });
+ assert.equal(result.ok,true,JSON.stringify(result));
+ const sensitivity=result.parameterSensitivity.trailerAxleClearanceSensitivity;
+ assert.equal(sensitivity.status,'sampled-envelope-complete',JSON.stringify(sensitivity));
+ assert.equal(sensitivity.sampleCount,3);
+ assert.equal(sensitivity.expectedSampleCount,3);
+ assert.equal(sensitivity.fullyComparableSampleCount,3);
+ assert.equal(sensitivity.includedInCandidateCost,false);
+ assert.equal(sensitivity.verticalUnverifiedScenarioCount,3);
+ assert.ok(sensitivity.roadSurfaceStatuses.includes('road-surface-unverified-horizontal-only'));
+ assert.equal(sensitivity.perAxle.length,3);
+ assert.ok(sensitivity.perAxle[0].axleSpacingUncertaintySources.includes('common-fallback'));
+ assert.ok(sensitivity.perAxle[2].axleSpacingUncertaintySources.includes('common-fallback'));
+ assert.ok(sensitivity.perAxle[1].axleSpacingUncertaintySources.includes('equivalent-center'));
+ assert.ok(sensitivity.perAxle.every(axle=>
+  axle.status==='sampled'&&Number.isFinite(axle.minimum)&&Number.isFinite(axle.maximum)&&
+  axle.minimum<=axle.maximum&&
+  Number.isFinite(axle.left.minimum)&&Number.isFinite(axle.left.maximum)&&
+  axle.left.minimum<=axle.left.maximum&&
+  Number.isFinite(axle.right.minimum)&&Number.isFinite(axle.right.maximum)&&
+  axle.right.minimum<=axle.right.maximum&&axle.sampleCount===3
  ));
 });
 

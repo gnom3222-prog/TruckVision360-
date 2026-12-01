@@ -589,3 +589,16 @@ PR #113 merged as 83df7ff3c51820e0db3e15679193d01188ab51de. Both GitHub Actions 
 The next branch feat-mirror-3d-parameter-sensitivity-v302 extends selected-route parameter sensitivity to preserve separate combined 3D and horizontal mirror lower-bound ranges for each side. It also retains the limiting obstacle and vertical status for the combined-distance result. The ranges remain diagnostic-only and do not add a separate mirror penalty to the candidate score. PWA assets are bumped to articulated-planner.js?v=20261201-08, truckvision.js?v=20261201-09, planner-worker.js?v=20261201-08, Service Worker truckvision360-v302.
 
 Physical calibration of the Volvo FH, mirror brackets, trailer geometry, iPhone camera accuracy and closed-course tests remain outstanding. voice.js and camera-measure.js are unchanged.
+
+
+## PWA v303 — чувствительность зазоров трёх осей
+
+- Добавлено сравнение нижних оценок зазора каждой оси полуприцепа по конечным сценариям физических размеров.
+- Для каждой оси сохраняются общий, левый и правый диапазоны, количество сопоставимых сценариев и причина неполной оценки.
+- Неполные допуски колей/шинных групп и условные положения крайних осей исключаются из числовых диапазонов.
+- Сценарии с изменившимся первым действием не сравниваются с номинальным.
+- Диапазоны являются диагностикой выбранных маршрутов, не непрерывной границей и не частью эвристической стоимости.
+- PWA v303 подготовлена; требуется успешное завершение GitHub Actions и публикация Preview для точного последнего SHA.
+
+
+- Для параметрической сводки зазоров трёх осей сохраняется число сценариев с непроверенным вертикальным datum; при отсутствии откалиброванной поверхности дороги высотное преимущество не предполагается, используется горизонтальная оценка.
