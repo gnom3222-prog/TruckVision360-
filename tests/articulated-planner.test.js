@@ -2092,8 +2092,8 @@ test('joint hitch offset and kingpin distance bounds cover all endpoint combinat
  ]);
  const midpointScenarios=sensitivity.completedScenarios.filter(item=>item.kind==='one-factor-midpoint');
  assert.equal(midpointScenarios.length,2);
- assert.ok(midpointScenarios.some(item=>item.parameterValues.hitchOffset===0.5755));
- assert.ok(midpointScenarios.some(item=>item.parameterValues.kingpinAxles===8.0005));
+ assert.ok(midpointScenarios.some(item=>Math.abs(item.parameterValues.hitchOffset-0.5755)<1e-12));
+ assert.ok(midpointScenarios.some(item=>Math.abs(item.parameterValues.kingpinAxles-8.0005)<1e-12));
  const axleSensitivity=sensitivity.trailerAxleClearanceSensitivity;
  assert.equal(axleSensitivity.status,'sampled-envelope-complete',JSON.stringify(axleSensitivity));
  assert.equal(axleSensitivity.sampleCount,7);
