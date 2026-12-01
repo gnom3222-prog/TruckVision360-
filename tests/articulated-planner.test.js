@@ -3095,6 +3095,44 @@ test('candidate route scoring refuses missing or stale moving control metadata',
  assert.equal(validScore.gearChanges,0);
  assert.ok(Number.isFinite(validScore.cost));
 });
+
+test('candidate route scoring counts the initial gear change only when the initial gear is confirmed',()=>{
+ const makeRoute=(initialGear,initialGearKnown,movingGear)=>({
+  states:[
+   {x:0,y:0,psi:0,psiT:0,gear:initialGear,steer:0,
+    gearKnown:initialGearKnown,steerKnown:true,stepDistance:0},
+   {x:1,y:0,psi:0,psiT:0,gear:movingGear,steer:0,
+    gearKnown:true,steerKnown:true,stepDistance:1}
+  ],
+  minimumClearanceLowerBound:1,
+  requiredClearance:0.5
+ });
+ const knownForwardToReverse=planner.scoreCandidateRoute(makeRoute(1,true,-1),params);
+ assert.equal(knownForwardToReverse.status,'complete');
+ assert.equal(knownForwardToReverse.initialGearKnown,true);
+ assert.equal(knownForwardToReverse.initialGearChange,true);
+ assert.equal(knownForwardToReverse.gearChanges,1);
+ assert.equal(knownForwardToReverse.components.gearChangePenalty,0.75);
+
+ const knownForwardToForward=planner.scoreCandidateRoute(makeRoute(1,true,1),params);
+ assert.equal(knownForwardToForward.gearChanges,0);
+ assert.equal(knownForwardToForward.initialGearChange,false);
+
+ const unknownInitial=planner.scoreCandidateRoute(makeRoute(null,false,-1),params);
+ assert.equal(unknownInitial.status,'complete');
+ assert.equal(unknownInitial.initialGearKnown,false);
+ assert.equal(unknownInitial.initialGearChange,false);
+ assert.equal(unknownInitial.gearChanges,0);
+
+ const staleNumericUnknown=planner.scoreCandidateRoute(makeRoute(1,false,-1),params);
+ assert.equal(staleNumericUnknown.initialGearKnown,false);
+ assert.equal(staleNumericUnknown.gearChanges,0);
+
+ const invalidConfirmed=planner.scoreCandidateRoute(makeRoute(0,true,-1),params);
+ assert.equal(invalidConfirmed.status,'not-evaluated');
+ assert.equal(invalidConfirmed.reason,'invalid-initial-gear');
+ assert.equal(invalidConfirmed.invalidStateIndex,0);
+});
  
 test('per-axle trailer tire widths are used by individual clearance and swept bounds',()=>{
  const base={
