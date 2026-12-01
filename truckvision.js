@@ -2231,6 +2231,8 @@ function mirrorClearanceSummaryText(metrics){
    verticalStatus==='road-surface-unverified'||verticalStatus==='vehicle-height-unverified'?
     'вертикальное разделение не подтверждено; используется горизонтальная дистанция':
     verticalStatus==='2d-obstacle'?'препятствие задано только в 2D':'вертикальный статус не подтверждён';
+  const boundWarning=Number.isFinite(item.minimumClearanceLowerBound)&&item.minimumClearanceLowerBound<=0?
+   ' нижняя граница не подтверждает положительный зазор':'';
   const motion=item.horizontalMotionStatus==='not-assessed'?'подвижность зеркала не оценена':
    item.horizontalMotionStatus==='partial-mirror-motion-only'?'учтено только движение кронштейна зеркала':
    item.horizontalMotionStatus==='partial-cab-motion-only'?'учтено только движение кабины':
@@ -2238,7 +2240,7 @@ function mirrorClearanceSummaryText(metrics){
    'модель движения: '+(item.horizontalMotionStatus||'неизвестна');
   return item.name+' — нижняя оценка комбинированной дистанции '+combined+
    '; горизонтальная нижняя оценка '+horizontal+
-   (obstacle?' у препятствия «'+obstacle+'»':'')+'; '+vertical+'; '+motion;
+   (obstacle?' у препятствия «'+obstacle+'»':'')+'; '+vertical+boundWarning+'; '+motion;
  };
  return ' Зазоры левого и правого зеркал: '+items.map(format).join('; ')+
   '. Сегментная нижняя граница комбинированной дистанции использует общую границу перемещения кабины и зеркал и заданный уклон плоской дороги; динамика кронштейнов и вибрация не моделируются.';
