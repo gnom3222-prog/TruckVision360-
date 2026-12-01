@@ -1558,3 +1558,13 @@ Acceptance boundary: this is validation of planner inputs and PWA resource consi
 - [ ] При заданных границах движения кабины и кронштейна проверить, что интерфейс сообщает их состав и не называет их измеренной физической жёсткостью.
 - [ ] Сверить отображаемую нижнюю горизонтальную оценку с синтетическими препятствиями; не трактовать её как непрерывную вертикальную проверку, испытание на удар или гарантию безопасного манёвра.
 - [ ] На реальном iPhone Safari проверить масштаб страницы, прокрутку длинной сводки и читаемость предупреждений при портретной и альбомной ориентации.
+
+
+## PWA v299 — mirror clearance across physical-parameter scenarios
+
+- [ ] With measured positive mirrorOutboard, mirrorLongitudinal and mirrorLength, verify that the parameter-sensitivity report contains separate left/right horizontal clearance ranges.
+- [ ] Vary mirrorOutboard from zero to a positive upper bound; verify zero-width scenarios are marked not-configured, excluded from numeric ranges and never shown as zero clearance.
+- [ ] Verify empty-obstacle scenarios remain no-obstacles, not an infinite measured free-space claim.
+- [ ] Verify incomplete or changed-first-action scenarios are excluded from comparable mirror ranges and reported as partial.
+- [ ] Confirm the report states that ranges cover only the finite tested parameter scenarios, not a continuous uncertainty interval.
+- [ ] On iPhone Safari, check that the longer mirror-sensitivity explanation remains readable in portrait and landscape layouts.

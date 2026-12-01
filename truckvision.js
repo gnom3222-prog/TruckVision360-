@@ -2425,7 +2425,7 @@ function runPlannerWorker(options,onProgress){
   };
   const cancel=reason=>finish(new Error(reason));
   try{
-   worker=new Worker('./planner-worker.js?v=20261201-05');
+   worker=new Worker('./planner-worker.js?v=20261201-06');
    plannerWorker=worker;
    plannerReject=cancel;
    timeout=setTimeout(()=>finish(new Error('Фоновый расчёт превысил 90 секунд и был остановлен. Попробуйте более близкую конечную точку.')),90000);
@@ -3270,6 +3270,25 @@ const parameterAxleScrubNote=parameterAxleScrub.status==='sampled-envelope-compl
  ' Диапазон бокового proxy по физическим сценариям оценён частично: '+parameterAxleScrubRanges+'. Неполные сценарии не заменялись нулём.':
  parameterAxleScrub.status==='not-assessed'?
  ' Диапазон бокового proxy по физическим сценариям не оценён; отсутствующие результаты не считаются нулевыми.':'';
+const parameterMirrorSensitivity=parameterSensitivity.mirrorClearanceSensitivity||{};
+const parameterMirrorRanges=(parameterMirrorSensitivity.perSide||[]).map(side=>
+ side&&side.status==='sampled'&&Number.isFinite(side.minimum)&&Number.isFinite(side.maximum)?
+  side.name+' '+side.minimum.toFixed(2)+'–'+side.maximum.toFixed(2)+' м':
+  (side?.name||'зеркало')+' не оценено'
+).join('; ');
+const parameterMirrorNote=parameterMirrorSensitivity.status==='sampled-envelope-complete'?
+ ' Диапазоны нижних горизонтальных оценок зазора зеркал по конечным сценариям физических размеров: '+parameterMirrorRanges+'. Это выборка сценариев, не непрерывная граница.':
+ parameterMirrorSensitivity.status==='partial'?
+ ' Диапазоны зазоров зеркал по сценариям физических размеров оценены частично: '+parameterMirrorRanges+
+  (parameterMirrorSensitivity.notConfiguredScenarioCount>0?
+   '; геометрия зеркал отсутствовала в '+parameterMirrorSensitivity.notConfiguredScenarioCount+' сценариях и не считалась свободным зазором':'')+
+  (parameterMirrorSensitivity.noObstacleScenarioCount>0?
+   '; в '+parameterMirrorSensitivity.noObstacleScenarioCount+' сценариях набор препятствий был пуст':'')+
+  '. Отдельный штраф к эвристическому баллу за зеркала не добавлялся.':
+ parameterMirrorSensitivity.status==='not-configured'?
+  ' Геометрия зеркал не была настроена ни в одном сценарии физических размеров; зазоры зеркал не подтверждены.':
+ parameterMirrorSensitivity.status==='no-obstacles'?
+  ' В сценариях проверки зеркал не было препятствий; это не является измерением свободного пространства.':'';
  const poseSensitivityNote=poseSensitivity.ok?
   ' Исходная поза повторно интегрирована для номинала и 16 угловых сочетаний X/Y и курсов тягача/полуприцепа; минимальная комбинированная нижняя оценка зазора '+(Number.isFinite(poseSensitivity.minimumClearanceLowerBound)?poseSensitivity.minimumClearanceLowerBound.toFixed(2)+' м':'не определена')+'; проверены контуры и колёса на расширенных геометрических границах. Это конечная проверка фиксированных команд, не непрерывная граница и не повторная оптимизация стороны.':
   ' Неопределённость исходной позы не оценена: задайте положительные допуски X/Y и курсов тягача/полуприцепа; до этого виртуальный автопроезд заблокирован.';
@@ -3297,7 +3316,7 @@ const parameterAxleScrubNote=parameterAxleScrub.status==='sampled-envelope-compl
    '; '+articulationUpperBoundText+zeroDistanceAngleText;
   $('routeAdvice').textContent=
    'Начало манёвра: '+gearText+'; первое рулевое действие: '+firstTurnText+
-   '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+jointAdviceNote+recommendationNote+selectionEvidenceText+axleScrubEvidenceText+sensitivityNote+parameterNote+parameterAxleScrubNote+' Маршрут до точки ('
+   '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+jointAdviceNote+recommendationNote+selectionEvidenceText+axleScrubEvidenceText+sensitivityNote+parameterNote+parameterAxleScrubNote+parameterMirrorNote+' Маршрут до точки ('
    gx.toFixed(1)+', '+gy.toFixed(1)+') м; длина '+m.length.toFixed(1)+
    ' м; '+(m.maneuverControlMetadataComplete?
     'переключений передачи: '+m.gearChanges+'; изменений руля: '+m.steeringChanges+
