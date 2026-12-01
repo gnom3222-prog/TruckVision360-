@@ -487,7 +487,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     .filter(component=>component.sideKey==='left'||component.sideKey==='right')
     .map(component=>({
      name:component.name,sideKey:component.sideKey,vehiclePart:group.vehiclePart,bodyIndex:group.bodyIndex,
-     distance:Infinity,obstacle:null,horizontalDistance:Infinity,verticalGap:null,verticalStatus:null,
+     obstacle:null,horizontalDistance:Infinity,verticalGap:null,verticalStatus:null,
      roadSurfaceStatus:null,horizontalMotionStatus:component.horizontalMotionStatus||'not-assessed',
      horizontalMotionModel:component.horizontalMotionModel||'nominal-static-polygon-only',
      verticalUnverifiedObstacleCount:0,verticalEvaluatedObstacleCount:0,
@@ -502,7 +502,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
       const aabbLowerBound=aabbDistance(bounds,obstacle.bounds);
       const mirror=mirrorByComponent.get(component);
       const improvesPart=aabbLowerBound<perPart[i].distance;
-      const improvesMirror=!!mirror&&aabbLowerBound<mirror.distance;
+      const improvesMirror=!!mirror&&aabbLowerBound<mirror.horizontalDistance;
       if(!improvesPart&&!improvesMirror)continue;
       const componentVerticalRange=adjustVerticalRangeToRoadSurface(component.verticalRange,component.polygon,p);
       const measure=distanceWithVertical(component.polygon,obstacle,componentVerticalRange);
@@ -516,9 +516,9 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
         else mirror.verticalUnverifiedObstacleCount++;
        }
       }
-      if(improvesMirror&&measure.distance<mirror.distance){
+      if(improvesMirror&&measure.horizontalDistance<mirror.horizontalDistance){
        Object.assign(mirror,{
-        distance:measure.distance,horizontalDistance:measure.horizontalDistance,
+        horizontalDistance:measure.horizontalDistance,
         verticalGap:measure.verticalGap,verticalStatus:measure.verticalStatus,
         roadSurfaceStatus:measure.roadSurfaceStatus,obstacle:obstacle.name
        });
@@ -768,8 +768,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    {name:'левое зеркало',sideKey:'left'},
    {name:'правое зеркало',sideKey:'right'}
   ].map(item=>({
-   ...item,componentSeen:false,minimumSampledClearance:Infinity,minimumSampledDetail:null,
-   minimumClearanceLowerBound:Infinity,limitingDetail:null,
+   ...item,componentSeen:false,minimumSampledHorizontalClearance:Infinity,minimumSampledDetail:null,
+   minimumHorizontalClearanceLowerBound:Infinity,limitingDetail:null,
    horizontalMotionStatus:'not-assessed',horizontalMotionModel:'nominal-static-polygon-only'
   }));
   let previousState=null,previousCheck=null,distanceAlongRoute=0;
@@ -826,18 +826,18 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     mirror.componentSeen=true;
     mirror.horizontalMotionStatus=sample.horizontalMotionStatus||'not-assessed';
     mirror.horizontalMotionModel=sample.horizontalMotionModel||'nominal-static-polygon-only';
-    if(sample.distance<mirror.minimumSampledClearance){
-     mirror.minimumSampledClearance=sample.distance;
-     mirror.minimumSampledDetail=Number.isFinite(sample.distance)?{
-      obstacle:sample.obstacle,distance:sample.distance,horizontalDistance:sample.horizontalDistance,
+    if(sample.horizontalDistance<mirror.minimumSampledHorizontalClearance){
+     mirror.minimumSampledHorizontalClearance=sample.horizontalDistance;
+     mirror.minimumSampledDetail=Number.isFinite(sample.horizontalDistance)?{
+      obstacle:sample.obstacle,horizontalDistance:sample.horizontalDistance,
       verticalStatus:sample.verticalStatus,verticalGap:sample.verticalGap,
       state:snapshot(state),distanceAlongRoute
      }:null;
     }
-    if(sample.distance<mirror.minimumClearanceLowerBound){
-     mirror.minimumClearanceLowerBound=sample.distance;
-     mirror.limitingDetail=Number.isFinite(sample.distance)?{
-      kind:'sampled-pose',lowerBound:sample.distance,obstacle:sample.obstacle,
+    if(sample.horizontalDistance<mirror.minimumHorizontalClearanceLowerBound){
+     mirror.minimumHorizontalClearanceLowerBound=sample.horizontalDistance;
+     mirror.limitingDetail=Number.isFinite(sample.horizontalDistance)?{
+      kind:'sampled-pose',lowerBound:sample.horizontalDistance,obstacle:sample.obstacle,
       verticalStatus:sample.verticalStatus,verticalGap:sample.verticalGap,
       state:snapshot(state),distanceAlongRoute
      }:null;
@@ -875,12 +875,12 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     const previousMirrors=new Map((previousCheck.perMirror||[]).map(item=>[item.sideKey,item]));
     for(const mirror of mirrorClearances){
      const reference=previousMirrors.get(mirror.sideKey);
-     if(!reference||!Number.isFinite(reference.distance))continue;
+     if(!reference||!Number.isFinite(reference.horizontalDistance))continue;
      // The cab rate uses the maximum radius of the cab and both configured mirror
      // envelopes, so it is conservative for either individual mirror component.
-     const lowerBound=reference.distance-rates.cab*stepDistance;
-     if(lowerBound<mirror.minimumClearanceLowerBound){
-      mirror.minimumClearanceLowerBound=lowerBound;
+     const lowerBound=reference.horizontalDistance-rates.cab*stepDistance;
+     if(lowerBound<mirror.minimumHorizontalClearanceLowerBound){
+      mirror.minimumHorizontalClearanceLowerBound=lowerBound;
       mirror.limitingDetail={
        kind:'segment-lower-bound',lowerBound,component:mirror.name,
        obstacleAtReference:reference.obstacle,referenceDistance:reference.distance,
