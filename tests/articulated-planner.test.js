@@ -3726,6 +3726,30 @@ test('per-wheel swept clearance reports axle-spacing uncertainty and uses the sh
   {axleIndex:3,spacing:'2–3',parameter:'trailerAxleSpacing23',source:'common-fallback'}
  ]);
  assert.match(fallback.minimumClearanceLowerBoundScope,/common trailerAxleSpacing fallback assumption/);
+ assert.equal(complete.axleSpacingGeometryStatus,'individual-spacing-inputs');
+ assert.deepEqual(complete.axleSpacingFallbacks,[]);
+
+ const only12={...commonFallback,trailerAxleSpacing12:0.9,trailerAxleSpacing12Uncertainty:0.02};
+ const fallback23=planner.analyzeWheelTrajectoryClearance(route,[],only12);
+ assert.deepEqual(fallback23.axleSpacingFallbacks,[
+  {axleIndex:3,spacing:'2–3',parameter:'trailerAxleSpacing23',source:'common-fallback'}
+ ]);
+ assert.deepEqual(fallback23.axleSpacingUncertaintyByAxle,[
+  {axleIndex:1,bound:0.02,source:'individual-spacing'},
+  {axleIndex:2,bound:0,source:'equivalent-center'},
+  {axleIndex:3,bound:0.03,source:'common-fallback'}
+ ]);
+
+ const only23={...commonFallback,trailerAxleSpacing12:0,trailerAxleSpacing23:1.6,trailerAxleSpacing23Uncertainty:0.05};
+ const fallback12=planner.analyzeWheelTrajectoryClearance(route,[],only23);
+ assert.deepEqual(fallback12.axleSpacingFallbacks,[
+  {axleIndex:1,spacing:'1–2',parameter:'trailerAxleSpacing12',source:'common-fallback'}
+ ]);
+ assert.deepEqual(fallback12.axleSpacingUncertaintyByAxle,[
+  {axleIndex:1,bound:0.03,source:'common-fallback'},
+  {axleIndex:2,bound:0,source:'equivalent-center'},
+  {axleIndex:3,bound:0.05,source:'individual-spacing'}
+ ]);
 });
 
 
