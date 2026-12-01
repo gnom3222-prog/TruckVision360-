@@ -2661,3 +2661,44 @@ test('vehicle collision parts use a circumscribed front-tire envelope when steer
  const explicit=physics.vehicleCollisionParts(unknown,p,0.2);
  assert.equal(explicit[0].steeringOrientationStatus,'explicit-steering-override');
 });
+
+
+test('trailer equivalent-axle no-slip invariant holds across articulation, steering, speed and geometry bounds',()=>{
+ const geometryCases=[
+  {wheelbase:3.4,hitchOffset:0.45,kingpinAxles:6.5},
+  {wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8},
+  {wheelbase:4.2,hitchOffset:0.9,kingpinAxles:10}
+ ];
+ const articulationAngles=[-1.0,-0.5,0,0.5,1.0];
+ const speeds=[-4,-0.7,0.7,4];
+ const steeringAngles=[-0.35,-0.12,0,0.12,0.35];
+ let checked=0;
+ for(const geometry of geometryCases){
+  for(const beta of articulationAngles){
+   for(const speed of speeds){
+    for(const steer of steeringAngles){
+     const psi=0.37;
+     const q={x:1.2,y:-0.8,psi,psiT:physics.norm(psi-beta)};
+     const d=physics.derivative(q,speed,steer,geometry);
+     const hitchVx=d.x+geometry.hitchOffset*d.psi*Math.sin(q.psi);
+     const hitchVy=d.y-geometry.hitchOffset*d.psi*Math.cos(q.psi);
+     const lateralAtEquivalentAxle=
+      -Math.sin(q.psiT)*hitchVx+
+       Math.cos(q.psiT)*hitchVy-
+       geometry.kingpinAxles*d.psiT;
+     assert.ok(
+      Number.isFinite(lateralAtEquivalentAxle),
+      JSON.stringify({geometry,beta,speed,steer,lateralAtEquivalentAxle})
+     );
+     assert.ok(
+      Math.abs(lateralAtEquivalentAxle)<1e-9,
+      'equivalent axle lateral velocity must remain zero: '+
+       JSON.stringify({geometry,beta,speed,steer,lateralAtEquivalentAxle})
+     );
+     checked++;
+    }
+   }
+  }
+ }
+ assert.equal(checked,300);
+});
