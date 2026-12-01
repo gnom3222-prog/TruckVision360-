@@ -2863,7 +2863,6 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   }
   const baseOptions={...options};
   delete baseOptions.measurementUncertainty;
-  delete baseOptions.includeTrailerAxleClearanceSample;
   const originalProgress=options.onProgress;
   const scenarioCount=uncertainty>0?2:1;
   const totalBudget=perCandidateMaxExpansions*5*scenarioCount;
@@ -3224,6 +3223,7 @@ function planAlternativesWithGeometryUncertainty(options={}){
  delete baseOptions.obstacleSizeUncertainty;
  delete baseOptions.vehicleFootprintUncertainty;
  delete baseOptions.gateGeometry;
+ delete baseOptions.includeTrailerAxleClearanceSample;
  const originalProgress=options.onProgress;
  const perCandidateMaxExpansions=options.alternativeMaxExpansions??options.maxExpansions??24000;
  const innerScenarioCount=(options.measurementUncertainty??0)>0?2:1;
