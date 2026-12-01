@@ -2032,6 +2032,85 @@ test('kingpin-to-tridem-centre distance is included in per-axle clearance sensit
   'changing kingpin-to-tridem-centre distance should affect at least one sampled axle clearance');
 });
 
+
+test('joint hitch offset and kingpin distance bounds cover all endpoint combinations and per-axle clearances',()=>{
+ const geometryParams={
+  ...params,
+  hitchOffsetUncertainty:0.002,
+  kingpinAxlesUncertainty:0.002,
+  trailerAxleSpacing:1.3,trailerAxleSpacingUncertainty:0.02,
+  tractorFrontTrackUncertainty:0.02,
+  tractorRearTrackUncertainty:0.02,
+  trailerTrackUncertainty:0.03,
+  tractorSteeringTrackUncertainty:0.02,
+  trailerAxle1TireGroupWidth:0.72,trailerAxle2TireGroupWidth:0.72,trailerAxle3TireGroupWidth:0.72,
+  trailerAxle1TireGroupWidthUncertainty:0.02,
+  trailerAxle2TireGroupWidthUncertainty:0.02,
+  trailerAxle3TireGroupWidthUncertainty:0.02
+ };
+ const start={x:0,y:0,psi:0,psiT:0};
+ let target={...start};
+ for(let i=0;i<12;i++)target=physics.rk4(target,0.7,0.24,0.05/0.7,geometryParams);
+ const result=planner.planAlternativesWithVehicleParameterBounds({
+  start,goal:{x:target.x,y:target.y,heading:target.psi},
+  params:geometryParams,
+  obstacles:[{x:-8.575,y:2.5,w:0.2,h:0.2,zMin:0,zMax:1,zUncertainty:0.01,name:'joint hitch and kingpin sensitivity reference'}],
+  integrate,
+  alternativeMaxExpansions:1200,
+  positionTolerance:0.05,headingTolerance:0.02,
+  maxTerminalArticulation:0.5,minClearance:0.30,
+  measurementUncertainty:0,
+  obstaclePositionUncertainty:0,
+  obstacleSizeUncertainty:0,
+  vehicleFootprintUncertainty:0,
+  vehicleParameterBounds:{
+   hitchOffset:{min:0.574,max:0.577},
+   kingpinAxles:{min:7.999,max:8.002}
+  }
+ });
+ assert.equal(result.ok,true,JSON.stringify(result.parameterSensitivity||result));
+ const sensitivity=result.parameterSensitivity;
+ assert.equal(sensitivity.status,'stable-across-joint-endpoint-combinations');
+ assert.equal(sensitivity.coverage,'full-endpoint-combinations');
+ assert.equal(sensitivity.interiorCoverage,'one-factor-midpoints');
+ assert.equal(sensitivity.activeParameterCount,2);
+ assert.equal(sensitivity.allParameterCombinationsEvaluated,true);
+ assert.equal(sensitivity.pairwiseEndpointCoverage,true);
+ assert.equal(sensitivity.scenarioCount,6);
+ assert.equal(sensitivity.testedScenarioCount,6);
+ assert.equal(sensitivity.midpointScenarioCount,2);
+ assert.equal(sensitivity.testedMidpointScenarioCount,2);
+ assert.deepEqual(sensitivity.suppliedBounds.hitchOffset,{min:0.574,max:0.577,nominal:0.575});
+ assert.deepEqual(sensitivity.suppliedBounds.kingpinAxles,{min:7.999,max:8.002,nominal:8});
+ const endpointScenarios=sensitivity.completedScenarios.filter(item=>item.kind==='endpoint-combination');
+ assert.equal(endpointScenarios.length,4);
+ const combinations=new Set(endpointScenarios.map(item=>
+  item.parameterValues.hitchOffset.toFixed(3)+'|'+item.parameterValues.kingpinAxles.toFixed(3)
+ ));
+ assert.deepEqual([...combinations].sort(),[
+  '0.574|7.999','0.574|8.002','0.577|7.999','0.577|8.002'
+ ]);
+ const midpointScenarios=sensitivity.completedScenarios.filter(item=>item.kind==='one-factor-midpoint');
+ assert.equal(midpointScenarios.length,2);
+ assert.ok(midpointScenarios.some(item=>item.parameterValues.hitchOffset===0.5755));
+ assert.ok(midpointScenarios.some(item=>item.parameterValues.kingpinAxles===8.0005));
+ const axleSensitivity=sensitivity.trailerAxleClearanceSensitivity;
+ assert.equal(axleSensitivity.status,'sampled-envelope-complete',JSON.stringify(axleSensitivity));
+ assert.equal(axleSensitivity.sampleCount,7);
+ assert.equal(axleSensitivity.expectedSampleCount,7);
+ assert.equal(axleSensitivity.fullyComparableSampleCount,7);
+ assert.equal(axleSensitivity.includedInCandidateCost,false);
+ assert.equal(axleSensitivity.perAxle.length,3);
+ assert.ok(axleSensitivity.perAxle.every(axle=>
+  axle.status==='sampled'&&axle.sampleCount===7&&
+  Number.isFinite(axle.minimum)&&Number.isFinite(axle.maximum)&&axle.minimum<=axle.maximum&&
+  Number.isFinite(axle.left.minimum)&&Number.isFinite(axle.left.maximum)&&axle.left.minimum<=axle.left.maximum&&
+  Number.isFinite(axle.right.minimum)&&Number.isFinite(axle.right.maximum)&&axle.right.minimum<=axle.right.maximum
+ ));
+ assert.ok(axleSensitivity.perAxle.some(axle=>axle.span>1e-10),
+  'joint hitch and kingpin bounds should affect at least one sampled axle clearance');
+});
+
 test('vehicle parameter bounds accept all nineteen truck cab, mirror, tire and trailer dimensions',()=>{
  const geometryParams={
   ...params,cabOffset:2.1,cabFront:1.35,cabRear:0.9,cabWidth:2.25,
