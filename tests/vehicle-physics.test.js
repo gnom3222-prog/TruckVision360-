@@ -1365,6 +1365,75 @@ test('coarse per-tire Simpson path estimates converge toward a dense RK4 referen
 });
 
 
+test('per-tire trajectory diagnostics preserve independent spacing and track geometry for all three trailer axles',()=>{
+ const p={
+  ...tirePathParams,
+  trailerAxleSpacing12:1.1,
+  trailerAxleSpacing23:1.6,
+  trailerAxle1Track:2.2,
+  trailerAxle2Track:2.5,
+  trailerAxle3Track:2.8
+ };
+ assert.deepEqual(physics.validateVehicleParams(p),[]);
+ let q={x:0,y:0,psi:0,psiT:0};
+ const steer=0.22,stepDistance=0.15,steps=8;
+ const path=[{...q,gear:1,steer,stepDistance:0}];
+ for(let index=0;index<steps;index++){
+  q=physics.rk4(q,0.7,steer,stepDistance/0.7,p);
+  path.push({...q,gear:1,steer,stepDistance});
+ }
+ const result=physics.wheelTireTrajectoryDiagnostics(path,p);
+ assert.equal(result.tires.length,18);
+ assert.equal(result.integratedTravelComplete,true);
+ assert.equal(result.segmentsWithKinematicEstimate,steps);
+ assert.equal(result.segmentsWithoutKinematicEstimate,0);
+ const expectedTracks=[p.trailerAxle1Track,p.trailerAxle2Track,p.trailerAxle3Track];
+ const expectedPairSpacings=[
+  p.trailerAxle1TireCenterSpacing,
+  p.trailerAxle2TireCenterSpacing,
+  p.trailerAxle3TireCenterSpacing
+ ];
+ for(let sampleIndex=0;sampleIndex<path.length;sampleIndex++){
+  const state=path[sampleIndex];
+  const centers=physics.trailerAxlePoints(state,p);
+  near(Math.hypot(centers[0].x-centers[1].x,centers[0].y-centers[1].y),1.1,1e-9);
+  near(Math.hypot(centers[1].x-centers[2].x,centers[1].y-centers[2].y),1.6,1e-9);
+  for(let axleIndex=0;axleIndex<3;axleIndex++){
+   const track=expectedTracks[axleIndex];
+   const pairSpacing=expectedPairSpacings[axleIndex];
+   const center=centers[axleIndex];
+   for(const side of ['left','right']){
+    const sideSign=side==='left'?1:-1;
+    for(const pairPosition of ['outer','inner']){
+     const tire=result.tires.find(item=>
+      item.vehiclePart==='полуприцеп'&&
+      item.axleIndex===axleIndex+1&&
+      item.side===side&&
+      item.pairPosition===pairPosition
+     );
+     assert.ok(tire,'missing '+side+' '+pairPosition+' tire on trailer axle '+(axleIndex+1));
+     const point=tire.points[sampleIndex];
+     assert.ok(point,'missing path sample for '+tire.name);
+     const dx=point.x-center.x,dy=point.y-center.y;
+     const longitudinal=dx*Math.cos(state.psiT)+dy*Math.sin(state.psiT);
+     const lateral=-dx*Math.sin(state.psiT)+dy*Math.cos(state.psiT);
+     const pairSign=pairPosition==='outer'?sideSign:-sideSign;
+     const expectedLateral=sideSign*track/2+pairSign*pairSpacing/2;
+     assert.ok(Math.abs(longitudinal)<1e-8,
+      'tire center must remain on its axle transverse line: '+tire.name);
+     assert.ok(Math.abs(lateral-expectedLateral)<1e-8,
+      'per-axle track and dual-tire spacing must be preserved: '+JSON.stringify({
+       tire:tire.name,expectedLateral,lateral,track,pairSpacing
+      }));
+    }
+   }
+  }
+ }
+ assert.ok(result.tires.every(tire=>
+  Number.isFinite(tire.integratedTravelEstimate)&&tire.integratedTravelEstimate>0
+ ));
+});
+ 
 test('bounded planar road surface computes elevation extrema across a component footprint',()=>{
  const polygon=[
   {x:10,y:0},{x:12,y:0},{x:12,y:2},{x:10,y:2}
