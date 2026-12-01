@@ -3132,6 +3132,10 @@ test('candidate route scoring counts the initial gear change only when the initi
  assert.equal(invalidConfirmed.status,'not-evaluated');
  assert.equal(invalidConfirmed.reason,'invalid-initial-gear');
  assert.equal(invalidConfirmed.invalidStateIndex,0);
+
+ const invalidUnflagged=planner.scoreCandidateRoute(makeRoute(0,undefined,-1),params);
+ assert.equal(invalidUnflagged.status,'not-evaluated');
+ assert.equal(invalidUnflagged.reason,'invalid-initial-gear');
 });
  
 test('per-axle trailer tire widths are used by individual clearance and swept bounds',()=>{
