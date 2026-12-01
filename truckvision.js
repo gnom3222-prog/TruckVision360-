@@ -3311,15 +3311,21 @@ const parameterTrailerAxleRanges=(parameterTrailerAxleSensitivity.perAxle||[]).m
  Number.isFinite(axle.right?.minimum)&&Number.isFinite(axle.right?.maximum)?
   'ось '+axle.axleIndex+' общий '+axle.minimum.toFixed(2)+'–'+axle.maximum.toFixed(2)+
    ' м; слева '+axle.left.minimum.toFixed(2)+'–'+axle.left.maximum.toFixed(2)+
-   ' м; справа '+axle.right.minimum.toFixed(2)+'–'+axle.right.maximum.toFixed(2)+' м':
+   ' м; справа '+axle.right.minimum.toFixed(2)+'–'+axle.right.maximum.toFixed(2)+' м'+
+   (axle.axleSpacingUncertaintySources?.includes('common-fallback')?' (общий резервный шаг — допущение)':''):
   'ось '+(axle?.axleIndex??'?')+' не оценена'+
    (axle?.reason==='conditional-on-nominal-axle-position'?' из-за отсутствующего допуска шага':'')
 ).join('; ');
+const hasCommonAxleSpacingFallback=(parameterTrailerAxleSensitivity.perAxle||[]).some(axle=>
+ axle?.axleSpacingUncertaintySources?.includes('common-fallback')
+);
+const axleSpacingFallbackNote=hasCommonAxleSpacingFallback?
+ ' В части сценариев шаги крайних осей получены из общего резервного параметра; это допущение, а не два независимых измерения.':'';
 const parameterTrailerAxleClearanceNote=parameterTrailerAxleSensitivity.status==='sampled-envelope-complete'?
- ' Диапазоны нижних оценок зазора по каждой из трёх осей и отдельно слева/справа для конечных сценариев физических размеров: '+parameterTrailerAxleRanges+'. Это выборка повторно оптимизированных маршрутов, не непрерывная граница.':
+ ' Диапазоны нижних оценок зазора по каждой из трёх осей и отдельно слева/справа для конечных сценариев физических размеров: '+parameterTrailerAxleRanges+'. Это выборка повторно оптимизированных маршрутов, не непрерывная граница.'+axleSpacingFallbackNote:
  parameterTrailerAxleSensitivity.status==='partial'?
  ' Диапазоны зазоров трёх осей по физическим сценариям оценены частично: '+parameterTrailerAxleRanges+
-  '. Неполные колейные/шинные калибровки и сценарии с изменившимся первым действием не включались в числовые диапазоны.':
+  '. Неполные колейные/шинные калибровки и сценарии с изменившимся первым действием не включались в числовые диапазоны.'+axleSpacingFallbackNote:
  parameterTrailerAxleSensitivity.status==='no-obstacles'?
  ' В сценариях параметрической проверки не было препятствий; зазоры трёх осей не измерялись и не считаются свободными.':
  parameterTrailerAxleSensitivity.status==='not-assessed'?
