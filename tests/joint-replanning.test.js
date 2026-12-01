@@ -8,7 +8,7 @@ const vm=require('node:vm');
 function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=200000,maxJointUncertaintyReplayStates=1000,candidateArticulationDegrees=8,baseReason=null,candidateSearches=5,fixedReplannedRouteFails=false,missingNominalCandidate=false}={}){
  const messages=[];
  let onMessage=null;
- let planCalls=0,poseAnalysisCalls=0;
+ let planCalls=0,replannedPoseAnalysisCalls=0;
  let currentAction=null;
  const left={
   initialGear:1,firstTurn:'left',steeringWheelDirection:'left',
@@ -93,8 +93,9 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=200000,maxJ
    return base;
   },
   analyzeInitialPoseUncertainty:states=>{
-   poseAnalysisCalls++;
-   const fails=fixedReplannedRouteFails&&poseAnalysisCalls>3&&states?.[1]?.y===0.2;
+   const isNominalReplannedRoute=states?.[1]?.y===0.2;
+   if(isNominalReplannedRoute)replannedPoseAnalysisCalls++;
+   const fails=fixedReplannedRouteFails&&isNominalReplannedRoute&&replannedPoseAnalysisCalls>1;
    return {
    ok:!fails,status:fails?'failed-in-sampled-joint-geometry-pose-scenarios':'stable-across-16-corners-plus-nominal',
    scenarioCount:17,scenariosEvaluated:17,
@@ -304,6 +305,8 @@ test('planner worker does not expose the re-optimized route when its fixed-contr
  assert.equal(result.jointReplannedRoute.integrated,false);
  assert.equal(result.jointReplannedRoute.reason,'nominal-replanned-route-fixed-replay-not-passed');
  assert.equal(result.jointReplanSensitivity.nominalRouteReplay.status,'failed-in-sampled-joint-geometry-pose-scenarios');
+ assert.equal(result.jointReplanSensitivity.nominalRouteReplay.evaluated,true);
+ assert.equal(result.jointReplanSensitivity.nominalRouteReplay.completedCrossProductScenarioCount,51);
  assert.equal(result.jointReplanSensitivity.nominalRouteReplay.passed,false);
  assert.equal(result.jointUncertaintyCoverage.status,'failed-in-sampled-joint-geometry-pose-scenarios');
  assert.equal(result.jointUncertaintyCoverage.passed,false);
