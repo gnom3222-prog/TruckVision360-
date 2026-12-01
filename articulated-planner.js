@@ -3039,7 +3039,8 @@ function attachTrailerAxleClearanceSample(result,obstacles,params){
     perAxle:[1,2,3].map(axleIndex=>({axleIndex,status:'no-obstacles'})),
     calibrationErrors:[],
     segmentsWithoutIntermediateKinematicSamples:0,
-    segmentsAtAdaptiveSamplingCap:0
+    segmentsAtAdaptiveSamplingCap:0,
+    verticalUnverifiedChecks:0,verticalEvaluatedChecks:0,roadSurfaceStatus:'not-used'
    }
   };
  }
@@ -3057,7 +3058,8 @@ function attachTrailerAxleClearanceSample(result,obstacles,params){
     })),
     calibrationErrors:trackErrors.slice(),
     segmentsWithoutIntermediateKinematicSamples:null,
-    segmentsAtAdaptiveSamplingCap:null
+    segmentsAtAdaptiveSamplingCap:null,
+    verticalUnverifiedChecks:null,verticalEvaluatedChecks:null,roadSurfaceStatus:'not-assessed'
    }
   };
  }
@@ -3075,7 +3077,8 @@ function attachTrailerAxleClearanceSample(result,obstacles,params){
     })),
     calibrationErrors:[message],
     segmentsWithoutIntermediateKinematicSamples:null,
-    segmentsAtAdaptiveSamplingCap:null
+    segmentsAtAdaptiveSamplingCap:null,
+    verticalUnverifiedChecks:null,verticalEvaluatedChecks:null,roadSurfaceStatus:'not-assessed'
    }
   };
  }
@@ -3114,7 +3117,10 @@ function attachTrailerAxleClearanceSample(result,obstacles,params){
    wheelTrackCalibrationStatus:trackCalibration.status||'not-reported',
    axleSpacingUncertaintyStatus:clearance.axleSpacingUncertaintyStatus,
    segmentsWithoutIntermediateKinematicSamples:clearance.segmentsWithoutIntermediateKinematicSamples,
-   segmentsAtAdaptiveSamplingCap:clearance.segmentsAtAdaptiveSamplingCap
+   segmentsAtAdaptiveSamplingCap:clearance.segmentsAtAdaptiveSamplingCap,
+   verticalUnverifiedChecks:clearance.verticalUnverifiedChecks,
+   verticalEvaluatedChecks:clearance.verticalEvaluatedChecks,
+   roadSurfaceStatus:clearance.roadSurfaceStatus
   }
  };
 }
@@ -3535,6 +3541,8 @@ function summarizeMirrorClearanceParameterSamples(samples,options={}){
   sample.status==='incomplete'||sample.status==='not-assessed'
  ).length;
  const actionChangedScenarioCount=samples.filter(sample=>sample.actionStableWithNominal===false).length;
+ const verticalUnverifiedScenarioCount=samples.filter(sample=>Number.isFinite(sample.verticalUnverifiedChecks)&&sample.verticalUnverifiedChecks>0).length;
+ const verticalUnverifiedCheckCount=samples.reduce((sum,sample)=>sum+(Number.isFinite(sample.verticalUnverifiedChecks)?sample.verticalUnverifiedChecks:0),0);
  const allSamplesComparable=samples.length===expectedSampleCount&&valid.length===samples.length;
  const status=valid.length===0?
   (samples.length>0&&samples.every(sample=>sample.status==='not-configured')?'not-configured':
@@ -3561,7 +3569,10 @@ function selectedCandidateTrailerAxleClearanceSample(result){
  return {
   status:sample.status||'incomplete',
   perAxle:sample.perAxle.map(item=>({...item})),
-  calibrationErrors:Array.isArray(sample.calibrationErrors)?sample.calibrationErrors.slice():[]
+  calibrationErrors:Array.isArray(sample.calibrationErrors)?sample.calibrationErrors.slice():[],
+  verticalUnverifiedChecks:sample.verticalUnverifiedChecks??null,
+  verticalEvaluatedChecks:sample.verticalEvaluatedChecks??null,
+  roadSurfaceStatus:sample.roadSurfaceStatus||'not-assessed'
  };
 }
 
@@ -3636,6 +3647,8 @@ function summarizeTrailerAxleClearanceParameterSamples(samples,options={}){
   fullyComparableSampleCount,
   missingOrNonComparableSampleCount:Math.max(0,expectedSampleCount-fullyComparableSampleCount),
   noObstacleScenarioCount,incompleteScenarioCount,conditionalScenarioCount,actionChangedScenarioCount,
+  verticalUnverifiedScenarioCount,verticalUnverifiedCheckCount,
+  roadSurfaceStatuses:[...new Set(samples.map(sample=>sample.roadSurfaceStatus||'not-assessed'))],
   perAxle,includedInCandidateCost:false,
   note:'Диапазоны нижних оценок для каждой оси и каждой стороны рассчитаны по конечным повторно оптимизированным сценариям с тем же первым действием. Неполные колейные/шинные калибровки и условные положения крайних осей не включаются в числовые диапазоны; последующие участки маршрутов могут различаться, поэтому это не непрерывная граница неопределённости.'
  };
@@ -3849,6 +3862,9 @@ function planAlternativesWithVehicleParameterBounds(options={}){
   {kind:'nominal',...nominalTrailerAxleSample,actionStableWithNominal:true},
   ...completed.map(item=>({
    kind:item.kind,status:item.trailerAxleClearanceStatus,perAxle:item.trailerAxleClearanceByAxle,
+   verticalUnverifiedChecks:item.trailerAxleVerticalUnverifiedChecks,
+   verticalEvaluatedChecks:item.trailerAxleVerticalEvaluatedChecks,
+   roadSurfaceStatus:item.trailerAxleRoadSurfaceStatus,
    actionStableWithNominal:item.status==='stable'
   }))
  ],{coverage,expectedSampleCount:totalScenarioCount});
@@ -3907,7 +3923,10 @@ function planAlternativesWithVehicleParameterBounds(options={}){
    mirrorClearanceStatus:mirrorSample.status,
    mirrorClearanceBySide:mirrorSample.bySide,
    trailerAxleClearanceStatus:trailerAxleSample.status,
-   trailerAxleClearanceByAxle:trailerAxleSample.perAxle
+   trailerAxleClearanceByAxle:trailerAxleSample.perAxle,
+   trailerAxleVerticalUnverifiedChecks:trailerAxleSample.verticalUnverifiedChecks,
+   trailerAxleVerticalEvaluatedChecks:trailerAxleSample.verticalEvaluatedChecks,
+   trailerAxleRoadSurfaceStatus:trailerAxleSample.roadSurfaceStatus
   };
   completed.push(summary);
   if(comparison.status!=='stable'){
