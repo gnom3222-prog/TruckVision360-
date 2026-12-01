@@ -2823,7 +2823,7 @@ test('PWA v298 exposes separate left and right mirror trajectory clearances',()=
  assert.match(plannerSource,/perMirror/);
  assert.match(appSource,/function mirrorClearanceSummaryText/);
  assert.match(appSource,/Зазоры левого и правого зеркал/);
- assert.match(index,/articulated-planner\\.js\\?v=20261201-05/);
- assert.match(index,/truckvision\\.js\\?v=20261201-05/);
+ assert.match(index,/articulated-planner\.js\?v=20261201-05/);
+ assert.match(index,/truckvision\.js\?v=20261201-05/);
  assert.match(serviceWorker,/truckvision360-v298/);
 });
