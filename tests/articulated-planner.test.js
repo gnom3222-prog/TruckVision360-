@@ -2283,6 +2283,63 @@ test('per-wheel trajectory clearance identifies the limiting outboard trailer ti
  assert.match(result.envelope,/circumscribed/);
 });
 
+test('per-axle trailer clearance summary aggregates tire lower bounds and identifies the limiting side',()=>{
+ const p={
+  ...params,
+  trailerAxleSpacing12:1.2,trailerAxleSpacing23:1.4,
+  trailerAxleSpacing12Uncertainty:0.02,trailerAxleSpacing23Uncertainty:0.03
+ };
+ const q={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const footprints=physics.wheelFootprints(q,p,0);
+ const offsets=[0.7,0.9,1.1];
+ const obstacles=offsets.map((offset,index)=>{
+  const target=footprints.find(wheel=>
+   wheel.vehiclePart==='полуприцеп'&&wheel.axleIndex===index+1&&wheel.side==='left'
+  );
+  assert.ok(target,'missing left tire footprint for trailer axle '+(index+1));
+  return {
+   x:target.center.x-0.05,y:target.center.y+offset,w:0.1,h:0.1,
+   name:'axle '+(index+1)+' marker'
+  };
+ });
+ const result=planner.analyzeWheelTrajectoryClearance([q],obstacles,p);
+ assert.equal(result.trailerAxleClearanceStatus,'computed');
+ assert.equal(result.trailerAxleClearances.length,3);
+ const [first,second,third]=result.trailerAxleClearances;
+ assert.ok(first.wheelCount>=2);
+ assert.equal(first.status,'computed');
+ assert.equal(first.limitingWheelName,'левое колесо 1-й оси полуприцепа');
+ assert.equal(first.limitingObstacle,'axle 1 marker');
+ assert.equal(first.leftMinimumClearanceLowerBound,first.minimumClearanceLowerBound);
+ assert.ok(first.minimumClearanceLowerBound<second.minimumClearanceLowerBound);
+ assert.ok(second.minimumClearanceLowerBound<third.minimumClearanceLowerBound);
+ assert.equal(first.axleSpacingUncertaintySource,'individual-spacing');
+ assert.equal(first.axleSpacingUncertaintyStatus,'bounded');
+ assert.equal(second.axleSpacingUncertaintyStatus,'reference-axis');
+ assert.equal(third.axleSpacingUncertaintySource,'individual-spacing');
+ assert.equal(third.axleSpacingUncertaintyStatus,'bounded');
+});
+
+test('per-axle trailer clearance summary marks missing outer axle-spacing bounds as conditional',()=>{
+ const q={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const firstAxle=physics.trailerAxlePoints(q,params)[0];
+ const obstacle={x:firstAxle.x,y:1.7,w:0.1,h:0.1,name:'conditional axle marker'};
+ const result=planner.analyzeWheelTrajectoryClearance([q],[obstacle],params);
+ assert.equal(result.trailerAxleClearanceStatus,'conditional');
+ assert.equal(result.trailerAxleClearances[0].status,'conditional-on-nominal-axle-position');
+ assert.equal(result.trailerAxleClearances[1].status,'computed');
+ assert.equal(result.trailerAxleClearances[2].status,'conditional-on-nominal-axle-position');
+});
+
+test('per-axle trailer clearance summary distinguishes an empty obstacle set',()=>{
+ const q={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const result=planner.analyzeWheelTrajectoryClearance([q],[],params);
+ assert.equal(result.trailerAxleClearanceStatus,'no-obstacles');
+ assert.equal(result.trailerAxleClearances.length,3);
+ assert.ok(result.trailerAxleClearances.every(axle=>axle.status==='no-obstacles'));
+ assert.ok(result.trailerAxleClearances.every(axle=>axle.minimumClearanceLowerBound===Infinity));
+});
+
 test('per-wheel clearance expands sampled and circumscribed envelopes for configured dual-tire groups',()=>{
  const base={
   ...params,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
