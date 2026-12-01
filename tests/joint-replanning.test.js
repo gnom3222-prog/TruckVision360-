@@ -290,6 +290,9 @@ test('planner worker includes the extra nominal route replay in the shared state
  assert.equal(result.jointReplannedRoute.integrated,false);
  assert.equal(result.jointReplanSensitivity.nominalRouteReplay.evaluated,false);
  assert.equal(result.jointUncertaintyCoverage.reason,'joint-replay-budget-exceeded');
+ assert.match(result.jointReplanSensitivity.note,/оценено: нет/);
+ assert.match(result.jointReplanSensitivity.note,/статус: joint-replay-budget-exceeded/);
+ assert.doesNotMatch(result.jointReplanSensitivity.note,/прошла проверку/);
  assert.equal(result.states[1].y,0,'the route must not be replaced when its additional replay exceeds the shared budget');
 });
 
