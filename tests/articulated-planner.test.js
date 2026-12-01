@@ -3095,6 +3095,48 @@ test('candidate route scoring refuses missing or stale moving control metadata',
  assert.equal(validScore.gearChanges,0);
  assert.ok(Number.isFinite(validScore.cost));
 });
+
+test('candidate route scoring counts the initial gear change only when the initial gear is confirmed',()=>{
+ const makeRoute=(initialGear,initialGearKnown,movingGear)=>({
+  states:[
+   {x:0,y:0,psi:0,psiT:0,gear:initialGear,steer:0,
+    gearKnown:initialGearKnown,steerKnown:true,stepDistance:0},
+   {x:1,y:0,psi:0,psiT:0,gear:movingGear,steer:0,
+    gearKnown:true,steerKnown:true,stepDistance:1}
+  ],
+  minimumClearanceLowerBound:1,
+  requiredClearance:0.5
+ });
+ const knownForwardToReverse=planner.scoreCandidateRoute(makeRoute(1,true,-1),params);
+ assert.equal(knownForwardToReverse.status,'complete');
+ assert.equal(knownForwardToReverse.initialGearKnown,true);
+ assert.equal(knownForwardToReverse.initialGearChange,true);
+ assert.equal(knownForwardToReverse.gearChanges,1);
+ assert.equal(knownForwardToReverse.components.gearChangePenalty,0.75);
+
+ const knownForwardToForward=planner.scoreCandidateRoute(makeRoute(1,true,1),params);
+ assert.equal(knownForwardToForward.gearChanges,0);
+ assert.equal(knownForwardToForward.initialGearChange,false);
+
+ const unknownInitial=planner.scoreCandidateRoute(makeRoute(null,false,-1),params);
+ assert.equal(unknownInitial.status,'complete');
+ assert.equal(unknownInitial.initialGearKnown,false);
+ assert.equal(unknownInitial.initialGearChange,false);
+ assert.equal(unknownInitial.gearChanges,0);
+
+ const staleNumericUnknown=planner.scoreCandidateRoute(makeRoute(1,false,-1),params);
+ assert.equal(staleNumericUnknown.initialGearKnown,false);
+ assert.equal(staleNumericUnknown.gearChanges,0);
+
+ const invalidConfirmed=planner.scoreCandidateRoute(makeRoute(0,true,-1),params);
+ assert.equal(invalidConfirmed.status,'not-evaluated');
+ assert.equal(invalidConfirmed.reason,'invalid-initial-gear');
+ assert.equal(invalidConfirmed.invalidStateIndex,0);
+
+ const invalidUnflagged=planner.scoreCandidateRoute(makeRoute(0,undefined,-1),params);
+ assert.equal(invalidUnflagged.status,'not-evaluated');
+ assert.equal(invalidUnflagged.reason,'invalid-initial-gear');
+});
  
 test('per-axle trailer tire widths are used by individual clearance and swept bounds',()=>{
  const base={
@@ -3611,6 +3653,25 @@ test('start-action evidence explains the nearest different action with an audita
  assert.deepEqual(result.componentDeltas,{pathLength:1,gearChangePenalty:0.75,articulationPenalty:0.25,clearancePenalty:-0.5});
  assert.equal(result.dominantComponent,'pathLength');
  assert.equal(result.selectedHasLowerTotalScore,true);
+});
+
+test('start-action evidence exposes confirmed initial gear transition metadata',()=>{
+ const candidates=[
+  {label:'forward left',cost:4,initialGear:1,firstTurn:'left',firstTurnGear:1,tractorYawDirection:'left',firstTurnDistance:1,
+   initialGearKnown:true,initialGearChange:true,gearChanges:1,
+   scoreComponents:{pathLength:2.5,gearChangePenalty:0.75,articulationPenalty:0.5,clearancePenalty:0.25}},
+  {label:'reverse right',cost:5,initialGear:-1,firstTurn:'right',firstTurnGear:-1,tractorYawDirection:'left',firstTurnDistance:1,
+   initialGearKnown:false,initialGearChange:false,gearChanges:0,
+   scoreComponents:{pathLength:4.25,gearChangePenalty:0,articulationPenalty:0.5,clearancePenalty:0.25}}
+ ];
+ const result=planner.explainStartActionComparison(candidates,0);
+ assert.equal(result.ok,true,JSON.stringify(result));
+ assert.equal(result.selected.initialGearKnown,true);
+ assert.equal(result.selected.initialGearChange,true);
+ assert.equal(result.selected.gearChanges,1);
+ assert.equal(result.alternative.initialGearKnown,false);
+ assert.equal(result.alternative.initialGearChange,false);
+ assert.equal(result.alternative.gearChanges,0);
 });
 
 test('start-action evidence does not claim a side advantage without a different-action candidate',()=>{

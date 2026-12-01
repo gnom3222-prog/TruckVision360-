@@ -1531,3 +1531,12 @@ Acceptance boundary: this is validation of planner inputs and PWA resource consi
 - [ ] With only `trailerAxleSpacing12` entered, verify the summary names only 2–3 as using the common fallback; repeat with only `trailerAxleSpacing23` entered and verify only 1–2 is named.
 - [ ] With both individual spacings and their separate positive uncertainties entered, verify the common-fallback warning disappears and the route summary identifies separate adjacent-spacing inputs.
 - [ ] Do not treat a complete uncertainty interval around the common fallback as proof that the actual trailer axle spacings are equal. Record and measure 1–2 and 2–3 independently using the vehicle calibration checklist.
+
+## PWA v295 — подтверждённая начальная передача в оценке кандидата
+
+- [ ] При подтверждённой начальной передаче `+1` и первом движущемся сегменте `−1` проверить, что кандидат учитывает одно начальное переключение (`initialGearChange: true`, `gearChanges` увеличено на 1).
+- [ ] При совпадении подтверждённой начальной и первой движущейся передачи проверить, что начальное переключение не начисляется.
+- [ ] При неизвестной начальной передаче (`gear: null` или `gearKnown: false`, в том числе со старым числовым значением) проверить, что приложение не выдумывает исходную передачу и не начисляет переход.
+- [ ] При некорректной начальной передаче, заданной как известная, проверить статус `not-evaluated`, а не молчаливое принятие значения.
+- [ ] В сравнении кандидатов проверить, что `initialGearKnown`, `initialGearChange` и `gearChanges` доступны в объяснении выбранного и альтернативного варианта.
+- [ ] Не трактовать эвристический штраф переключения как фактическое время переключения КПП или подтверждение готовности трансмиссии к движению.

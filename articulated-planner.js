@@ -1961,7 +1961,17 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     return notEvaluated('unknown-steering',i);
    }
   }
-  let pathLength=0,gearChanges=0,previousGear=null;
+  const initial=states[0];
+  const initialGearKnown=!!initial&&initial.gearKnown!==false&&
+   (initial.gear===1||initial.gear===-1);
+  if(initial&&
+     (initial.gearKnown===true||
+      (initial.gearKnown!==false&&initial.gear!==undefined&&initial.gear!==null))&&
+     !initialGearKnown){
+   return notEvaluated('invalid-initial-gear',0);
+  }
+  const initialGearChange=initialGearKnown&&states[1].gear!==initial.gear;
+  let pathLength=0,gearChanges=0,previousGear=initialGearKnown?initial.gear:null;
   for(let i=1;i<states.length;i++){
    const previous=states[i-1],current=states[i];
    pathLength+=routeSegmentDistance(previous,current,i,'candidate route scoring').distance;
@@ -2013,7 +2023,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   return {
    status:'complete',
    cost:pathLength+gearChangePenalty+articulationPenalty+clearancePenalty,
-   pathLength,gearChanges,maxArticulationDegrees:peak.maxAngleDegrees,
+   pathLength,gearChanges,initialGearKnown,initialGearChange,
+   maxArticulationDegrees:peak.maxAngleDegrees,
    minimumClearanceLowerBound:Number.isFinite(clearance)?clearance:null,
    components:{pathLength,gearChangePenalty,articulationPenalty,clearancePenalty},
    axleScrubExposure
@@ -2153,7 +2164,14 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    if(!sameAction(selectedAction,actionOf(candidate)))alternatives.push({index,candidate});
   }
   alternatives.sort((a,b)=>a.candidate.cost-b.candidate.cost||a.index-b.index);
-  const selectedSummary={index:selectedIndex,label:selected.label||'выбранный вариант',cost:selected.cost,action:selectedAction,axleScrubExposure:selected.axleScrubExposure||null};
+  const selectedSummary={
+   index:selectedIndex,label:selected.label||'выбранный вариант',cost:selected.cost,
+   action:selectedAction,
+   initialGearKnown:selected.initialGearKnown??null,
+   initialGearChange:selected.initialGearChange??null,
+   gearChanges:selected.gearChanges??null,
+   axleScrubExposure:selected.axleScrubExposure||null
+  };
   if(!alternatives.length)return {
    ok:true,status:'no-different-action-alternative',selected:selectedSummary,alternative:null,
    candidatesCompared:candidates.length,firstTurnDistanceTolerance,
@@ -2166,6 +2184,9 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const alternativeSummary={
    index:alternative.index,label:alternative.candidate.label||'альтернатива',
    cost:alternative.candidate.cost,action:actionOf(alternative.candidate),
+   initialGearKnown:alternative.candidate.initialGearKnown??null,
+   initialGearChange:alternative.candidate.initialGearChange??null,
+   gearChanges:alternative.candidate.gearChanges??null,
    axleScrubExposure:alternative.candidate.axleScrubExposure||null
   };
   const keys=['pathLength','gearChangePenalty','articulationPenalty','clearancePenalty'];
@@ -2198,7 +2219,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    selectedHasLowerTotalScore:scoreDelta>0,candidatesCompared:candidates.length,
    firstTurnDistanceTolerance,
    axleScrubExposureComparison:compareAxleScrubExposure(selected,alternative.candidate),
-   note:'Разложение показывает арифметический вклад компонентов эвристического балла; оно не доказывает причинность и не является вероятностью безопасности.'
+   note:'Штраф за переключения учитывает переход от начальной передачи только если она подтверждена; неизвестная исходная передача не считается выдуманным переключением. Разложение показывает арифметический вклад компонентов эвристического балла, но не доказывает причинность и не является вероятностью безопасности.'
   };
  }
 
@@ -2291,6 +2312,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      tractorYawDirection:candidate.recommendation.tractorYawDirection,
      pathLength:candidate.score.pathLength,
      gearChanges:candidate.score.gearChanges,
+     initialGearKnown:candidate.score.initialGearKnown,
+     initialGearChange:candidate.score.initialGearChange,
      maxArticulationDegrees:candidate.score.maxArticulationDegrees,
      minimumClearanceLowerBound:candidate.score.minimumClearanceLowerBound,
      scoreComponents:candidate.score.components,
@@ -2322,6 +2345,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    tractorYawDirection:candidate.recommendation.tractorYawDirection,
    pathLength:candidate.score.pathLength,
    gearChanges:candidate.score.gearChanges,
+     initialGearKnown:candidate.score.initialGearKnown,
+     initialGearChange:candidate.score.initialGearChange,
    maxArticulationDegrees:candidate.score.maxArticulationDegrees,
    minimumClearanceLowerBound:candidate.score.minimumClearanceLowerBound,
    scoreComponents:candidate.score.components,
