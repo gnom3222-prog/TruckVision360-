@@ -483,15 +483,47 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     distance:Infinity,obstacle:null,vehiclePart:group.vehiclePart,bodyIndex:group.bodyIndex,component:null,
     horizontalDistance:Infinity,verticalGap:null,verticalStatus:null,roadSurfaceStatus:null,suspensionStatus:null,suspensionDisplacement:null,verticalUnverifiedObstacleCount:0,verticalEvaluatedObstacleCount:0
    }));
+   const perMirror=groups.flatMap(group=>group.components
+    .filter(component=>component.sideKey==='left'||component.sideKey==='right')
+    .map(component=>({
+     name:component.name,sideKey:component.sideKey,vehiclePart:group.vehiclePart,bodyIndex:group.bodyIndex,
+     distance:Infinity,obstacle:null,horizontalDistance:Infinity,verticalGap:null,verticalStatus:null,
+     roadSurfaceStatus:null,horizontalMotionStatus:component.horizontalMotionStatus||'not-assessed',
+     horizontalMotionModel:component.horizontalMotionModel||'nominal-static-polygon-only',
+     verticalUnverifiedObstacleCount:0,verticalEvaluatedObstacleCount:0,
+     componentRef:component
+    }))
+   );
+   const mirrorByComponent=new Map(perMirror.map(item=>[item.componentRef,item]));
    for(const obstacle of prepared){
     for(let i=0;i<groups.length;i++){
      for(const component of groups[i].components){
       const bounds=polygonBounds(component.polygon);
-      if(aabbDistance(bounds,obstacle.bounds)>=perPart[i].distance)continue;
+      const aabbLowerBound=aabbDistance(bounds,obstacle.bounds);
+      const mirror=mirrorByComponent.get(component);
+      const improvesPart=aabbLowerBound<perPart[i].distance;
+      const improvesMirror=!!mirror&&aabbLowerBound<mirror.distance;
+      if(!improvesPart&&!improvesMirror)continue;
       const componentVerticalRange=adjustVerticalRangeToRoadSurface(component.verticalRange,component.polygon,p);
       const measure=distanceWithVertical(component.polygon,obstacle,componentVerticalRange);
-      if(obstacle.hasVerticalDefinition){if(obstacle.verticalRange&&componentVerticalRange)perPart[i].verticalEvaluatedObstacleCount++;else perPart[i].verticalUnverifiedObstacleCount++;}
-      if(measure.distance<perPart[i].distance){
+      if(obstacle.hasVerticalDefinition){
+       if(improvesPart){
+        if(obstacle.verticalRange&&componentVerticalRange)perPart[i].verticalEvaluatedObstacleCount++;
+        else perPart[i].verticalUnverifiedObstacleCount++;
+       }
+       if(improvesMirror){
+        if(obstacle.verticalRange&&componentVerticalRange)mirror.verticalEvaluatedObstacleCount++;
+        else mirror.verticalUnverifiedObstacleCount++;
+       }
+      }
+      if(improvesMirror&&measure.distance<mirror.distance){
+       Object.assign(mirror,{
+        distance:measure.distance,horizontalDistance:measure.horizontalDistance,
+        verticalGap:measure.verticalGap,verticalStatus:measure.verticalStatus,
+        roadSurfaceStatus:measure.roadSurfaceStatus,obstacle:obstacle.name
+       });
+      }
+      if(improvesPart&&measure.distance<perPart[i].distance){
        perPart[i]={distance:measure.distance,horizontalDistance:measure.horizontalDistance,verticalGap:measure.verticalGap,verticalStatus:measure.verticalStatus,
         roadSurfaceStatus:measure.roadSurfaceStatus,suspensionStatus:measure.suspensionStatus,suspensionDisplacement:measure.suspensionDisplacement,
         obstacle:obstacle.name,vehiclePart:groups[i].vehiclePart,bodyIndex:groups[i].bodyIndex,component:component.name,
@@ -511,7 +543,9 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
       (prepared.some(obstacle=>obstacle.hasVerticalDefinition&&obstacle.verticalRange)?
        'configured-planar-surface-with-bounds':'road-surface-unverified-horizontal-only'):
       'not-used'),
-    verticalUnverifiedCount:perPart.reduce((sum,item)=>sum+item.verticalUnverifiedObstacleCount,0),verticalEvaluatedCount:perPart.reduce((sum,item)=>sum+item.verticalEvaluatedObstacleCount,0),perPart};
+    verticalUnverifiedCount:perPart.reduce((sum,item)=>sum+item.verticalUnverifiedObstacleCount,0),
+    verticalEvaluatedCount:perPart.reduce((sum,item)=>sum+item.verticalEvaluatedObstacleCount,0),
+    perPart,perMirror:perMirror.map(({componentRef,...item})=>item)};
   };
  }
  function horizontalCabMirrorRadiusFromRearAxle(p){
