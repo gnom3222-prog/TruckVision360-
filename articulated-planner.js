@@ -2863,6 +2863,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   }
   const baseOptions={...options};
   delete baseOptions.measurementUncertainty;
+  delete baseOptions.includeTrailerAxleClearanceSample;
   const originalProgress=options.onProgress;
   const scenarioCount=uncertainty>0?2:1;
   const totalBudget=perCandidateMaxExpansions*5*scenarioCount;
@@ -3001,6 +3002,123 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   };
  }
 
+
+
+function trailerAxleTireGroupCalibrationErrors(params){
+ const errors=[];
+ const positive=(key)=>Number.isFinite(params?.[key])&&params[key]>0;
+ for(let axleIndex=1;axleIndex<=3;axleIndex++){
+  const spacingKey='trailerAxle'+axleIndex+'TireCenterSpacing';
+  const spacingUncertaintyKey=spacingKey+'Uncertainty';
+  const groupWidthKey='trailerAxle'+axleIndex+'TireGroupWidth';
+  const groupWidthUncertaintyKey=groupWidthKey+'Uncertainty';
+  if(positive(spacingKey)){
+   if(!positive(spacingUncertaintyKey))errors.push('Ось '+axleIndex+': для '+spacingKey+' требуется положительная погрешность '+spacingUncertaintyKey+'.');
+   if(!positive('tireWidthUncertainty'))errors.push('Ось '+axleIndex+': для ширины покрышки требуется положительная погрешность tireWidthUncertainty.');
+   continue;
+  }
+  if(positive(groupWidthKey)){
+   if(!positive(groupWidthUncertaintyKey))errors.push('Ось '+axleIndex+': для '+groupWidthKey+' требуется положительная погрешность '+groupWidthUncertaintyKey+'.');
+   continue;
+  }
+  if(positive('trailerTireGroupWidth')){
+   if(!positive('trailerTireGroupWidthUncertainty'))errors.push('Ось '+axleIndex+': для общего trailerTireGroupWidth требуется положительная погрешность trailerTireGroupWidthUncertainty.');
+   continue;
+  }
+  errors.push('Ось '+axleIndex+': не задана измеренная ширина группы шин или расстояние между центрами сдвоенных шин с положительной погрешностью.');
+ }
+ return errors;
+}
+
+function attachTrailerAxleClearanceSample(result,obstacles,params){
+ if(!result||result.ok!==true||!Array.isArray(result.states))return result;
+ if(!Array.isArray(obstacles)||obstacles.length===0){
+  return {
+   ...result,
+   parameterTrailerAxleClearanceSample:{
+    status:'no-obstacles',
+    perAxle:[1,2,3].map(axleIndex=>({axleIndex,status:'no-obstacles'})),
+    calibrationErrors:[],
+    segmentsWithoutIntermediateKinematicSamples:0,
+    segmentsAtAdaptiveSamplingCap:0
+   }
+  };
+ }
+ const trackCalibration=typeof rootPhysics?.wheelClearanceGeometryStatus==='function'?
+  rootPhysics.wheelClearanceGeometryStatus(params,result.states):
+  {status:'diagnostic-unavailable',errors:['Проверка измеренных колей недоступна.']};
+ const trackErrors=Array.isArray(trackCalibration.errors)?trackCalibration.errors:[];
+ if(trackErrors.length){
+  return {
+   ...result,
+   parameterTrailerAxleClearanceSample:{
+    status:'incomplete',
+    perAxle:[1,2,3].map(axleIndex=>({
+     axleIndex,status:'incomplete',calibrationErrors:trackErrors.slice()
+    })),
+    calibrationErrors:trackErrors.slice(),
+    segmentsWithoutIntermediateKinematicSamples:null,
+    segmentsAtAdaptiveSamplingCap:null
+   }
+  };
+ }
+ let clearance;
+ try{
+  clearance=analyzeWheelTrajectoryClearance(result.states,obstacles,params);
+ }catch(error){
+  const message=error&&error.message?error.message:String(error);
+  return {
+   ...result,
+   parameterTrailerAxleClearanceSample:{
+    status:'incomplete',
+    perAxle:[1,2,3].map(axleIndex=>({
+     axleIndex,status:'incomplete',calibrationErrors:[message]
+    })),
+    calibrationErrors:[message],
+    segmentsWithoutIntermediateKinematicSamples:null,
+    segmentsAtAdaptiveSamplingCap:null
+   }
+  };
+ }
+ const tireGroupErrors=trailerAxleTireGroupCalibrationErrors(params);
+ const segmentsIncomplete=clearance.segmentsWithoutIntermediateKinematicSamples>0;
+ const perAxle=(clearance.trailerAxleClearances||[]).map(item=>{
+  const axleIndex=item.axleIndex;
+  const axleErrors=tireGroupErrors.filter(message=>message.startsWith('Ось '+axleIndex+':'));
+  const incomplete=segmentsIncomplete||axleErrors.length>0;
+  return {
+   axleIndex,
+   status:incomplete?'incomplete':item.status,
+   minimumClearanceLowerBound:item.minimumClearanceLowerBound,
+   leftMinimumClearanceLowerBound:item.leftMinimumClearanceLowerBound,
+   rightMinimumClearanceLowerBound:item.rightMinimumClearanceLowerBound,
+   limitingWheelName:item.limitingWheelName||null,
+   limitingObstacle:item.limitingObstacle||null,
+   axleSpacingUncertaintyStatus:item.axleSpacingUncertaintyStatus||'missing',
+   axleSpacingUncertaintySource:item.axleSpacingUncertaintySource||'missing',
+   calibrationErrors:axleErrors
+  };
+ });
+ const calibrationErrors=tireGroupErrors.slice();
+ if(segmentsIncomplete)calibrationErrors.push(
+  'Промежуточная кинематическая проверка не завершена для '+clearance.segmentsWithoutIntermediateKinematicSamples+' сегментов.'
+ );
+ const status=perAxle.some(item=>item.status==='incomplete')?'incomplete':
+  perAxle.some(item=>item.status==='conditional-on-nominal-axle-position')?'conditional':
+  clearance.trailerAxleClearanceStatus;
+ return {
+  ...result,
+  parameterTrailerAxleClearanceSample:{
+   status,
+   perAxle,
+   calibrationErrors,
+   wheelTrackCalibrationStatus:trackCalibration.status||'not-reported',
+   axleSpacingUncertaintyStatus:clearance.axleSpacingUncertaintyStatus,
+   segmentsWithoutIntermediateKinematicSamples:clearance.segmentsWithoutIntermediateKinematicSamples,
+   segmentsAtAdaptiveSamplingCap:clearance.segmentsAtAdaptiveSamplingCap
+  }
+ };
+}
 
 function planAlternativesWithGeometryUncertainty(options={}){
  const inputErrors=validatePlanOptions(options);
@@ -3147,8 +3265,10 @@ function planAlternativesWithGeometryUncertainty(options={}){
   };
  }
  if(!hasGeometryBounds){
+  const assessedNominal=options.includeTrailerAxleClearanceSample===true?
+   attachTrailerAxleClearanceSample(nominal,options.obstacles,options.params):nominal;
   return {
-   ...nominal,
+   ...assessedNominal,
    geometrySensitivity:{...geometryBounds,status:'zero-geometry-bounds'}
   };
  }
@@ -3218,8 +3338,10 @@ function planAlternativesWithGeometryUncertainty(options={}){
    }
   };
  }
+ const assessedRobust=options.includeTrailerAxleClearanceSample===true?
+  attachTrailerAxleClearanceSample(robust,expandedObstacles,expandedParams):robust;
  return {
-  ...robust,expanded:totalExpanded,
+  ...assessedRobust,expanded:totalExpanded,
   geometrySensitivity:{
    ...geometryBounds,status:'stable-within-bounded-envelope',
    nominalStatus:nominal.status,envelopeStatus:robust.status,
@@ -3430,6 +3552,88 @@ function summarizeMirrorClearanceParameterSamples(samples,options={}){
  };
 }
 
+
+function selectedCandidateTrailerAxleClearanceSample(result){
+ const sample=result?.parameterTrailerAxleClearanceSample;
+ if(!sample||!Array.isArray(sample.perAxle)||sample.perAxle.length!==3){
+  return {status:sample?.status||'not-assessed',perAxle:null,calibrationErrors:sample?.calibrationErrors||[]};
+ }
+ return {
+  status:sample.status||'incomplete',
+  perAxle:sample.perAxle.map(item=>({...item})),
+  calibrationErrors:Array.isArray(sample.calibrationErrors)?sample.calibrationErrors.slice():[]
+ };
+}
+
+function summarizeTrailerAxleClearanceParameterSamples(samples,options={}){
+ const expectedSampleCount=options.expectedSampleCount??samples.length;
+ const perAxle=[1,2,3].map(axleIndex=>{
+  const index=axleIndex-1;
+  const valid=samples.filter(sample=>{
+   const axle=sample.perAxle?.[index];
+   return sample.actionStableWithNominal!==false&&axle?.status==='computed'&&
+    Number.isFinite(axle.minimumClearanceLowerBound)&&
+    Number.isFinite(axle.leftMinimumClearanceLowerBound)&&
+    Number.isFinite(axle.rightMinimumClearanceLowerBound);
+  });
+  if(!valid.length){
+   return {
+    axleIndex,status:'not-assessed',sampleCount:0,expectedSampleCount,
+    reason:samples.some(sample=>sample.perAxle?.[index]?.status==='conditional-on-nominal-axle-position')?
+     'conditional-on-nominal-axle-position':
+     samples.some(sample=>sample.perAxle?.[index]?.status==='no-obstacles')?'no-obstacles':'incomplete-or-missing'
+   };
+  }
+  const values=valid.map(sample=>sample.perAxle[index].minimumClearanceLowerBound);
+  const left=valid.map(sample=>sample.perAxle[index].leftMinimumClearanceLowerBound);
+  const right=valid.map(sample=>sample.perAxle[index].rightMinimumClearanceLowerBound);
+  const nominal=samples.find(sample=>sample.kind==='nominal')?.perAxle?.[index];
+  const limiting=valid.reduce((best,sample)=>
+   sample.perAxle[index].minimumClearanceLowerBound<
+    best.perAxle[index].minimumClearanceLowerBound?sample:best,valid[0]);
+  const min=Math.min(...values),max=Math.max(...values);
+  const leftMin=Math.min(...left),leftMax=Math.max(...left);
+  const rightMin=Math.min(...right),rightMax=Math.max(...right);
+  return {
+   axleIndex,status:valid.length===expectedSampleCount?'sampled':'partial',
+   nominal:Number.isFinite(nominal?.minimumClearanceLowerBound)?nominal.minimumClearanceLowerBound:null,
+   minimum:min,maximum:max,span:max-min,
+   left:{minimum:leftMin,maximum:leftMax,span:leftMax-leftMin},
+   right:{minimum:rightMin,maximum:rightMax,span:rightMax-rightMin},
+   sampleCount:valid.length,expectedSampleCount,
+   limitingWheelName:limiting.perAxle[index].limitingWheelName||null,
+   limitingObstacle:limiting.perAxle[index].limitingObstacle||null
+  };
+ });
+ const fullyComparableSampleCount=samples.filter(sample=>
+  sample.actionStableWithNominal!==false&&Array.isArray(sample.perAxle)&&
+  sample.perAxle.length===3&&sample.perAxle.every(axle=>axle.status==='computed'&&
+   Number.isFinite(axle.minimumClearanceLowerBound)&&
+   Number.isFinite(axle.leftMinimumClearanceLowerBound)&&
+   Number.isFinite(axle.rightMinimumClearanceLowerBound))
+ ).length;
+ const noObstacleScenarioCount=samples.filter(sample=>sample.status==='no-obstacles').length;
+ const incompleteScenarioCount=samples.filter(sample=>sample.status==='incomplete').length;
+ const conditionalScenarioCount=samples.filter(sample=>sample.status==='conditional').length;
+ const actionChangedScenarioCount=samples.filter(sample=>sample.actionStableWithNominal===false).length;
+ const anyAxleAssessed=perAxle.some(axle=>axle.status==='sampled'||axle.status==='partial');
+ const allAxlesComplete=perAxle.every(axle=>axle.status==='sampled')&&
+  samples.length===expectedSampleCount&&fullyComparableSampleCount===expectedSampleCount;
+ const status=allAxlesComplete?'sampled-envelope-complete':
+  anyAxleAssessed?'partial':
+  samples.length>0&&samples.every(sample=>sample.status==='no-obstacles')?'no-obstacles':'not-assessed';
+ return {
+  status,model:'selected-route-per-parameter-scenario',
+  coverage:options.coverage??'none',
+  sampleCount:samples.length,expectedSampleCount,
+  fullyComparableSampleCount,
+  missingOrNonComparableSampleCount:Math.max(0,expectedSampleCount-fullyComparableSampleCount),
+  noObstacleScenarioCount,incompleteScenarioCount,conditionalScenarioCount,actionChangedScenarioCount,
+  perAxle,includedInCandidateCost:false,
+  note:'Диапазоны нижних оценок для каждой оси и каждой стороны рассчитаны по конечным повторно оптимизированным сценариям с тем же первым действием. Неполные колейные/шинные калибровки и условные положения крайних осей не включаются в числовые диапазоны; последующие участки маршрутов могут различаться, поэтому это не непрерывная граница неопределённости.'
+ };
+}
+
 function planAlternativesWithVehicleParameterBounds(options={}){
  const inputErrors=validatePlanOptions(options);
  if(inputErrors.length)return {ok:false,reason:'invalid-input',errors:inputErrors,expanded:0};
@@ -3560,7 +3764,8 @@ function planAlternativesWithVehicleParameterBounds(options={}){
  const totalBudget=perCandidateMaxExpansions*5*reserveScenarioCount*geometryScenarioCount*totalScenarioCount;
  let expandedOffset=0;
  function runScenario(name,params,index){
-  const scenarioOptions={...baseOptions,params,alternativeMaxExpansions:perCandidateMaxExpansions};
+  const scenarioOptions={...baseOptions,params,alternativeMaxExpansions:perCandidateMaxExpansions,
+   includeTrailerAxleClearanceSample:activeDimensions.length>0};
   if(typeof options.onProgress==='function'){
    scenarioOptions.onProgress=progress=>{
     try{
@@ -3624,11 +3829,19 @@ function planAlternativesWithVehicleParameterBounds(options={}){
  const nominalAction=recommendationAction(nominal);
  const nominalScrubSample=selectedCandidateAxleScrubSample(nominal);
  const nominalMirrorSample=selectedCandidateMirrorClearanceSample(nominal);
+ const nominalTrailerAxleSample=selectedCandidateTrailerAxleClearanceSample(nominal);
  const completed=[];
  const mirrorSensitivity=()=>summarizeMirrorClearanceParameterSamples([
   {kind:'nominal',...nominalMirrorSample,actionStableWithNominal:true},
   ...completed.map(item=>({
    kind:item.kind,status:item.mirrorClearanceStatus,bySide:item.mirrorClearanceBySide,
+   actionStableWithNominal:item.status==='stable'
+  }))
+ ],{coverage,expectedSampleCount:totalScenarioCount});
+ const trailerAxleClearanceSensitivity=()=>summarizeTrailerAxleClearanceParameterSamples([
+  {kind:'nominal',...nominalTrailerAxleSample,actionStableWithNominal:true},
+  ...completed.map(item=>({
+   kind:item.kind,status:item.trailerAxleClearanceStatus,perAxle:item.trailerAxleClearanceByAxle,
    actionStableWithNominal:item.status==='stable'
   }))
  ],{coverage,expectedSampleCount:totalScenarioCount});
@@ -3648,6 +3861,7 @@ function planAlternativesWithVehicleParameterBounds(options={}){
      completedScenarios:completed,failedScenario:scenarioName,failedParameters,
      parameterValues,endpointSides,failureReason:'invalid-vehicle-geometry',
      mirrorClearanceSensitivity:mirrorSensitivity(),
+     trailerAxleClearanceSensitivity:trailerAxleClearanceSensitivity(),
      validationErrors:geometryErrors,nominalAction,allParameterCombinationsEvaluated,
      pairwiseEndpointCoverage,note:coverageNote
     }
@@ -3666,6 +3880,7 @@ function planAlternativesWithVehicleParameterBounds(options={}){
      completedScenarios:completed,failedScenario:scenarioName,failedParameters,
      parameterValues,endpointSides,failureReason:result.reason,nominalAction,
      mirrorClearanceSensitivity:mirrorSensitivity(),
+     trailerAxleClearanceSensitivity:trailerAxleClearanceSensitivity(),
      allParameterCombinationsEvaluated,pairwiseEndpointCoverage,note:coverageNote
     }
    };
@@ -3673,6 +3888,7 @@ function planAlternativesWithVehicleParameterBounds(options={}){
   const comparison=compareRecommendationSensitivity(nominal,result);
   const scrubSample=selectedCandidateAxleScrubSample(result);
   const mirrorSample=selectedCandidateMirrorClearanceSample(result);
+  const trailerAxleSample=selectedCandidateTrailerAxleClearanceSample(result);
   const summary={
    name:scenarioName,kind:scenarioKind,parameterValues,endpointSides,
    status:comparison.status,changedFields:comparison.changedFields||[],
@@ -3682,7 +3898,9 @@ function planAlternativesWithVehicleParameterBounds(options={}){
    axleScrubExposureStatus:scrubSample.status,
    axleScrubExposureByAxle:scrubSample.values,
    mirrorClearanceStatus:mirrorSample.status,
-   mirrorClearanceBySide:mirrorSample.bySide
+   mirrorClearanceBySide:mirrorSample.bySide,
+   trailerAxleClearanceStatus:trailerAxleSample.status,
+   trailerAxleClearanceByAxle:trailerAxleSample.perAxle
   };
   completed.push(summary);
   if(comparison.status!=='stable'){
@@ -3697,6 +3915,7 @@ function planAlternativesWithVehicleParameterBounds(options={}){
      completedScenarios:completed,failedScenario:scenarioName,failedParameters,
      parameterValues,endpointSides,nominalAction,scenarioAction:recommendationAction(result),
      mirrorClearanceSensitivity:mirrorSensitivity(),
+     trailerAxleClearanceSensitivity:trailerAxleClearanceSensitivity(),
      changedFields:comparison.changedFields||[],
      allParameterCombinationsEvaluated,pairwiseEndpointCoverage,note:coverageNote
     }
@@ -3726,6 +3945,7 @@ function planAlternativesWithVehicleParameterBounds(options={}){
     }))
    ],{coverage,expectedSampleCount:totalScenarioCount}),
    mirrorClearanceSensitivity:mirrorSensitivity(),
+     trailerAxleClearanceSensitivity:trailerAxleClearanceSensitivity(),
    note:coverageNote
   }
  };
