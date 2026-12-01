@@ -1370,7 +1370,7 @@ self.addEventListener('message',event=>{
      reason:nominalPoseScreen.ok!==true?'nominal-initial-pose-screen-failed':
       'nominal-replanned-route-fixed-replay-not-passed'
     };
-    result.jointReplanSensitivity.note+=' Номинальная переоптимизированная траектория не была выбрана: её фиксированное повторное воспроизведение по всем сценариям не завершилось успешно.';
+    result.jointReplanSensitivity.note+=' Номинальная переоптимизированная траектория не выбрана: её фиксированное повторное воспроизведение по всем совместным сценариям не прошло проверку (оценено: '+(nominalRouteReplay.evaluated===true?'да':'нет')+'; пройдено: '+(nominalRouteReplay.passed===true?'да':'нет')+'; статус: '+(nominalRouteReplay.status||'не оценено')+'). Первое действие может оставаться устойчивым среди повторно найденных кандидатов, но эта конкретная последовательность не подтверждена.';
    }
   }
   if(result.jointReplanSensitivity?.status==='stable-across-sampled-joint-reoptimized-scenarios'&&
