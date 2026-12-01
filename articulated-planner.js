@@ -1354,7 +1354,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    (!best||wheel.minimumClearanceLowerBound<best.minimumClearanceLowerBound)?wheel:best,null);
   const clearanceMinimum=(items,key)=>{
    const values=items.map(item=>item&&item[key]).filter(value=>
-    typeof value==='number'&&!Number.isNaN(value)
+    (Number.isFinite(value)||value===Infinity)
    );
    return values.length?Math.min(...values):null;
   };
@@ -1371,7 +1371,7 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    const spacingStatus=spacing?.source==='equivalent-center'?'reference-axis':
     Number.isFinite(spacing?.bound)?'bounded':'missing';
    const boundsValid=axleWheels.length>0&&axleWheels.every(wheel=>
-    typeof wheel.minimumClearanceLowerBound==='number'&&!Number.isNaN(wheel.minimumClearanceLowerBound)
+    (Number.isFinite(wheel.minimumClearanceLowerBound)||wheel.minimumClearanceLowerBound===Infinity)
    );
    const status=prepared.length===0?'no-obstacles':
     axleWheels.length===0?'missing-wheel-geometry':
