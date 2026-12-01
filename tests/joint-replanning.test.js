@@ -8,7 +8,7 @@ const vm=require('node:vm');
 function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=200000,maxJointUncertaintyReplayStates=1000,candidateArticulationDegrees=8,baseReason=null,candidateSearches=5,fixedReplannedRouteFails=false,missingNominalCandidate=false}={}){
  const messages=[];
  let onMessage=null;
- let planCalls=0;
+ let planCalls=0,poseAnalysisCalls=0;
  let currentAction=null;
  const left={
   initialGear:1,firstTurn:'left',steeringWheelDirection:'left',
@@ -93,7 +93,8 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=200000,maxJ
    return base;
   },
   analyzeInitialPoseUncertainty:states=>{
-   const fails=fixedReplannedRouteFails&&states?.[1]?.y===0.2;
+   poseAnalysisCalls++;
+   const fails=fixedReplannedRouteFails&&poseAnalysisCalls>3&&states?.[1]?.y===0.2;
    return {
    ok:!fails,status:fails?'failed-in-sampled-joint-geometry-pose-scenarios':'stable-across-16-corners-plus-nominal',
    scenarioCount:17,scenariosEvaluated:17,
