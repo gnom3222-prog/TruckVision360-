@@ -299,6 +299,9 @@ test('planner worker does not expose the re-optimized route when its fixed-contr
  assert.equal(result.jointReplannedRoute.integrated,false);
  assert.equal(result.jointReplanSensitivity.nominalRouteReplay.passed,false);
  assert.equal(result.jointUncertaintyCoverage.passed,false);
+ assert.match(result.jointReplanSensitivity.note,/не была выбрана/);
+ assert.match(result.jointReplanSensitivity.note,/повторное воспроизведение .*не прошло проверку/);
+ assert.doesNotMatch(result.jointReplanSensitivity.note,/повторно интегрирована .*прошла проверку/);
  assert.notEqual(result.states[1].y,0.2,'the nominal replan must not replace the route after failed fixed replay');
 });
 
