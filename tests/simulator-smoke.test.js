@@ -2852,6 +2852,19 @@ test('parameter sensitivity exposes per-side mirror clearance and keeps missing 
  assert.match(appSource,/не считалась свободным зазором/);
 });
 
+test('parameter sensitivity exposes calibrated per-axle trailer clearance ranges',()=>{
+ const plannerSource=fs.readFileSync(path.join(__dirname,'..','articulated-planner.js'),'utf8');
+ const appSource=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
+ assert.match(plannerSource,/function attachTrailerAxleClearanceSample/);
+ assert.match(plannerSource,/function trailerAxleTireGroupCalibrationErrors/);
+ assert.match(plannerSource,/function summarizeTrailerAxleClearanceParameterSamples/);
+ assert.match(plannerSource,/trailerAxleClearanceSensitivity:trailerAxleClearanceSensitivity\(\)/);
+ assert.match(plannerSource,/segmentsWithoutIntermediateKinematicSamples/);
+ assert.match(appSource,/parameterTrailerAxleClearanceNote/);
+ assert.match(appSource,/измеренная ширина групп шин каждой оси/);
+ assert.match(appSource,/непрерывная граница неопределённости/);
+});
+
 
 test('route playback uses the same inclusive articulation stop threshold as route assessment',()=>{
  const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
