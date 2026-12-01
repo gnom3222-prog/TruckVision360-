@@ -1964,7 +1964,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const initial=states[0];
   const initialGearKnown=!!initial&&initial.gearKnown!==false&&
    (initial.gear===1||initial.gear===-1);
-  if(initial&&initial.gearKnown===true&&!initialGearKnown){
+  if(initial&&
+     (initial.gearKnown===true||
+      (initial.gearKnown!==false&&initial.gear!==undefined&&initial.gear!==null))&&
+     !initialGearKnown){
    return notEvaluated('invalid-initial-gear',0);
   }
   const initialGearChange=initialGearKnown&&states[1].gear!==initial.gear;
@@ -2299,6 +2302,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      tractorYawDirection:candidate.recommendation.tractorYawDirection,
      pathLength:candidate.score.pathLength,
      gearChanges:candidate.score.gearChanges,
+     initialGearKnown:candidate.score.initialGearKnown,
+     initialGearChange:candidate.score.initialGearChange,
      maxArticulationDegrees:candidate.score.maxArticulationDegrees,
      minimumClearanceLowerBound:candidate.score.minimumClearanceLowerBound,
      scoreComponents:candidate.score.components,
@@ -2330,6 +2335,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
    tractorYawDirection:candidate.recommendation.tractorYawDirection,
    pathLength:candidate.score.pathLength,
    gearChanges:candidate.score.gearChanges,
+     initialGearKnown:candidate.score.initialGearKnown,
+     initialGearChange:candidate.score.initialGearChange,
    maxArticulationDegrees:candidate.score.maxArticulationDegrees,
    minimumClearanceLowerBound:candidate.score.minimumClearanceLowerBound,
    scoreComponents:candidate.score.components,
