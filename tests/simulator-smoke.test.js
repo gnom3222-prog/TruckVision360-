@@ -2077,7 +2077,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v293 preserves control metadata and aligns planner resources',()=>{
+test('PWA v294 preserves control metadata and aligns planner resources',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2131,7 +2131,7 @@ test('PWA v293 preserves control metadata and aligns planner resources',()=>{
  assert.match(app,/steer:null,steerKnown:false/);
  assert.equal(app.includes('path[0]?.gear||1'),false);
  assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v293'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v294'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-26/);
  assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261130-54/);
  assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261130-21/);
