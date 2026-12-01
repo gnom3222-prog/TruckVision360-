@@ -344,3 +344,18 @@ test('a late camera stream is stopped when the page is backgrounded during the p
  assert.equal(app.video.paused,true);
  assert.match(app.elements.cameraStatus.textContent,/Запрошенный поток остановлен/);
 });
+
+
+test('a late camera stream is stopped when the user stops a pending permission request',async()=>{
+ let resolvePermission;
+ const app=makeHarness({getUserMedia:({createStream})=>new Promise(resolve=>{resolvePermission=()=>resolve(createStream());})});
+ const pendingStart=app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,1);
+ app.elements.cameraStop.fire('click');
+ resolvePermission();
+ await pendingStart;
+ assert.equal(app.trackStops,1,'the late stream must release its media track');
+ assert.equal(app.video.srcObject,null);
+ assert.equal(app.video.paused,true);
+ assert.match(app.elements.cameraStatus.textContent,/Камера выключена/);
+});
