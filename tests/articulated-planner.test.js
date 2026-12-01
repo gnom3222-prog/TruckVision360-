@@ -3655,6 +3655,25 @@ test('start-action evidence explains the nearest different action with an audita
  assert.equal(result.selectedHasLowerTotalScore,true);
 });
 
+test('start-action evidence exposes confirmed initial gear transition metadata',()=>{
+ const candidates=[
+  {label:'forward left',cost:4,initialGear:1,firstTurn:'left',firstTurnGear:1,tractorYawDirection:'left',firstTurnDistance:1,
+   initialGearKnown:true,initialGearChange:true,gearChanges:1,
+   scoreComponents:{pathLength:2.5,gearChangePenalty:0.75,articulationPenalty:0.5,clearancePenalty:0.25}},
+  {label:'reverse right',cost:5,initialGear:-1,firstTurn:'right',firstTurnGear:-1,tractorYawDirection:'left',firstTurnDistance:1,
+   initialGearKnown:false,initialGearChange:false,gearChanges:0,
+   scoreComponents:{pathLength:4.25,gearChangePenalty:0,articulationPenalty:0.5,clearancePenalty:0.25}}
+ ];
+ const result=planner.explainStartActionComparison(candidates,0);
+ assert.equal(result.ok,true,JSON.stringify(result));
+ assert.equal(result.selected.initialGearKnown,true);
+ assert.equal(result.selected.initialGearChange,true);
+ assert.equal(result.selected.gearChanges,1);
+ assert.equal(result.alternative.initialGearKnown,false);
+ assert.equal(result.alternative.initialGearChange,false);
+ assert.equal(result.alternative.gearChanges,0);
+});
+
 test('start-action evidence does not claim a side advantage without a different-action candidate',()=>{
  const candidates=[
   {label:'forward left',cost:4,initialGear:1,firstTurn:'left',firstTurnGear:1,tractorYawDirection:'left',firstTurnDistance:1,
