@@ -288,10 +288,11 @@ test('planner worker includes the extra nominal route replay in the shared state
  const {result}=runWorker({maxJointUncertaintyReplayStates:150});
  assert.equal(result.jointReplanSensitivity.status,'stable-across-sampled-joint-reoptimized-scenarios');
  assert.equal(result.jointReplannedRoute.integrated,false);
+ assert.equal(result.jointReplanSensitivity.nominalRouteReplay.status,'not-evaluated');
  assert.equal(result.jointReplanSensitivity.nominalRouteReplay.evaluated,false);
  assert.equal(result.jointUncertaintyCoverage.reason,'joint-replay-budget-exceeded');
  assert.match(result.jointReplanSensitivity.note,/оценено: нет/);
- assert.match(result.jointReplanSensitivity.note,/статус: joint-replay-budget-exceeded/);
+ assert.match(result.jointReplanSensitivity.note,/статус: not-evaluated/);
  assert.doesNotMatch(result.jointReplanSensitivity.note,/прошла проверку/);
  assert.equal(result.states[1].y,0,'the route must not be replaced when its additional replay exceeds the shared budget');
 });
@@ -300,10 +301,13 @@ test('planner worker does not expose the re-optimized route when its fixed-contr
  const {result}=runWorker({fixedReplannedRouteFails:true});
  assert.equal(result.jointReplanSensitivity.status,'stable-across-sampled-joint-reoptimized-scenarios');
  assert.equal(result.jointReplannedRoute.integrated,false);
+ assert.equal(result.jointReplannedRoute.reason,'nominal-replanned-route-fixed-replay-not-passed');
+ assert.equal(result.jointReplanSensitivity.nominalRouteReplay.status,'failed-in-sampled-joint-geometry-pose-scenarios');
  assert.equal(result.jointReplanSensitivity.nominalRouteReplay.passed,false);
+ assert.equal(result.jointUncertaintyCoverage.status,'failed-in-sampled-joint-geometry-pose-scenarios');
  assert.equal(result.jointUncertaintyCoverage.passed,false);
- assert.match(result.jointReplanSensitivity.note,/не была выбрана/);
- assert.match(result.jointReplanSensitivity.note,/повторное воспроизведение .*не прошло проверку/);
+ assert.match(result.jointReplanSensitivity.note,/Номинальная переоптимизированная траектория не выбрана/);
+ assert.match(result.jointReplanSensitivity.note,/фиксированное повторное воспроизведение по всем совместным сценариям не прошло проверку/);
  assert.doesNotMatch(result.jointReplanSensitivity.note,/повторно интегрирована .*прошла проверку/);
  assert.notEqual(result.states[1].y,0.2,'the nominal replan must not replace the route after failed fixed replay');
 });
