@@ -2022,7 +2022,7 @@ test('kingpin-to-tridem-centre distance is included in per-axle clearance sensit
  assert.equal(sensitivity.expectedSampleCount,3);
  assert.equal(sensitivity.fullyComparableSampleCount,3);
  assert.equal(sensitivity.includedInCandidateCost,false);
- assert.deepEqual(result.parameterSensitivity.suppliedBounds.kingpinAxles,{min:7.999,max:8.001,nominal:8});
+ assert.deepEqual(result.parameterSensitivity.suppliedBounds.kingpinAxles,{min:7.999,max:8.001});
  assert.equal(sensitivity.perAxle.length,3);
  assert.ok(sensitivity.perAxle.every(axle=>
   axle.status==='sampled'&&axle.sampleCount===3&&
