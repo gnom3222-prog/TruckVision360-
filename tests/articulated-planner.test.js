@@ -1982,6 +1982,56 @@ test('vehicle parameter bounds report per-axle clearances and disclose a common 
  ));
 });
 
+
+test('kingpin-to-tridem-centre distance is included in per-axle clearance sensitivity',()=>{
+ const geometryParams={
+  ...params,
+  kingpinAxlesUncertainty:0.001,
+  trailerAxleSpacing:1.3,trailerAxleSpacingUncertainty:0.02,
+  tractorFrontTrackUncertainty:0.02,
+  tractorRearTrackUncertainty:0.02,
+  trailerTrackUncertainty:0.03,
+  tractorSteeringTrackUncertainty:0.02,
+  trailerAxle1TireGroupWidth:0.72,trailerAxle2TireGroupWidth:0.72,trailerAxle3TireGroupWidth:0.72,
+  trailerAxle1TireGroupWidthUncertainty:0.02,
+  trailerAxle2TireGroupWidthUncertainty:0.02,
+  trailerAxle3TireGroupWidthUncertainty:0.02
+ };
+ const start={x:0,y:0,psi:0,psiT:0};
+ let target={...start};
+ for(let i=0;i<12;i++)target=physics.rk4(target,0.7,0.24,0.05/0.7,geometryParams);
+ const result=planner.planAlternativesWithVehicleParameterBounds({
+  start,goal:{x:target.x,y:target.y,heading:target.psi},
+  params:geometryParams,
+  obstacles:[{x:-8.575,y:2.5,w:0.2,h:0.2,zMin:0,zMax:1,zUncertainty:0.01,name:'kingpin distance sensitivity reference'}],
+  integrate,
+  alternativeMaxExpansions:1200,
+  positionTolerance:0.05,headingTolerance:0.02,
+  maxTerminalArticulation:0.5,minClearance:0.30,
+  measurementUncertainty:0,
+  obstaclePositionUncertainty:0,
+  obstacleSizeUncertainty:0,
+  vehicleFootprintUncertainty:0,
+  vehicleParameterBounds:{kingpinAxles:{min:7.999,max:8.001}}
+ });
+ assert.equal(result.ok,true,JSON.stringify(result));
+ const sensitivity=result.parameterSensitivity.trailerAxleClearanceSensitivity;
+ assert.equal(sensitivity.status,'sampled-envelope-complete',JSON.stringify(sensitivity));
+ assert.equal(sensitivity.coverage,'full-endpoint-combinations');
+ assert.equal(sensitivity.sampleCount,3);
+ assert.equal(sensitivity.expectedSampleCount,3);
+ assert.equal(sensitivity.fullyComparableSampleCount,3);
+ assert.equal(sensitivity.includedInCandidateCost,false);
+ assert.deepEqual(sensitivity.suppliedBounds.kingpinAxles,{min:7.999,max:8.001,nominal:8});
+ assert.equal(sensitivity.perAxle.length,3);
+ assert.ok(sensitivity.perAxle.every(axle=>
+  axle.status==='sampled'&&axle.sampleCount===3&&
+  Number.isFinite(axle.minimum)&&Number.isFinite(axle.maximum)&&axle.minimum<=axle.maximum
+ ));
+ assert.ok(sensitivity.perAxle.some(axle=>axle.span>1e-10),
+  'changing kingpin-to-tridem-centre distance should affect at least one sampled axle clearance');
+});
+
 test('vehicle parameter bounds accept all nineteen truck cab, mirror, tire and trailer dimensions',()=>{
  const geometryParams={
   ...params,cabOffset:2.1,cabFront:1.35,cabRear:0.9,cabWidth:2.25,
