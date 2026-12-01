@@ -3303,6 +3303,27 @@ const parameterMirrorNote=parameterMirrorSensitivity.status==='sampled-envelope-
   ' Геометрия зеркал не была настроена ни в одном сценарии физических размеров; зазоры зеркал не подтверждены.':
  parameterMirrorSensitivity.status==='no-obstacles'?
   ' В сценариях проверки зеркал не было препятствий; это не является измерением свободного пространства.':'';
+const parameterTrailerAxleSensitivity=parameterSensitivity.trailerAxleClearanceSensitivity||{};
+const parameterTrailerAxleRanges=(parameterTrailerAxleSensitivity.perAxle||[]).map(axle=>
+ axle&&['sampled','partial'].includes(axle.status)&&
+ Number.isFinite(axle.minimum)&&Number.isFinite(axle.maximum)&&
+ Number.isFinite(axle.left?.minimum)&&Number.isFinite(axle.left?.maximum)&&
+ Number.isFinite(axle.right?.minimum)&&Number.isFinite(axle.right?.maximum)?
+  'ось '+axle.axleIndex+' общий '+axle.minimum.toFixed(2)+'–'+axle.maximum.toFixed(2)+
+   ' м; слева '+axle.left.minimum.toFixed(2)+'–'+axle.left.maximum.toFixed(2)+
+   ' м; справа '+axle.right.minimum.toFixed(2)+'–'+axle.right.maximum.toFixed(2)+' м':
+  'ось '+(axle?.axleIndex??'?')+' не оценена'+
+   (axle?.reason==='conditional-on-nominal-axle-position'?' из-за отсутствующего допуска шага':'')
+).join('; ');
+const parameterTrailerAxleClearanceNote=parameterTrailerAxleSensitivity.status==='sampled-envelope-complete'?
+ ' Диапазоны нижних оценок зазора по каждой из трёх осей и отдельно слева/справа для конечных сценариев физических размеров: '+parameterTrailerAxleRanges+'. Это выборка повторно оптимизированных маршрутов, не непрерывная граница.':
+ parameterTrailerAxleSensitivity.status==='partial'?
+ ' Диапазоны зазоров трёх осей по физическим сценариям оценены частично: '+parameterTrailerAxleRanges+
+  '. Неполные колейные/шинные калибровки и сценарии с изменившимся первым действием не включались в числовые диапазоны.':
+ parameterTrailerAxleSensitivity.status==='no-obstacles'?
+ ' В сценариях параметрической проверки не было препятствий; зазоры трёх осей не измерялись и не считаются свободными.':
+ parameterTrailerAxleSensitivity.status==='not-assessed'?
+ ' Параметрические диапазоны зазоров трёх осей не оценены; требуются положительные допуски колей и измеренная ширина групп шин каждой оси. Отсутствующие данные не заменяются нулевым зазором.':'';
  const poseSensitivityNote=poseSensitivity.ok?
   ' Исходная поза повторно интегрирована для номинала и 16 угловых сочетаний X/Y и курсов тягача/полуприцепа; минимальная комбинированная нижняя оценка зазора '+(Number.isFinite(poseSensitivity.minimumClearanceLowerBound)?poseSensitivity.minimumClearanceLowerBound.toFixed(2)+' м':'не определена')+'; проверены контуры и колёса на расширенных геометрических границах. Это конечная проверка фиксированных команд, не непрерывная граница и не повторная оптимизация стороны.':
   ' Неопределённость исходной позы не оценена: задайте положительные допуски X/Y и курсов тягача/полуприцепа; до этого виртуальный автопроезд заблокирован.';
@@ -3330,7 +3351,7 @@ const parameterMirrorNote=parameterMirrorSensitivity.status==='sampled-envelope-
    '; '+articulationUpperBoundText+zeroDistanceAngleText;
   $('routeAdvice').textContent=
    'Начало манёвра: '+gearText+'; первое рулевое действие: '+firstTurnText+
-   '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+jointAdviceNote+recommendationNote+selectionEvidenceText+axleScrubEvidenceText+sensitivityNote+parameterNote+parameterAxleScrubNote+parameterMirrorNote+' Маршрут до точки ('
+   '. Сторона определяется по первому значимому управляющему углу планировщика (порог 0,08 рад), а не по одному лишь направлению на цель.'+jointAdviceNote+recommendationNote+selectionEvidenceText+axleScrubEvidenceText+sensitivityNote+parameterNote+parameterAxleScrubNote+parameterMirrorNote+parameterTrailerAxleClearanceNote+' Маршрут до точки ('
    gx.toFixed(1)+', '+gy.toFixed(1)+') м; длина '+m.length.toFixed(1)+
    ' м; '+(m.maneuverControlMetadataComplete?
     'переключений передачи: '+m.gearChanges+'; изменений руля: '+m.steeringChanges+
@@ -3386,8 +3407,8 @@ const parameterMirrorNote=parameterMirrorSensitivity.status==='sampled-envelope-
    level:m.level,
    start:startActionText,
    turn:firstTurnText,
-   reasons:m.reasons.slice(0,4).join('; ')+'. Пиковый угол сочленения '+m.maxBeta.toFixed(1)+'°. '+clearanceText+selectionEvidenceText+axleScrubEvidenceText+parameterAxleScrubNote,
-   check:confidenceText+geometryNote+parameterNote+poseRecommendationNote+jointAdviceNote+' Это учебный расчёт виртуальной модели, не гарантия безопасности.'
+   reasons:m.reasons.slice(0,4).join('; ')+'. Пиковый угол сочленения '+m.maxBeta.toFixed(1)+'°. '+clearanceText+selectionEvidenceText+axleScrubEvidenceText+parameterAxleScrubNote+parameterTrailerAxleClearanceNote,
+   check:confidenceText+geometryNote+parameterNote+parameterTrailerAxleClearanceNote+poseRecommendationNote+jointAdviceNote+' Это учебный расчёт виртуальной модели, не гарантия безопасности.'
   });
   const axleScrubSummaryText=m.axleScrubIntegratedExposureComplete===true&&
    Number.isFinite(m.maxAxleScrubSpeed)&&Array.isArray(m.axleScrubSpeedByAxle)&&
