@@ -4226,8 +4226,11 @@ test('start recommendation rejects stale numeric gear and steering marked unknow
 test('vehicle-parameter progress budget includes gate post-width and depth envelope scenarios',()=>{
  const gateGeometry={
   centerX:3.5,centerY:0,clearWidth:8,postWidth:0.25,depth:0.6,heading:Math.PI/2,
+  widthUncertainty:0.001,
   postWidthUncertainty:0.01,
-  depthUncertainty:0.02
+  depthUncertainty:0.02,
+  positionUncertainty:0.001,
+  headingUncertaintyDeg:0.001
  };
  const reportedBudgets=[];
  const result=planner.planAlternativesWithVehicleParameterBounds({
