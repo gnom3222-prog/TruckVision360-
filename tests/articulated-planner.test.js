@@ -1929,11 +1929,10 @@ test('vehicle parameter bounds include combined 3D and horizontal mirror ranges 
  ));
 });
 
-test('vehicle parameter bounds report separate three-axle clearance ranges with measured track and tire-group bounds',()=>{
+test('vehicle parameter bounds report per-axle clearances and disclose a common axle-spacing fallback',()=>{
  const geometryParams={
   ...params,
-  trailerAxleSpacing12:1.3,trailerAxleSpacing23:1.4,
-  trailerAxleSpacing12Uncertainty:0.02,trailerAxleSpacing23Uncertainty:0.02,
+  trailerAxleSpacing:1.3,trailerAxleSpacingUncertainty:0.02,
   tractorFrontTrackUncertainty:0.02,
   tractorRearTrackUncertainty:0.02,
   trailerTrackUncertainty:0.03,
@@ -1958,7 +1957,7 @@ test('vehicle parameter bounds report separate three-axle clearance ranges with 
   obstaclePositionUncertainty:0,
   obstacleSizeUncertainty:0,
   vehicleFootprintUncertainty:0,
-  vehicleParameterBounds:{trailerAxleSpacing12:{min:1.299,max:1.301}}
+  vehicleParameterBounds:{trailerAxleSpacing:{min:1.299,max:1.301}}
  });
  assert.equal(result.ok,true,JSON.stringify(result));
  const sensitivity=result.parameterSensitivity.trailerAxleClearanceSensitivity;
@@ -1968,6 +1967,9 @@ test('vehicle parameter bounds report separate three-axle clearance ranges with 
  assert.equal(sensitivity.fullyComparableSampleCount,4);
  assert.equal(sensitivity.includedInCandidateCost,false);
  assert.equal(sensitivity.perAxle.length,3);
+ assert.ok(sensitivity.perAxle[0].axleSpacingUncertaintySources.includes('common-fallback'));
+ assert.ok(sensitivity.perAxle[2].axleSpacingUncertaintySources.includes('common-fallback'));
+ assert.ok(sensitivity.perAxle[1].axleSpacingUncertaintySources.includes('equivalent-center'));
  assert.ok(sensitivity.perAxle.every(axle=>
   axle.status==='sampled'&&Number.isFinite(axle.minimum)&&Number.isFinite(axle.maximum)&&
   axle.minimum<=axle.maximum&&
