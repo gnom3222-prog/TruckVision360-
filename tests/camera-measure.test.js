@@ -199,13 +199,15 @@ test('gate registration preserves three-frame camera provenance without storing 
  assert.equal(Object.prototype.hasOwnProperty.call(camera,'deviceId'),false);
  assert.equal(Object.prototype.hasOwnProperty.call(camera,'deviceLabel'),false);
  assert.equal(provenance.samples.length,3);
+ assert.equal(provenance.reference.referenceWidth,0.297);
+ assert.equal(provenance.reference.referenceHeight,0.210);
+ assert.equal(provenance.reference.sigmaPixels,2);
+ assert.equal(provenance.reference.sigmaReference,0.002);
  for(const sample of provenance.samples){
-  assert.equal(sample.referenceWidth,0.297);
-  assert.equal(sample.referenceHeight,0.210);
-  assert.equal(sample.sigmaPixels,2);
-  assert.equal(sample.sigmaReference,0.002);
   assert.equal(sample.frameWidth,640);
   assert.equal(sample.frameHeight,480);
+  assert.equal(sample.sigmaWidth,0.01);
+  assert.equal(sample.sigmaHeight,0.02);
   assert.equal(sample.coplanarityConfirmed,true);
   assert.equal(sample.independentMeasurementConfirmed,true);
  }
