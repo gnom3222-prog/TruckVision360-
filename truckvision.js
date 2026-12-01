@@ -2016,7 +2016,7 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   wheelClearance.axleSpacingFallbacks:[];
  if(routeAxleSpacingFallbacks.length){
   reasons.push('для шагов '+routeAxleSpacingFallbacks.map(item=>item.spacing).join(' и ')+
-   ' используется общий резервный trailerAxleSpacing; индивидуальные расстояния не введены, поэтому равенство соответствующих шагов является допущением, а не подтверждённой геометрией полуприцепа');
+   ' используется общий резервный trailerAxleSpacing; индивидуальные значения для указанных шагов не введены, поэтому равенство каждого из них общему резервному параметру является допущением, а не подтверждённой геометрией полуприцепа');
  }
  if(Array.isArray(cfg.auxiliaryEnvelopes)&&cfg.auxiliaryEnvelopes.length){
   reasons.push('дополнительные измеренные оболочки осевых узлов: '+cfg.auxiliaryEnvelopes.length+'; их размеры и опорные точки заданы вручную');
@@ -2227,7 +2227,7 @@ function wheelClearanceSummaryText(metrics){
   ' ВНИМАНИЕ: шаги '+axleSpacingFallbacks.map(item=>item.spacing).join(' и ')+
   ' рассчитаны через общий резервный trailerAxleSpacing; отдельные значения '+ 
   axleSpacingFallbacks.map(item=>item.spacing).join(' и ')+
-  ' не введены. Это допущение о равных шагах, а не индивидуальные измерения. Проверьте оба расстояния отдельно.':'';
+  ' не введены. Для указанных участков используется допущение об общем шаге, а не индивидуальные измерения. Проверьте именно указанные расстояния отдельно.':'';
  const axleSpacingReference=!wheelClearance?'':(wheelClearance.axleSpacingUncertaintyStatus==='complete'?
   (wheelClearance.axleSpacingGeometryStatus==='common-spacing-fallback-assumption'?
    ' Границы неопределённости общего шага учтены, но положение одной или обеих крайних осей основано на допущении общего шага; остальные неопределённости модели остаются отдельными.':
