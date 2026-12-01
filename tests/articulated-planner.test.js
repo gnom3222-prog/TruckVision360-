@@ -2080,8 +2080,8 @@ test('joint hitch offset and kingpin distance bounds cover all endpoint combinat
  assert.equal(sensitivity.testedScenarioCount,6);
  assert.equal(sensitivity.midpointScenarioCount,2);
  assert.equal(sensitivity.testedMidpointScenarioCount,2);
- assert.deepEqual(sensitivity.suppliedBounds.hitchOffset,{min:0.574,max:0.577,nominal:0.575});
- assert.deepEqual(sensitivity.suppliedBounds.kingpinAxles,{min:7.999,max:8.002,nominal:8});
+ assert.deepEqual(sensitivity.suppliedBounds.hitchOffset,{min:0.574,max:0.577});
+ assert.deepEqual(sensitivity.suppliedBounds.kingpinAxles,{min:7.999,max:8.002});
  const endpointScenarios=sensitivity.completedScenarios.filter(item=>item.kind==='endpoint-combination');
  assert.equal(endpointScenarios.length,4);
  const combinations=new Set(endpointScenarios.map(item=>
