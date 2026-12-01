@@ -2805,6 +2805,7 @@ test('route control metadata withholds steering complexity when steer is absent,
 test('route clearance advice discloses common tridem axle-spacing fallback assumptions',()=>{
  const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  assert.match(source,/common-spacing-fallback-assumption/);
- assert.match(source,/допущение о равных шагах/);
- assert.match(source,/индивидуальные расстояния не введены/);
+ assert.match(source,/допущение об общем шаге/);
+ assert.match(source,/индивидуальные значения для указанных шагов не введены/);
+ assert.match(source,/Проверьте именно указанные расстояния отдельно/);
 });
