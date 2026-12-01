@@ -2828,6 +2828,7 @@ test('PWA v301 exposes separate combined 3D and horizontal mirror trajectory cle
  assert.match(plannerSource,/mirrorClearanceMethod/);
  assert.match(appSource,/function mirrorClearanceSummaryText/);
  assert.match(appSource,/комбинированной дистанции/);
+ assert.match(appSource,/нижняя граница не подтверждает положительный зазор/);
  assert.match(index,/articulated-planner\.js\?v=20261201-07/);
  assert.match(index,/truckvision\.js\?v=20261201-08/);
  assert.match(worker,/articulated-planner\.js\?v=20261201-07/);
