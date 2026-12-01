@@ -1948,7 +1948,7 @@ test('vehicle parameter bounds report per-axle clearances and disclose a common 
  const result=planner.planAlternativesWithVehicleParameterBounds({
   start,goal:{x:target.x,y:target.y,heading:target.psi},
   params:geometryParams,
-  obstacles:[{x:25,y:15,w:0.2,h:0.2,name:'axle clearance sensitivity reference'}],
+  obstacles:[{x:25,y:15,w:0.2,h:0.2,zMin:0,zMax:1,zUncertainty:0.01,name:'axle clearance sensitivity reference'}],
   integrate,
   alternativeMaxExpansions:1200,
   positionTolerance:0.05,headingTolerance:0.02,
@@ -1966,6 +1966,8 @@ test('vehicle parameter bounds report per-axle clearances and disclose a common 
  assert.equal(sensitivity.expectedSampleCount,4);
  assert.equal(sensitivity.fullyComparableSampleCount,4);
  assert.equal(sensitivity.includedInCandidateCost,false);
+ assert.equal(sensitivity.verticalUnverifiedScenarioCount,4);
+ assert.ok(sensitivity.roadSurfaceStatuses.includes('road-surface-unverified-horizontal-only'));
  assert.equal(sensitivity.perAxle.length,3);
  assert.ok(sensitivity.perAxle[0].axleSpacingUncertaintySources.includes('common-fallback'));
  assert.ok(sensitivity.perAxle[2].axleSpacingUncertaintySources.includes('common-fallback'));
