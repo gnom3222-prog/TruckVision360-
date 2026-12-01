@@ -4222,3 +4222,32 @@ test('start recommendation rejects stale numeric gear and steering marked unknow
  assert.equal(valid.initialGear,1);
  assert.equal(valid.firstTurn,'left');
 });
+
+test('vehicle-parameter progress budget includes gate post-width and depth envelope scenarios',()=>{
+ const gateGeometry={
+  centerX:3.5,centerY:0,clearWidth:8,postWidth:0.25,depth:0.6,heading:Math.PI/2,
+  widthUncertainty:0.001,
+  postWidthUncertainty:0.01,
+  depthUncertainty:0.02,
+  positionUncertainty:0.001,
+  headingUncertaintyDeg:0.001
+ };
+ const reportedBudgets=[];
+ const result=planner.planAlternativesWithVehicleParameterBounds({
+  start:{x:0,y:0,psi:0,psiT:0},goal:{x:7,y:0},
+  params,obstacles:planner.createGateObstacles(gateGeometry),integrate,
+  gateGeometry,
+  alternativeMaxExpansions:1,
+  positionTolerance:0.9,
+  maxTerminalArticulation:12*Math.PI/180,
+  minClearance:0.3,
+  measurementUncertainty:0,
+  obstaclePositionUncertainty:0,
+  obstacleSizeUncertainty:0,
+  vehicleFootprintUncertainty:0,
+  vehicleParameterBounds:{wheelbase:{min:3.79,max:3.81}},
+  onProgress:progress=>reportedBudgets.push(progress.maxExpansions)
+ });
+ assert.ok(reportedBudgets.length>0,JSON.stringify(result));
+ assert.ok(reportedBudgets.every(value=>value===30),JSON.stringify({reportedBudgets,result}));
+});
