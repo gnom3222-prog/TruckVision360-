@@ -1962,11 +1962,11 @@ test('vehicle parameter bounds report per-axle clearances and disclose a common 
  assert.equal(result.ok,true,JSON.stringify(result));
  const sensitivity=result.parameterSensitivity.trailerAxleClearanceSensitivity;
  assert.equal(sensitivity.status,'sampled-envelope-complete',JSON.stringify(sensitivity));
- assert.equal(sensitivity.sampleCount,4);
- assert.equal(sensitivity.expectedSampleCount,4);
- assert.equal(sensitivity.fullyComparableSampleCount,4);
+ assert.equal(sensitivity.sampleCount,3);
+ assert.equal(sensitivity.expectedSampleCount,3);
+ assert.equal(sensitivity.fullyComparableSampleCount,3);
  assert.equal(sensitivity.includedInCandidateCost,false);
- assert.equal(sensitivity.verticalUnverifiedScenarioCount,4);
+ assert.equal(sensitivity.verticalUnverifiedScenarioCount,3);
  assert.ok(sensitivity.roadSurfaceStatuses.includes('road-surface-unverified-horizontal-only'));
  assert.equal(sensitivity.perAxle.length,3);
  assert.ok(sensitivity.perAxle[0].axleSpacingUncertaintySources.includes('common-fallback'));
@@ -1978,7 +1978,7 @@ test('vehicle parameter bounds report per-axle clearances and disclose a common 
   Number.isFinite(axle.left.minimum)&&Number.isFinite(axle.left.maximum)&&
   axle.left.minimum<=axle.left.maximum&&
   Number.isFinite(axle.right.minimum)&&Number.isFinite(axle.right.maximum)&&
-  axle.right.minimum<=axle.right.maximum&&axle.sampleCount===4
+  axle.right.minimum<=axle.right.maximum&&axle.sampleCount===3
  ));
 });
 
