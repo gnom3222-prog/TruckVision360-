@@ -88,7 +88,8 @@ function makeHarness(options={}){
  },
  registerGateOnMap(){return {centerX:12,centerY:0,headingDeg:90,clearWidth:4,clearHeight:2,widthUncertaintyBound:0.02,heightUncertaintyBound:0.04,openingStart:{x:12,y:-2},openingEnd:{x:12,y:2}};}
  };
- const window={TruckVisionCameraGeometry:geometry,TruckVisionApplyGateRegistration(){registrationCalls++;return true;},TruckVisionAddCameraObstacle(...args){obstacleCalls++;obstacleArguments.push(args);return true;},addEventListener(){}};
+ const windowListeners={};
+ const window={TruckVisionCameraGeometry:geometry,TruckVisionApplyGateRegistration(){registrationCalls++;return true;},TruckVisionAddCameraObstacle(...args){obstacleCalls++;obstacleArguments.push(args);return true;},addEventListener(type,fn){(windowListeners[type]||(windowListeners[type]=[])).push(fn);}};
  const documentListeners={};
  const document={visibilityState:'visible',getElementById(id){return elements[id]||null;},addEventListener(type,fn){(documentListeners[type]||(documentListeners[type]=[])).push(fn);}};
  const navigator={mediaDevices:{getSupportedConstraints(){return options.facingModeSupported===false?{}:{facingMode:true};},async getUserMedia(constraints){
@@ -107,7 +108,7 @@ function makeHarness(options={}){
  const tapQuad=()=>{
   for(const [clientX,clientY] of [[10,10],[630,10],[630,470],[10,470]])canvas.fire('pointerdown',{clientX,clientY});
  };
- return {elements,video,tapQuad,tracks,obstacleArguments,setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get requestedConstraints(){return requestedConstraints;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;}};
+ return {elements,video,tapQuad,tracks,obstacleArguments,setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get requestedConstraints(){return requestedConstraints;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;},fireWindow(type){for(const fn of windowListeners[type]||[])fn();}};
 }
 
 test('camera permission is requested only after an explicit user action and targets the rear camera',async()=>{
@@ -304,4 +305,82 @@ test('a muted video track invalidates the frozen frame and requires recalibratio
  assert.match(app.elements.cameraStatus.textContent,/Прежняя калибровка недействительна/i);
  app.elements.cameraMeasureGate.fire('click');
  assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/i);
+});
+
+
+test('camera start is ignored while the first permission request is still pending',async()=>{
+ let resolvePermission;
+ const app=makeHarness({getUserMedia:({createStream})=>new Promise(resolve=>{resolvePermission=()=>resolve(createStream());})});
+ const firstStart=app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,1);
+ const duplicateStart=app.elements.cameraStart.fire('click');
+ await duplicateStart;
+ assert.equal(app.permissionCalls,1,'a second tap must not open another permission request');
+ resolvePermission();
+ await firstStart;
+ assert.equal(app.video.paused,false);
+ assert.equal(app.video.srcObject!==null,true);
+ assert.equal(app.trackStops,0);
+});
+
+test('camera permission is not requested while the page is already hidden',async()=>{
+ const app=makeHarness();
+ app.setVisibility('hidden');
+ await app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,0);
+ assert.equal(app.video.srcObject,null);
+ assert.match(app.elements.cameraStatus.textContent,/Страница находится в фоне/);
+});
+
+test('a late camera stream is stopped when the page is backgrounded during the permission request',async()=>{
+ let resolvePermission;
+ const app=makeHarness({getUserMedia:({createStream})=>new Promise(resolve=>{resolvePermission=()=>resolve(createStream());})});
+ const pendingStart=app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,1);
+ app.setVisibility('hidden');
+ resolvePermission();
+ await pendingStart;
+ assert.equal(app.trackStops,1,'the late stream must release its media track');
+ assert.equal(app.video.srcObject,null);
+ assert.equal(app.video.paused,true);
+ assert.match(app.elements.cameraStatus.textContent,/Запрошенный поток остановлен/);
+});
+
+
+test('a late camera stream is stopped when the user stops a pending permission request',async()=>{
+ let resolvePermission;
+ const app=makeHarness({getUserMedia:({createStream})=>new Promise(resolve=>{resolvePermission=()=>resolve(createStream());})});
+ const pendingStart=app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,1);
+ app.elements.cameraStop.fire('click');
+ resolvePermission();
+ await pendingStart;
+ assert.equal(app.trackStops,1,'the late stream must release its media track');
+ assert.equal(app.video.srcObject,null);
+ assert.equal(app.video.paused,true);
+ assert.match(app.elements.cameraStatus.textContent,/Камера выключена/);
+});
+
+
+test('pagehide releases an active camera stream and invalidates its calibration',async()=>{
+ const app=makeHarness();
+ await app.elements.cameraStart.fire('click');
+ app.elements.cameraCalibrate.fire('click');
+ app.tapQuad();
+ app.fireWindow('pagehide');
+ assert.equal(app.video.paused,true);
+ assert.equal(app.video.srcObject,null);
+ assert.equal(app.trackStops,1);
+ assert.match(app.elements.cameraStatus.textContent,/Камера выключена/);
+ app.elements.cameraMeasureGate.fire('click');
+ assert.match(app.elements.cameraStatus.textContent,/Сначала включите камеру/);
+});
+
+
+test('camera permission is not requested outside a secure context',async()=>{
+ const app=makeHarness({isSecureContext:false});
+ await app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,0);
+ assert.equal(app.video.srcObject,null);
+ assert.match(app.elements.cameraStatus.textContent,/HTTPS/);
 });
