@@ -2814,18 +2814,21 @@ test('route clearance advice discloses common tridem axle-spacing fallback assum
 });
 
 
-test('PWA v300 exposes separate left and right mirror trajectory clearances',()=>{
+test('PWA v301 exposes separate combined 3D and horizontal mirror trajectory clearance',()=>{
  const plannerSource=fs.readFileSync(path.join(__dirname,'..','articulated-planner.js'),'utf8');
  const appSource=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ const worker=fs.readFileSync(path.join(__dirname,'..','planner-worker.js'),'utf8');
  const serviceWorker=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');
- assert.match(plannerSource,/mirrorClearanceStatus/);
- assert.match(plannerSource,/perMirror/);
+ assert.match(plannerSource,/minimumClearanceLowerBound:Infinity/);
+ assert.match(plannerSource,/segment-3d-distance-lower-bound/);
+ assert.match(plannerSource,/mirrorClearanceMethod/);
  assert.match(appSource,/function mirrorClearanceSummaryText/);
- assert.match(appSource,/Зазоры левого и правого зеркал/);
- assert.match(index,/articulated-planner\.js\?v=20261201-06/);
- assert.match(index,/truckvision\.js\?v=20261201-07/);
- assert.match(serviceWorker,/truckvision360-v300/);
+ assert.match(appSource,/комбинированной дистанции/);
+ assert.match(index,/articulated-planner\.js\?v=20261201-07/);
+ assert.match(index,/truckvision\.js\?v=20261201-08/);
+ assert.match(worker,/articulated-planner\.js\?v=20261201-07/);
+ assert.match(serviceWorker,/truckvision360-v301/);
 });
 
 
