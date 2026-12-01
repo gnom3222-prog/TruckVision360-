@@ -375,3 +375,12 @@ test('pagehide releases an active camera stream and invalidates its calibration'
  app.elements.cameraMeasureGate.fire('click');
  assert.match(app.elements.cameraStatus.textContent,/Сначала включите камеру/);
 });
+
+
+test('camera permission is not requested outside a secure context',async()=>{
+ const app=makeHarness({isSecureContext:false});
+ await app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,0);
+ assert.equal(app.video.srcObject,null);
+ assert.match(app.elements.cameraStatus.textContent,/HTTPS/);
+});
