@@ -305,3 +305,42 @@ test('a muted video track invalidates the frozen frame and requires recalibratio
  app.elements.cameraMeasureGate.fire('click');
  assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/i);
 });
+
+
+test('camera start is ignored while the first permission request is still pending',async()=>{
+ let resolvePermission;
+ const app=makeHarness({getUserMedia:({createStream})=>new Promise(resolve=>{resolvePermission=()=>resolve(createStream());})});
+ const firstStart=app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,1);
+ const duplicateStart=app.elements.cameraStart.fire('click');
+ assert.equal(duplicateStart,undefined);
+ assert.equal(app.permissionCalls,1,'a second tap must not open another permission request');
+ resolvePermission();
+ await firstStart;
+ assert.equal(app.video.paused,false);
+ assert.equal(app.video.srcObject!==null,true);
+ assert.equal(app.trackStops,0);
+});
+
+test('camera permission is not requested while the page is already hidden',async()=>{
+ const app=makeHarness();
+ app.setVisibility('hidden');
+ await app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,0);
+ assert.equal(app.video.srcObject,null);
+ assert.match(app.elements.cameraStatus.textContent,/Страница находится в фоне/);
+});
+
+test('a late camera stream is stopped when the page is backgrounded during the permission request',async()=>{
+ let resolvePermission;
+ const app=makeHarness({getUserMedia:({createStream})=>new Promise(resolve=>{resolvePermission=()=>resolve(createStream());})});
+ const pendingStart=app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,1);
+ app.setVisibility('hidden');
+ resolvePermission();
+ await pendingStart;
+ assert.equal(app.trackStops,1,'the late stream must release its media track');
+ assert.equal(app.video.srcObject,null);
+ assert.equal(app.video.paused,true);
+ assert.match(app.elements.cameraStatus.textContent,/Запрошенный поток остановлен/);
+});
