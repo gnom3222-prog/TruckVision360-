@@ -4334,9 +4334,9 @@ test('trajectory clearance reports separate left and right mirror lower bounds',
  assert.equal(right.name,'правое зеркало');
  assert.equal(left.limitingDetail.obstacleAtReference,'left mirror post');
  assert.equal(right.limitingDetail.obstacleAtReference,'right mirror post');
- assert.ok(left.minimumClearanceLowerBound<right.minimumClearanceLowerBound);
- assert.ok(left.minimumClearanceLowerBound<=left.minimumSampledClearance);
- assert.ok(right.minimumClearanceLowerBound<=right.minimumSampledClearance);
+ assert.ok(left.minimumHorizontalClearanceLowerBound<right.minimumHorizontalClearanceLowerBound);
+ assert.ok(left.minimumHorizontalClearanceLowerBound<=left.minimumSampledHorizontalClearance);
+ assert.ok(right.minimumHorizontalClearanceLowerBound<=right.minimumSampledHorizontalClearance);
  assert.equal(left.horizontalMotionStatus,'not-assessed');
  assert.equal(right.horizontalMotionStatus,'not-assessed');
  assert.equal(result.parts[1].minimumSampledDetail.component,'левое зеркало');
@@ -4347,7 +4347,7 @@ test('mirror trajectory clearance is explicitly not configured when mirror dimen
  const result=planner.analyzeTrajectoryClearance([state],[{x:3,y:1.7,w:0.2,h:0.2}],{...params,mirrorOutboard:0});
  assert.equal(result.mirrorClearanceStatus,'not-configured');
  assert.ok(result.mirrorClearances.every(item=>item.status==='not-configured'));
- assert.ok(result.mirrorClearances.every(item=>item.minimumClearanceLowerBound===Infinity));
+ assert.ok(result.mirrorClearances.every(item=>item.minimumHorizontalClearanceLowerBound===Infinity));
 });
 
 test('configured mirror trajectory clearance distinguishes an empty obstacle set',()=>{
@@ -4356,5 +4356,5 @@ test('configured mirror trajectory clearance distinguishes an empty obstacle set
  const result=planner.analyzeTrajectoryClearance([state],[],p);
  assert.equal(result.mirrorClearanceStatus,'no-obstacles');
  assert.ok(result.mirrorClearances.every(item=>item.status==='no-obstacles'));
- assert.ok(result.mirrorClearances.every(item=>item.minimumClearanceLowerBound===Infinity));
+ assert.ok(result.mirrorClearances.every(item=>item.minimumHorizontalClearanceLowerBound===Infinity));
 });
