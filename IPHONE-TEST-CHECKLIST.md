@@ -1626,3 +1626,15 @@ Acceptance boundary: this is validation of planner inputs and PWA resource consi
 
 
 - Если препятствие имеет высоту, но дорожный datum не откалиброван, интерфейс должен явно предупреждать о непроверенном вертикальном разделении и не использовать высоту как преимущество.
+
+## Gate camera measurement provenance — regression coverage
+
+- [ ] After three separately frozen gate frames, verify that map registration carries schema version 3 provenance and exactly three samples with increasing frame IDs, video times and capture timestamps.
+- [ ] Verify each sample retains the reference dimensions, pixel/reference uncertainty inputs, frame dimensions, coplanarity confirmation and operator independent-measurement confirmation.
+- [ ] Verify the camera record says that rear-facing mode was requested/reported, while lens module, optical zoom, intrinsics, distortion correction and rolling-shutter correction remain explicitly unverified/not applied.
+- [ ] Verify no image bytes, device ID or device label are stored in the provenance record; a boolean indicating that a browser label was present is not a device identifier.
+- [ ] Verify gate center, heading, jamb geometry and their uncertainty bounds remain marked as manually entered, not camera-derived.
+- [ ] After registration, change one gate setting (center, heading, width, jamb or lintel geometry) and verify the provenance is shown as historical/stale and the route is invalidated; do not treat old metadata as describing the edited gate.
+- [ ] Treat the independent tape/laser cross-check and coplanarity confirmations as operator assertions, not computer-vision verification.
+
+The automated regression test exercises a mocked browser stream and the provenance hand-off. It does not validate physical iPhone/Safari camera selection, optical calibration, measurement accuracy or a real gate. Complete the manual checks on the target iPhone and independently measure the opening before any closed-course vehicle test.
