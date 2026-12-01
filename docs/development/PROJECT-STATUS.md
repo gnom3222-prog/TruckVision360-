@@ -562,3 +562,10 @@ PR #108 объединён в `main` коммитом `18568f15b1ee7127a5530105d
 Добавлены три регрессионных теста в `tests/articulated-planner.test.js` и smoke-проверка PWA v298. Обновлены index, приложение, Planner Worker и Service Worker до согласованных версий `20261201-05` / `truckvision360-v298`. `voice.js` и `camera-measure.js` не изменялись. На момент записи PR открыт; требуется успешный полный CI и Pages Preview для окончательного SHA до объединения.
 
 Ограничения: отдельные зеркальные оценки используют статические/заданные горизонтальные оболочки и общую границу перемещения кабины/зеркал. Вертикальное разделение оценивается по выборочным позам, а не непрерывно; податливость кронштейна не моделируется, если соответствующие границы не заданы. Фактические размеры зеркал и их деформация должны быть измерены. Реальные испытания iPhone Safari и закрытого автополигона не выполнены.
+
+
+## PWA v299 — mirror-clearance parameter sensitivity (PR pending)
+
+The latest main commit before this work is 83d30a29e219e289b5f9a6b532d99859cc749a91 (PR #109 merged after TruckVision checks #1540 and Vehicle physics #1948 both passed). The new branch feat-mirror-clearance-parameter-sensitivity-v299 adds per-side mirror-clearance summaries to each completed vehicle-parameter scenario. Only scenarios with configured mirror geometry, both side results, and the same first action as nominal contribute to numeric ranges. Missing geometry, empty obstacle sets, incomplete results, and changed actions remain non-comparable rather than being replaced with zero.
+
+PWA assets are being aligned to 20261201-06 / truckvision360-v299. voice.js and camera-measure.js remain unchanged. The new branch still requires full GitHub Actions and Preview validation; do not merge until both full CI workflows pass. This parameter-scenario summary is finite-sample diagnostics, not a continuous uncertainty proof or a physical mirror-bracket model. Real Volvo FH dimensions and iPhone Safari/closed-course tests remain outstanding.
