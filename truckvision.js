@@ -2205,9 +2205,40 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
 }
 
 
+function mirrorClearanceSummaryText(metrics){
+ const trajectory=metrics?.trajectoryClearance||null;
+ if(!trajectory)return '';
+ const status=trajectory.mirrorClearanceStatus;
+ if(status==='not-configured')return '';
+ if(status==='no-obstacles'){
+  return ' Зазоры левого и правого зеркал не оценивались: в наборе нет препятствий.';
+ }
+ const items=Array.isArray(trajectory.mirrorClearances)?trajectory.mirrorClearances:[];
+ if(status!=='computed'||items.length!==2){
+  return ' ВНИМАНИЕ: раздельная проверка левого и правого зеркал неполная; не считайте её подтверждённой.';
+ }
+ const format=item=>{
+  const value=Number.isFinite(item.minimumClearanceLowerBound)?
+   item.minimumClearanceLowerBound.toFixed(2)+' м':
+   item.minimumClearanceLowerBound===Infinity?'нет горизонтально ограничивающего препятствия':'не оценено';
+  const detail=item.limitingDetail||item.minimumSampledDetail||{};
+  const obstacle=detail.obstacleAtReference||detail.obstacle||null;
+  const motion=item.horizontalMotionStatus==='not-assessed'?'подвижность зеркала не оценена':
+   item.horizontalMotionStatus==='partial-mirror-motion-only'?'учтено только движение кронштейна зеркала':
+   item.horizontalMotionStatus==='partial-cab-motion-only'?'учтено только движение кабины':
+   item.horizontalMotionStatus==='bounded-composed-cab-and-mirror-motion-envelope'?'учтены заданные границы движения кабины и зеркала':
+   'модель движения: '+(item.horizontalMotionStatus||'неизвестна');
+  return item.name+' — '+value+(obstacle?' у препятствия «'+obstacle+'»':'')+'; '+motion;
+ };
+ return ' Зазоры левого и правого зеркал (нижняя горизонтальная оценка): '+
+  items.map(format).join('; ')+
+  '. Вертикальное разделение проверяется по заданным профилям в выборочных позах, а не как непрерывная вертикальная граница.';
+}
+
 function wheelClearanceSummaryText(metrics){
+ const mirrorSummary=mirrorClearanceSummaryText(metrics);
  if(metrics?.wheelClearanceError){
-  return 'Проверка отдельных колёс не подтверждена: '+metrics.wheelClearanceError;
+  return 'Проверка отдельных колёс не подтверждена: '+metrics.wheelClearanceError+mirrorSummary;
  }
  const wheelClearance=metrics?.wheelClearance||null;
  const adaptive=wheelClearance?
@@ -2292,7 +2323,7 @@ function wheelClearanceSummaryText(metrics){
   ).join('; ')+'.':'';
  const wheel=metrics?.limitingWheelClearance;
  if(!wheel||!Number.isFinite(wheel.minimumClearanceLowerBound)){
-  return 'Индивидуальный зазор колёс не определён.'+perAxle+perWheel+adaptive+cap+incomplete+axleSpacingReference+controlTransitions+surfaceReference;
+  return 'Индивидуальный зазор колёс не определён.'+perAxle+perWheel+adaptive+cap+incomplete+axleSpacingReference+controlTransitions+surfaceReference+mirrorSummary;
  }
  const detail=wheel.limitingDetail||{};
  const obstacle=detail.obstacleAtReference||detail.obstacle||'не выделено';
@@ -2303,7 +2334,7 @@ function wheelClearanceSummaryText(metrics){
    ' в позе около '+Number(detail.distanceAlongRoute).toFixed(1)+' м пути':'';
  return 'Ограничивающее колесо: '+wheel.name+'; нижняя оценка по описанной оболочке '+
   wheel.minimumClearanceLowerBound.toFixed(2)+' м; препятствие «'+obstacle+'»'+location+
-  ' (консервативная геометрическая оценка в пределах заданных параметров).'+perAxle+perWheel+adaptive+cap+incomplete+axleSpacingReference+controlTransitions+surfaceReference;
+  ' (консервативная геометрическая оценка в пределах заданных параметров).'+perAxle+perWheel+adaptive+cap+incomplete+axleSpacingReference+controlTransitions+surfaceReference+mirrorSummary;
 }
 
 function wheelTrackSummaryText(metrics){
