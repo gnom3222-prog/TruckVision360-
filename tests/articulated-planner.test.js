@@ -4427,10 +4427,10 @@ test('mirror checker selects the closest combined 3D obstacle independently from
 
 test('mirror trajectory reports a segment lower bound for combined 3D distance and keeps horizontal clearance separate',()=>{
  const {p,q,obstacles}=makeVerticalMirrorClearanceFixture();
- const start={...q,gear:1,steer:0,stepDistance:0};
+ const start={...q,gear:1,steer:0.2,stepDistance:0};
  const finish={
-  ...physics.rk4(start,0.7,0,0.05/0.7,p),
-  gear:1,steer:0,stepDistance:0.05
+  ...physics.rk4(start,0.7,start.steer,0.05/0.7,p),
+  gear:1,steer:start.steer,stepDistance:0.05
  };
  const result=planner.analyzeTrajectoryClearance([start,finish],obstacles,p);
  const left=result.mirrorClearances.find(item=>item.sideKey==='left');
@@ -4440,7 +4440,7 @@ test('mirror trajectory reports a segment lower bound for combined 3D distance a
  assert.equal(left.limitingClearanceDetail.kind,'segment-3d-distance-lower-bound');
  assert.equal(left.limitingClearanceDetail.distanceObstacleAtReference,'same-height post');
  assert.equal(left.limitingClearanceDetail.verticalStatus,'vertical-overlap');
- const expectedRate=planner.sweptDisplacementRatesPerMeter(0,p,start,0.05).cab;
+ const expectedRate=planner.sweptDisplacementRatesPerMeter(start.steer,p,start,0.05).cab;
  assert.ok(Math.abs(left.limitingClearanceDetail.displacementRate-expectedRate)<1e-12);
  assert.ok(left.minimumHorizontalClearanceLowerBound<=left.minimumSampledHorizontalClearance);
 });
