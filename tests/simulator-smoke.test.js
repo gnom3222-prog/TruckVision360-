@@ -2861,7 +2861,9 @@ test('parameter sensitivity exposes calibrated per-axle trailer clearance ranges
  assert.match(plannerSource,/trailerAxleClearanceSensitivity:trailerAxleClearanceSensitivity\(\)/);
  assert.match(plannerSource,/segmentsWithoutIntermediateKinematicSamples/);
  assert.match(plannerSource,/axleSpacingUncertaintySources/);
+ assert.match(plannerSource,/verticalUnverifiedScenarioCount/);
  assert.match(appSource,/parameterTrailerAxleClearanceNote/);
+ assert.match(appSource,/Вертикальное разделение не подтверждено/);
  assert.match(appSource,/общий резервный параметр; это допущение/);
  assert.match(appSource,/измеренная ширина групп шин каждой оси/);
  assert.match(appSource,/непрерывная граница неопределённости/);
