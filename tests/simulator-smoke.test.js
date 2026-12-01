@@ -2068,6 +2068,55 @@ test('maneuver advice exposes spacing-bounded axle scrub intervals as a diagnost
  assert.match(source,/не фактическое скольжение шин/);
 });
 
+test('simulator blocks the nominal route when stable first-action re-planning fails its fixed replay',async()=>{
+ const workerResult=perPartClearanceWorkerResult();
+ const candidate=workerResult.candidateRoutes[0];
+ const action=candidate.recommendation;
+ const pose=verifiedPoseSensitivityForTests();
+ const failedReplay={
+  status:'failed-in-sampled-joint-geometry-pose-scenarios',
+  evaluated:true,passed:false,minimumClearanceLowerBound:0.12,
+  completedCrossProductScenarioCount:85,plannedCrossProductScenarioCount:85,
+  note:'Синтетический тест: фиксированный replay не прошёл в одном совместном сценарии.'
+ };
+ workerResult.ok=true;
+ delete workerResult.reason;
+ workerResult.states=candidate.states;
+ workerResult.recommendation=action;
+ workerResult.recommendationComparison={ok:true,status:'preferred',recommendation:action,ambiguousFields:[]};
+ workerResult.recommendationPoseSensitivity={ok:true,status:'stable',stable:true,recommendation:action};
+ workerResult.initialPoseSensitivity=pose;
+ workerResult.jointUncertaintyCoverage=failedReplay;
+ workerResult.jointRecommendationSensitivity={
+  ok:true,status:'stable-across-sampled-joint-geometry-pose-recommendations',
+  stable:true,recommendation:action,changedScenarios:[],ambiguousScenarios:[],
+  note:'Синтетический тест: первое действие одинаково в конечных сценариях.'
+ };
+ workerResult.jointReplanSensitivity={
+  ok:true,status:'stable-across-sampled-joint-reoptimized-scenarios',
+  stable:true,recommendation:action,
+  note:'Синтетический тест: первое действие устойчиво, но номинальный фиксированный replay не прошёл.'
+ };
+ workerResult.candidateRoutes=[{
+  ...candidate,initialPoseSensitivity:pose,jointUncertaintyCoverage:failedReplay
+ }];
+ const simulator=bootSimulator({workerResult});
+ const {elements}=simulator;
+ calibrateSyntheticClearanceGeometry(elements);
+ elements.goalX.value='1';
+ elements.goalY.value='0';
+ elements.goalHeading.value='0';
+ await elements.planRoute.onclick();
+ assert.equal(elements.alternativeRouteSelect.children.length,0,
+  'a route with failed joint fixed replay must not be offered as a manually selectable candidate');
+ assert.equal(elements.alternativeRouteSelect.style.display,'none');
+ assert.match(elements.routeAdvice.textContent,/Маршрут и рекомендация заблокированы/);
+ assert.match(elements.routeAdvice.textContent,/не прошла собственную совместную проверку/);
+ assert.match(elements.difficultyAdvice.textContent,/непрерывная граница и не доказательство безопасности/);
+ elements.routeStart.onclick();
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Виртуальный автопроезд начат/);
+});
+
 test('maneuver advice exposes sampled per-axle scrub sensitivity without changing heuristic cost',()=>{
  const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  const plannerSource=fs.readFileSync(path.join(__dirname,'..','articulated-planner.js'),'utf8');
