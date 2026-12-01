@@ -2126,7 +2126,7 @@ test('PWA v301 preserves control metadata and aligns planner resources',()=>{
  assert.match(plannerSource,/moving per-part clearance analysis/);
  assert.match(plannerSource,/minimumClearanceLowerBound:Infinity/);
  assert.match(plannerSource,/segment-3d-distance-lower-bound/);
- assert.match(appSource,/комбинированной дистанции/);
+ assert.match(app,/комбинированной дистанции/);
  assert.match(plannerSource,/current\.gearKnown!==false/);
  assert.match(plannerSource,/current\.steerKnown!==false/);
  assert.equal(plannerSource.includes('current.gear??1'),false);
