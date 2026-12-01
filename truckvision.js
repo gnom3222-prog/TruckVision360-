@@ -3319,13 +3319,16 @@ const parameterTrailerAxleRanges=(parameterTrailerAxleSensitivity.perAxle||[]).m
 const hasCommonAxleSpacingFallback=(parameterTrailerAxleSensitivity.perAxle||[]).some(axle=>
  axle?.axleSpacingUncertaintySources?.includes('common-fallback')
 );
+const axleVerticalUnverifiedNote=parameterTrailerAxleSensitivity.verticalUnverifiedScenarioCount>0?
+ ' Вертикальное разделение не подтверждено в '+parameterTrailerAxleSensitivity.verticalUnverifiedScenarioCount+
+ ' сценариях; для этих проверок использована горизонтальная оценка без высотного преимущества.':'';
 const axleSpacingFallbackNote=hasCommonAxleSpacingFallback?
  ' В части сценариев шаги крайних осей получены из общего резервного параметра; это допущение, а не два независимых измерения.':'';
 const parameterTrailerAxleClearanceNote=parameterTrailerAxleSensitivity.status==='sampled-envelope-complete'?
- ' Диапазоны нижних оценок зазора по каждой из трёх осей и отдельно слева/справа для конечных сценариев физических размеров: '+parameterTrailerAxleRanges+'. Это выборка повторно оптимизированных маршрутов, не непрерывная граница.'+axleSpacingFallbackNote:
+ ' Диапазоны нижних оценок зазора по каждой из трёх осей и отдельно слева/справа для конечных сценариев физических размеров: '+parameterTrailerAxleRanges+'. Это выборка повторно оптимизированных маршрутов, не непрерывная граница.'+axleSpacingFallbackNote+axleVerticalUnverifiedNote:
  parameterTrailerAxleSensitivity.status==='partial'?
  ' Диапазоны зазоров трёх осей по физическим сценариям оценены частично: '+parameterTrailerAxleRanges+
-  '. Неполные колейные/шинные калибровки и сценарии с изменившимся первым действием не включались в числовые диапазоны.'+axleSpacingFallbackNote:
+  '. Неполные колейные/шинные калибровки и сценарии с изменившимся первым действием не включались в числовые диапазоны.'+axleSpacingFallbackNote+axleVerticalUnverifiedNote:
  parameterTrailerAxleSensitivity.status==='no-obstacles'?
  ' В сценариях параметрической проверки не было препятствий; зазоры трёх осей не измерялись и не считаются свободными.':
  parameterTrailerAxleSensitivity.status==='not-assessed'?
