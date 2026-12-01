@@ -2068,6 +2068,55 @@ test('maneuver advice exposes spacing-bounded axle scrub intervals as a diagnost
  assert.match(source,/не фактическое скольжение шин/);
 });
 
+test('simulator blocks the nominal route when stable first-action re-planning fails its fixed replay',async()=>{
+ const workerResult=perPartClearanceWorkerResult();
+ const candidate=workerResult.candidateRoutes[0];
+ const action=candidate.recommendation;
+ const pose=verifiedPoseSensitivityForTests();
+ const failedReplay={
+  status:'failed-in-sampled-joint-geometry-pose-scenarios',
+  evaluated:true,passed:false,minimumClearanceLowerBound:0.12,
+  completedCrossProductScenarioCount:85,plannedCrossProductScenarioCount:85,
+  note:'Синтетический тест: фиксированный replay не прошёл в одном совместном сценарии.'
+ };
+ workerResult.ok=true;
+ delete workerResult.reason;
+ workerResult.states=candidate.states;
+ workerResult.recommendation=action;
+ workerResult.recommendationComparison={ok:true,status:'preferred',recommendation:action,ambiguousFields:[]};
+ workerResult.recommendationPoseSensitivity={ok:true,status:'stable',stable:true,recommendation:action};
+ workerResult.initialPoseSensitivity=pose;
+ workerResult.jointUncertaintyCoverage=failedReplay;
+ workerResult.jointRecommendationSensitivity={
+  ok:true,status:'stable-across-sampled-joint-geometry-pose-recommendations',
+  stable:true,recommendation:action,changedScenarios:[],ambiguousScenarios:[],
+  note:'Синтетический тест: первое действие одинаково в конечных сценариях.'
+ };
+ workerResult.jointReplanSensitivity={
+  ok:true,status:'stable-across-sampled-joint-reoptimized-scenarios',
+  stable:true,recommendation:action,
+  note:'Синтетический тест: первое действие устойчиво, но номинальный фиксированный replay не прошёл.'
+ };
+ workerResult.candidateRoutes=[{
+  ...candidate,initialPoseSensitivity:pose,jointUncertaintyCoverage:failedReplay
+ }];
+ const simulator=bootSimulator({workerResult});
+ const {elements}=simulator;
+ calibrateSyntheticClearanceGeometry(elements);
+ elements.goalX.value='1';
+ elements.goalY.value='0';
+ elements.goalHeading.value='0';
+ await elements.planRoute.onclick();
+ assert.equal(elements.alternativeRouteSelect.children.length,0,
+  'a route with failed joint fixed replay must not be offered as a manually selectable candidate');
+ assert.equal(elements.alternativeRouteSelect.style.display,'none');
+ assert.match(elements.routeAdvice.textContent,/Маршрут и рекомендация заблокированы/);
+ assert.match(elements.routeAdvice.textContent,/не прошла собственную совместную проверку/);
+ assert.match(elements.difficultyAdvice.textContent,/непрерывная граница и не доказательство безопасности/);
+ elements.routeStart.onclick();
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Виртуальный автопроезд начат/);
+});
+
 test('maneuver advice exposes sampled per-axle scrub sensitivity without changing heuristic cost',()=>{
  const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  const plannerSource=fs.readFileSync(path.join(__dirname,'..','articulated-planner.js'),'utf8');
@@ -2077,7 +2126,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v303 preserves control metadata and aligns planner resources',()=>{
+test('PWA v304 preserves control metadata and aligns planner resources',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2089,7 +2138,7 @@ test('PWA v303 preserves control metadata and aligns planner resources',()=>{
  assert.match(index,/articulated-planner\.js\?v=20261201-09/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-26/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261201-09/);
- assert.match(index,/truckvision\.js\?v=20261201-10/);
+ assert.match(index,/truckvision\.js\?v=20261201-11/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261130-11/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
@@ -2097,7 +2146,7 @@ test('PWA v303 preserves control metadata and aligns planner resources',()=>{
  assert.match(index,/id="cameraGateIndependentCheckConfirmed"/);
  assert.match(index,/id="cameraObstacleIndependentCheckConfirmed"/);
  assert.match(index,/сверены отдельно рулеткой или лазерным дальномером/);
- assert.match(app,/planner-worker\.js\?v=20261201-09/);
+ assert.match(app,/planner-worker\.js\?v=20261201-10/);
  assert.match(app,/trailerAxleClearances/);
  assert.match(app,/Минимальные нижние оценки по трём осям полуприцепа/);
  assert.match(app,/агрегация шинных оболочек/);
@@ -2139,13 +2188,13 @@ test('PWA v303 preserves control metadata and aligns planner resources',()=>{
  assert.match(app,/steer:null,steerKnown:false/);
  assert.equal(app.includes('path[0]?.gear||1'),false);
  assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v303'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v304'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-26/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261201-10/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261201-11/);
  assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261201-09/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-11/);
- assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261201-09/);
+ assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261201-10/);
 });
 
 test('cab and mirror vertical-motion bounds are explicit PWA settings',()=>{
@@ -2819,7 +2868,7 @@ test('route clearance advice discloses common tridem axle-spacing fallback assum
 });
 
 
-test('PWA v303 exposes separate combined 3D and horizontal mirror trajectory clearance',()=>{
+test('PWA v304 exposes separate combined 3D and horizontal mirror trajectory clearance',()=>{
  const plannerSource=fs.readFileSync(path.join(__dirname,'..','articulated-planner.js'),'utf8');
  const appSource=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
@@ -2834,9 +2883,9 @@ test('PWA v303 exposes separate combined 3D and horizontal mirror trajectory cle
  assert.match(appSource,/комбинированных 3D-нижних/);
  assert.match(appSource,/нижняя граница не подтверждает положительный зазор/);
  assert.match(index,/articulated-planner\.js\?v=20261201-09/);
- assert.match(index,/truckvision\.js\?v=20261201-10/);
+ assert.match(index,/truckvision\.js\?v=20261201-11/);
  assert.match(worker,/articulated-planner\.js\?v=20261201-09/);
- assert.match(serviceWorker,/truckvision360-v303/);
+ assert.match(serviceWorker,/truckvision360-v304/);
 });
 
 
