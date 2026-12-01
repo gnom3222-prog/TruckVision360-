@@ -206,6 +206,8 @@ test('gate registration preserves three-frame camera provenance without storing 
  for(const sample of provenance.samples){
   assert.equal(sample.frameWidth,640);
   assert.equal(sample.frameHeight,480);
+  assert.equal(sample.width,4);
+  assert.equal(sample.height,2);
   assert.equal(sample.sigmaWidth,0.01);
   assert.equal(sample.sigmaHeight,0.02);
   assert.equal(sample.coplanarityConfirmed,true);
