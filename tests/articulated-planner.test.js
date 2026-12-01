@@ -3710,6 +3710,22 @@ test('per-wheel swept clearance reports axle-spacing uncertainty and uses the sh
  const rates=planner.sweptDisplacementRatesPerMeter(0,calibrated);
  assert.equal(rates.axleSpacingUncertaintyStatus,'complete');
  assert.deepEqual(rates.axlePositionUncertaintyBounds,[0.02,0,0.05]);
+
+ const commonFallback={
+  ...params,
+  trailerAxleSpacing:1.3,
+  trailerAxleSpacing12:0,
+  trailerAxleSpacing23:0,
+  trailerAxleSpacingUncertainty:0.03
+ };
+ const fallback=planner.analyzeWheelTrajectoryClearance(route,[],commonFallback);
+ assert.equal(fallback.axleSpacingUncertaintyStatus,'complete');
+ assert.equal(fallback.axleSpacingGeometryStatus,'common-spacing-fallback-assumption');
+ assert.deepEqual(fallback.axleSpacingFallbacks,[
+  {axleIndex:1,spacing:'1–2',parameter:'trailerAxleSpacing12',source:'common-fallback'},
+  {axleIndex:3,spacing:'2–3',parameter:'trailerAxleSpacing23',source:'common-fallback'}
+ ]);
+ assert.match(fallback.minimumClearanceLowerBoundScope,/common trailerAxleSpacing fallback assumption/);
 });
 
 
