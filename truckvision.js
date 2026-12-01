@@ -3919,10 +3919,10 @@ function updateRoutePlayback(){
  $('speedSet').value='0.35';
  const safety=assessScene(state);
  const effective=safety.nearest.distance-2*Math.max(0,cfg.measurementUncertainty);
- if(safety.collision||safety.beta>55||(Number.isFinite(effective)&&effective<0.35)){
+ if(safety.collision||safety.beta>=ARTICULATION_STOP_DEMO_DEG||(Number.isFinite(effective)&&effective<0.35)){
   stopRoutePlayback(safety.collision?
    'Автопроезд остановлен перед расчётным столкновением с '+safety.nearest.name+'.':
-   safety.beta>55?'Автопроезд остановлен: угол сочленения превысил 55°.':
+   safety.beta>=ARTICULATION_STOP_DEMO_DEG?'Автопроезд остановлен: угол сочленения достиг программного порога '+ARTICULATION_STOP_DEMO_DEG+'°.':
    'Автопроезд остановлен: зазор меньше установленного резерва.');
  }
 }
@@ -3943,11 +3943,11 @@ function simulationStep(dt){
   if(routePlayback.active){
    const safety=assessScene(state);
    const effective=safety.nearest.distance-2*Math.max(0,cfg.measurementUncertainty);
-   if(safety.collision||safety.beta>55||(Number.isFinite(effective)&&effective<0.35)){
+   if(safety.collision||safety.beta>=ARTICULATION_STOP_DEMO_DEG||(Number.isFinite(effective)&&effective<0.35)){
     state=previous;
     stopRoutePlayback(safety.collision?
      'Автопроезд остановлен перед расчётным столкновением с препятствием '+safety.nearest.name+'.':
-     safety.beta>55?
+     safety.beta>=ARTICULATION_STOP_DEMO_DEG?
      'Автопроезд остановлен: опасный угол сочленения '+safety.beta.toFixed(1)+'°.':
      'Автопроезд остановлен перед зоной недостаточного расчётного зазора.');
     break;
