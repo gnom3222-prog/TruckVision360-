@@ -1883,7 +1883,7 @@ test('vehicle parameter bounds include a possible mirror projection from a zero 
  for(let i=0;i<12;i++)target=physics.rk4(target,0.7,0.24,0.05/0.7,geometryParams);
  const result=planner.planAlternativesWithVehicleParameterBounds({
   start,goal:{x:target.x,y:target.y,heading:target.psi},
-  params:geometryParams,obstacles:[],integrate,
+  params:geometryParams,obstacles:[{x:25,y:15,w:0.1,h:0.1,name:'distant mirror reference'}],integrate,
   alternativeMaxExpansions:1200,
   positionTolerance:0.05,headingTolerance:0.02,
   maxTerminalArticulation:0.5,minClearance:0.30,
@@ -1898,6 +1898,15 @@ test('vehicle parameter bounds include a possible mirror projection from a zero 
  assert.equal(result.parameterSensitivity.coverage,'full-endpoint-combinations');
  assert.equal(result.parameterSensitivity.suppliedBounds.mirrorOutboard.min,0);
  assert.equal(result.parameterSensitivity.suppliedBounds.mirrorOutboard.max,0.02);
+ const mirrorSensitivity=result.parameterSensitivity.mirrorClearanceSensitivity;
+ assert.equal(mirrorSensitivity.status,'partial');
+ assert.equal(mirrorSensitivity.notConfiguredScenarioCount,2);
+ assert.equal(mirrorSensitivity.noObstacleScenarioCount,0);
+ assert.equal(mirrorSensitivity.comparableSampleCount,2);
+ assert.equal(mirrorSensitivity.perSide.length,2);
+ assert.ok(mirrorSensitivity.perSide.every(side=>
+  side.status==='sampled'&&Number.isFinite(side.minimum)&&Number.isFinite(side.maximum)&&side.minimum<=side.maximum
+ ));
 });
 
 test('vehicle parameter bounds accept all nineteen truck cab, mirror, tire and trailer dimensions',()=>{
