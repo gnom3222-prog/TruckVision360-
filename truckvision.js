@@ -2012,6 +2012,12 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  }else{
   reasons.push('диагностика калибровки геометрии недоступна; рекомендация остаётся предварительной');
  }
+ const routeAxleSpacingFallbacks=Array.isArray(wheelClearance?.axleSpacingFallbacks)?
+  wheelClearance.axleSpacingFallbacks:[];
+ if(routeAxleSpacingFallbacks.length){
+  reasons.push('для шагов '+routeAxleSpacingFallbacks.map(item=>item.spacing).join(' и ')+
+   ' используется общий резервный trailerAxleSpacing; индивидуальные расстояния не введены, поэтому равенство соответствующих шагов является допущением, а не подтверждённой геометрией полуприцепа');
+ }
  if(Array.isArray(cfg.auxiliaryEnvelopes)&&cfg.auxiliaryEnvelopes.length){
   reasons.push('дополнительные измеренные оболочки осевых узлов: '+cfg.auxiliaryEnvelopes.length+'; их размеры и опорные точки заданы вручную');
  }else{
@@ -2215,9 +2221,19 @@ function wheelClearanceSummaryText(metrics){
  const incomplete=wheelClearance?.segmentsWithoutIntermediateKinematicSamples>0?
   ' Промежуточная проверка не завершена на '+wheelClearance.segmentsWithoutIntermediateKinematicSamples+
   ' сегментах; виртуальный автопроезд заблокирован.':'';
+ const axleSpacingFallbacks=Array.isArray(wheelClearance?.axleSpacingFallbacks)?
+  wheelClearance.axleSpacingFallbacks:[];
+ const axleSpacingFallbackNotice=axleSpacingFallbacks.length?
+  ' ВНИМАНИЕ: шаги '+axleSpacingFallbacks.map(item=>item.spacing).join(' и ')+
+  ' рассчитаны через общий резервный trailerAxleSpacing; отдельные значения '+ 
+  axleSpacingFallbacks.map(item=>item.spacing).join(' и ')+
+  ' не введены. Это допущение о равных шагах, а не индивидуальные измерения. Проверьте оба расстояния отдельно.':'';
  const axleSpacingReference=!wheelClearance?'':(wheelClearance.axleSpacingUncertaintyStatus==='complete'?
-  ' Продольные интервалы крайних осей расширены по введённым допускам расстояний 1–2 и 2–3; остальные неопределённости модели остаются отдельными.':
-  ' Внимание: положительные допуски расстояний между осями 1–2 и 2–3 не заданы; численная нижняя оценка условна для номинальных положений крайних осей.');
+  (wheelClearance.axleSpacingGeometryStatus==='common-spacing-fallback-assumption'?
+   ' Границы неопределённости общего шага учтены, но положение одной или обеих крайних осей основано на допущении общего шага; остальные неопределённости модели остаются отдельными.':
+   ' Продольные интервалы крайних осей расширены по отдельно введённым допускам расстояний 1–2 и 2–3; остальные неопределённости модели остаются отдельными.'):
+  ' Внимание: положительные допуски расстояний между осями 1–2 и 2–3 не заданы; численная нижняя оценка условна для номинальных положений крайних осей.')+
+  axleSpacingFallbackNotice;
  const surfaceReference=wheelClearance?.roadSurfaceStatus==='road-surface-unverified-horizontal-only'?
   ' Плоскость дороги не откалибрована: вертикальное разделение отключено, все вертикальные препятствия учитываются как горизонтальные 2D-оболочки.':
   wheelClearance?.roadSurfaceStatus==='configured-planar-surface-with-bounds'?
