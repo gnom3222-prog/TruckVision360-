@@ -2218,9 +2218,9 @@ function mirrorClearanceSummaryText(metrics){
   return ' ВНИМАНИЕ: раздельная проверка левого и правого зеркал неполная; не считайте её подтверждённой.';
  }
  const format=item=>{
-  const value=Number.isFinite(item.minimumClearanceLowerBound)?
-   item.minimumClearanceLowerBound.toFixed(2)+' м':
-   item.minimumClearanceLowerBound===Infinity?'нет горизонтально ограничивающего препятствия':'не оценено';
+  const value=Number.isFinite(item.minimumHorizontalClearanceLowerBound)?
+   item.minimumHorizontalClearanceLowerBound.toFixed(2)+' м':
+   item.minimumHorizontalClearanceLowerBound===Infinity?'нет горизонтально ограничивающего препятствия':'не оценено';
   const detail=item.limitingDetail||item.minimumSampledDetail||{};
   const obstacle=detail.obstacleAtReference||detail.obstacle||null;
   const motion=item.horizontalMotionStatus==='not-assessed'?'подвижность зеркала не оценена':
@@ -2317,7 +2317,7 @@ function wheelClearanceSummaryText(metrics){
   ' Нижние оценки по каждой из '+wheelItems.length+' расчётных шинных оболочек: ';
  const perWheel=wheelItems.length>=10?
   perWheelLabel+wheelItems.map(item=>
-   item.name+' — '+(Number.isFinite(item.minimumClearanceLowerBound)?item.minimumClearanceLowerBound.toFixed(2)+' м':'не ограничен')+
+   item.name+' — '+(Number.isFinite(item.minimumHorizontalClearanceLowerBound)?item.minimumHorizontalClearanceLowerBound.toFixed(2)+' м':'не ограничен')+
    (Number.isFinite(item.minimumIntermediatePolygonClearance)?
     '; промежуточная выборка '+item.minimumIntermediatePolygonClearance.toFixed(2)+' м':'')
   ).join('; ')+'.':'';
