@@ -2250,6 +2250,36 @@ function wheelClearanceSummaryText(metrics){
    ' Проверено статических положений при выборе рулевого воздействия: '+wheelClearance.controlStartPosesAnalyzed+
    ' (проверок колёс: '+wheelClearance.controlStartWheelChecks+').':''
  ].join(''):'';
+ const trailerAxleItems=Array.isArray(wheelClearance?.trailerAxleClearances)?
+  wheelClearance.trailerAxleClearances:[];
+ const formatAxleClearance=(value,status)=>{
+  if(status==='no-obstacles')return 'нет препятствий в наборе';
+  return Number.isFinite(value)?value.toFixed(2)+' м':
+   value===Infinity?'нет ограничивающего препятствия':'не оценено';
+ };
+ const perAxle=trailerAxleItems.length===3?
+  ' Минимальные нижние оценки по трём осям полуприцепа (минимум среди расчётных шинных оболочек): '+
+  trailerAxleItems.map(axle=>{
+   const spacing=axle.axleSpacingUncertaintyStatus==='reference-axis'?
+    ' (эквивалентная средняя ось)':
+    axle.axleSpacingUncertaintyStatus==='missing'?
+     ' (допуск положения оси не задан)':
+     axle.axleSpacingUncertaintySource==='common-fallback'?
+      ' (общий резервный шаг)':' (индивидуальный шаг)';
+   const limiting=axle.limitingWheelName?
+    '; ограничивающая шина '+axle.limitingWheelName+
+    (axle.limitingObstacle?' у препятствия «'+axle.limitingObstacle+'»':''):'';
+   return 'ось '+axle.axleIndex+' — '+
+    formatAxleClearance(axle.minimumClearanceLowerBound,axle.status)+
+    '; слева '+formatAxleClearance(axle.leftMinimumClearanceLowerBound,axle.status)+
+    '; справа '+formatAxleClearance(axle.rightMinimumClearanceLowerBound,axle.status)+
+    spacing+limiting;
+  }).join('; ')+'.'+
+  (wheelClearance.trailerAxleClearanceStatus==='conditional'?
+   ' Положение одной или обеих крайних осей условно: положительный допуск шага не задан.':'')+
+  (wheelClearance.trailerAxleClearanceStatus==='incomplete'?
+   ' Не все три оси имеют полную шинную геометрию для оценки.':'')+
+  ' Это агрегация шинных оболочек, а не независимая динамическая модель каждой оси.':'';
  const wheelItems=Array.isArray(wheelClearance?.wheels)?wheelClearance.wheels:[];
  const perWheelLabel=wheelItems.length===10?
   ' Нижние оценки по каждому из 10 колёс: ':
@@ -2262,7 +2292,7 @@ function wheelClearanceSummaryText(metrics){
   ).join('; ')+'.':'';
  const wheel=metrics?.limitingWheelClearance;
  if(!wheel||!Number.isFinite(wheel.minimumClearanceLowerBound)){
-  return 'Индивидуальный зазор колёс не определён.'+perWheel+adaptive+cap+incomplete+axleSpacingReference+controlTransitions+surfaceReference;
+  return 'Индивидуальный зазор колёс не определён.'+perAxle+perWheel+adaptive+cap+incomplete+axleSpacingReference+controlTransitions+surfaceReference;
  }
  const detail=wheel.limitingDetail||{};
  const obstacle=detail.obstacleAtReference||detail.obstacle||'не выделено';
@@ -2273,7 +2303,7 @@ function wheelClearanceSummaryText(metrics){
    ' в позе около '+Number(detail.distanceAlongRoute).toFixed(1)+' м пути':'';
  return 'Ограничивающее колесо: '+wheel.name+'; нижняя оценка по описанной оболочке '+
   wheel.minimumClearanceLowerBound.toFixed(2)+' м; препятствие «'+obstacle+'»'+location+
-  ' (консервативная геометрическая оценка в пределах заданных параметров).'+perWheel+adaptive+cap+incomplete+axleSpacingReference+controlTransitions+surfaceReference;
+  ' (консервативная геометрическая оценка в пределах заданных параметров).'+perAxle+perWheel+adaptive+cap+incomplete+axleSpacingReference+controlTransitions+surfaceReference;
 }
 
 function wheelTrackSummaryText(metrics){
