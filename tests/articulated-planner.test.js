@@ -4308,3 +4308,53 @@ test('vehicle-parameter progress budget includes gate post-width and depth envel
  assert.ok(reportedBudgets.length>0,JSON.stringify(result));
  assert.ok(reportedBudgets.every(value=>value===30),JSON.stringify({reportedBudgets,result}));
 });
+
+
+test('trajectory clearance reports separate left and right mirror lower bounds',()=>{
+ const p={
+  ...params,cabOffset:2.1,cabFront:1.35,cabRear:0.9,cabWidth:2.25,
+  mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8
+ };
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0.2,stepDistance:0};
+ const finish={
+  ...physics.rk4(start,0.7,start.steer,0.05/0.7,p),
+  gear:1,steer:start.steer,stepDistance:0.05
+ };
+ const obstacles=[
+  {x:3,y:1.75,w:0.2,h:0.2,name:'left mirror post'},
+  {x:3,y:-1.95,w:0.2,h:0.2,name:'right mirror post'}
+ ];
+ const result=planner.analyzeTrajectoryClearance([start,finish],obstacles,p);
+ assert.equal(result.mirrorClearanceStatus,'computed');
+ assert.equal(result.mirrorClearances.length,2);
+ const left=result.mirrorClearances.find(item=>item.sideKey==='left');
+ const right=result.mirrorClearances.find(item=>item.sideKey==='right');
+ assert.ok(left&&right);
+ assert.equal(left.name,'левое зеркало');
+ assert.equal(right.name,'правое зеркало');
+ assert.equal(left.limitingDetail.obstacleAtReference,'left mirror post');
+ assert.equal(right.limitingDetail.obstacleAtReference,'right mirror post');
+ assert.ok(left.minimumHorizontalClearanceLowerBound<right.minimumHorizontalClearanceLowerBound);
+ assert.ok(left.minimumHorizontalClearanceLowerBound<=left.minimumSampledHorizontalClearance);
+ assert.ok(right.minimumHorizontalClearanceLowerBound<=right.minimumSampledHorizontalClearance);
+ assert.equal(left.horizontalMotionStatus,'not-assessed');
+ assert.equal(right.horizontalMotionStatus,'not-assessed');
+ assert.equal(result.parts[1].minimumSampledDetail.component,'левое зеркало');
+});
+
+test('mirror trajectory clearance is explicitly not configured when mirror dimensions are absent',()=>{
+ const state={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const result=planner.analyzeTrajectoryClearance([state],[{x:3,y:1.7,w:0.2,h:0.2}],{...params,mirrorOutboard:0});
+ assert.equal(result.mirrorClearanceStatus,'not-configured');
+ assert.ok(result.mirrorClearances.every(item=>item.status==='not-configured'));
+ assert.ok(result.mirrorClearances.every(item=>item.minimumHorizontalClearanceLowerBound===Infinity));
+});
+
+test('configured mirror trajectory clearance distinguishes an empty obstacle set',()=>{
+ const p={...params,mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8};
+ const state={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const result=planner.analyzeTrajectoryClearance([state],[],p);
+ assert.equal(result.mirrorClearanceStatus,'no-obstacles');
+ assert.ok(result.mirrorClearances.every(item=>item.status==='no-obstacles'));
+ assert.ok(result.mirrorClearances.every(item=>item.minimumHorizontalClearanceLowerBound===Infinity));
+});
