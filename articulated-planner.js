@@ -1352,9 +1352,61 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const limitingWheel=wheels.reduce((best,wheel)=>
    Number.isFinite(wheel.minimumClearanceLowerBound)&&
    (!best||wheel.minimumClearanceLowerBound<best.minimumClearanceLowerBound)?wheel:best,null);
+  const clearanceMinimum=(items,key)=>{
+   const values=items.map(item=>item&&item[key]).filter(value=>
+    typeof value==='number'&&!Number.isNaN(value)
+   );
+   return values.length?Math.min(...values):null;
+  };
+  const trailerAxleClearances=[1,2,3].map(axleIndex=>{
+   const axleWheels=wheels.filter(wheel=>
+    wheel.vehiclePart==='полуприцеп'&&wheel.axleIndex===axleIndex
+   );
+   const leftWheels=axleWheels.filter(wheel=>wheel.side==='left');
+   const rightWheels=axleWheels.filter(wheel=>wheel.side==='right');
+   const axleLimitingWheel=axleWheels.reduce((best,wheel)=>
+    Number.isFinite(wheel.minimumClearanceLowerBound)&&
+    (!best||wheel.minimumClearanceLowerBound<best.minimumClearanceLowerBound)?wheel:best,null);
+   const spacing=axleSpacingUncertaintyByAxle.find(item=>item.axleIndex===axleIndex)||null;
+   const spacingStatus=spacing?.source==='equivalent-center'?'reference-axis':
+    Number.isFinite(spacing?.bound)?'bounded':'missing';
+   const boundsValid=axleWheels.length>0&&axleWheels.every(wheel=>
+    typeof wheel.minimumClearanceLowerBound==='number'&&!Number.isNaN(wheel.minimumClearanceLowerBound)
+   );
+   const status=prepared.length===0?'no-obstacles':
+    axleWheels.length===0?'missing-wheel-geometry':
+    !boundsValid?'incomplete':
+    spacingStatus==='missing'?'conditional-on-nominal-axle-position':'computed';
+   const detail=axleLimitingWheel?.limitingDetail||null;
+   return {
+    axleIndex,status,
+    wheelCount:axleWheels.length,
+    leftWheelCount:leftWheels.length,
+    rightWheelCount:rightWheels.length,
+    minimumClearanceLowerBound:clearanceMinimum(axleWheels,'minimumClearanceLowerBound'),
+    leftMinimumClearanceLowerBound:leftWheels.length?
+     clearanceMinimum(leftWheels,'minimumClearanceLowerBound'):null,
+    rightMinimumClearanceLowerBound:rightWheels.length?
+     clearanceMinimum(rightWheels,'minimumClearanceLowerBound'):null,
+    minimumSampledEnvelopeClearance:clearanceMinimum(axleWheels,'minimumSampledEnvelopeClearance'),
+    minimumIntermediateEnvelopeClearance:clearanceMinimum(axleWheels,'minimumIntermediateEnvelopeClearance'),
+    limitingWheelName:axleLimitingWheel?.name||null,
+    limitingObstacle:detail?.obstacleAtReference||detail?.obstacle||null,
+    limitingDistanceAlongRoute:Number.isFinite(detail?.distanceAlongRoute)?detail.distanceAlongRoute:null,
+    axleSpacingUncertaintyBound:spacing?.bound??null,
+    axleSpacingUncertaintySource:spacing?.source||'missing',
+    axleSpacingUncertaintyStatus:spacingStatus
+   };
+  });
+  const trailerAxleClearanceStatus=prepared.length===0?'no-obstacles':
+   trailerAxleClearances.some(axle=>['missing-wheel-geometry','incomplete'].includes(axle.status))?'incomplete':
+   trailerAxleClearances.some(axle=>axle.status==='conditional-on-nominal-axle-position')?'conditional':'computed';
   return {
    statesAnalyzed:states.length,segmentsAnalyzed:Math.max(0,states.length-1),
-   distanceAlongRoute,wheels,limitingWheel,verticalUnverifiedChecks,verticalEvaluatedChecks,
+   distanceAlongRoute,wheels,limitingWheel,
+   trailerAxleClearances,trailerAxleClearanceStatus,
+   trailerAxleClearanceScope:'minimum of the calculated tire-footprint lower bounds for each rigid trailer axle row; this is an aggregation of wheel envelopes, not independent axle steering, suspension or tire-force dynamics',
+   verticalUnverifiedChecks,verticalEvaluatedChecks,
    initialSteeringOrientationUnknown,
    axleSpacingUncertaintyStatus,
    axleSpacingUncertaintyByAxle,
