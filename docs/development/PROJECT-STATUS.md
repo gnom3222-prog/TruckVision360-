@@ -537,9 +537,9 @@ PWA v295 aligns `articulated-planner.js?v=20261201-02`, `truckvision.js?v=202612
 
 PR #106 was merged into `main` as `509640be25f79269a0a4ff19cb8135c9af0c34ce`. Latest-head TruckVision checks #1531 and Vehicle physics #1939 both completed successfully; all steps in both jobs concluded success. The PR Preview comment confirmed a successful Pages Preview at https://da697b24.truckvision360.pages.dev. A separate Cloudflare Workers build notification for the same SHA reported a failed build; it is not represented as a successful production deployment. The 0.75 gear-change penalty remains heuristic, not a gearbox timing or clutch model.
 
-## PR #107 — align joint geometry progress budget (open)
+## PR #107 — align joint geometry progress budget (merged)
 
-Branch: `fix-joint-geometry-progress-budget-v296`. The outer `planAlternativesWithVehicleParameterBounds()` progress denominator now counts the same geometry-envelope reruns as `planAlternativesWithGeometryUncertainty()`: gate width, post thickness, depth, position and heading bounds, plus per-obstacle nominal/bounded polygon differences. Previously post/depth-only gate uncertainty and per-obstacle pose envelopes could trigger a second search while the displayed outer `maxExpansions` counted only one. Added a regression test for post/depth-only gate bounds. PWA v296 versions planner/app/Worker and Service Worker together. This is progress-reporting correctness only; it does not change collision geometry, candidate scoring, clearance bounds or safety. Latest-head CI and Preview are pending. `voice.js` and `camera-measure.js` are unchanged.
+PR #107 was merged into `main` as `44befbf74259d856efe35bfa9ce8618d5cf02aaa`. Final-head TruckVision checks #1534 and Vehicle physics #1942 both completed successfully, including full unit/smoke tests and syntax checks. Cloudflare Pages Preview for the exact final head `3be587ec35ba2672e4d6e3fc30a41b514ecf95eb` succeeded at https://c24a68b4.truckvision360.pages.dev. A separate Cloudflare Workers build for the same SHA failed; no production deployment is claimed. The change corrects progress accounting only and does not change collision geometry or safety.
 
 
 ## Актуальное состояние после PR #107 — 2026-12-01
