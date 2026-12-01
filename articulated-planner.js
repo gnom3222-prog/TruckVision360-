@@ -3541,8 +3541,6 @@ function summarizeMirrorClearanceParameterSamples(samples,options={}){
   sample.status==='incomplete'||sample.status==='not-assessed'
  ).length;
  const actionChangedScenarioCount=samples.filter(sample=>sample.actionStableWithNominal===false).length;
- const verticalUnverifiedScenarioCount=samples.filter(sample=>Number.isFinite(sample.verticalUnverifiedChecks)&&sample.verticalUnverifiedChecks>0).length;
- const verticalUnverifiedCheckCount=samples.reduce((sum,sample)=>sum+(Number.isFinite(sample.verticalUnverifiedChecks)?sample.verticalUnverifiedChecks:0),0);
  const allSamplesComparable=samples.length===expectedSampleCount&&valid.length===samples.length;
  const status=valid.length===0?
   (samples.length>0&&samples.every(sample=>sample.status==='not-configured')?'not-configured':
@@ -3634,6 +3632,8 @@ function summarizeTrailerAxleClearanceParameterSamples(samples,options={}){
  const incompleteScenarioCount=samples.filter(sample=>sample.status==='incomplete').length;
  const conditionalScenarioCount=samples.filter(sample=>sample.status==='conditional').length;
  const actionChangedScenarioCount=samples.filter(sample=>sample.actionStableWithNominal===false).length;
+ const verticalUnverifiedScenarioCount=samples.filter(sample=>Number.isFinite(sample.verticalUnverifiedChecks)&&sample.verticalUnverifiedChecks>0).length;
+ const verticalUnverifiedCheckCount=samples.reduce((sum,sample)=>sum+(Number.isFinite(sample.verticalUnverifiedChecks)?sample.verticalUnverifiedChecks:0),0);
  const anyAxleAssessed=perAxle.some(axle=>axle.status==='sampled'||axle.status==='partial');
  const allAxlesComplete=perAxle.every(axle=>axle.status==='sampled')&&
   samples.length===expectedSampleCount&&fullyComparableSampleCount===expectedSampleCount;
