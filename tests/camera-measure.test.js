@@ -88,8 +88,9 @@ function makeHarness(options={}){
  },
  registerGateOnMap(){return {centerX:12,centerY:0,headingDeg:90,clearWidth:4,clearHeight:2,widthUncertaintyBound:0.02,heightUncertaintyBound:0.04,openingStart:{x:12,y:-2},openingEnd:{x:12,y:2}};}
  };
- const windowListeners={};
- const window={TruckVisionCameraGeometry:geometry,TruckVisionApplyGateRegistration(registration){registrationCalls++;gateRegistration=registration;return true;},TruckVisionAddCameraObstacle(...args){obstacleCalls++;obstacleArguments.push(args);return true;},addEventListener(type,fn){(windowListeners[type]||(windowListeners[type]=[])).push(fn);}};
+ const windowListeners={},screenOrientationListeners={};
+ const screenOrientation={addEventListener(type,fn){(screenOrientationListeners[type]||(screenOrientationListeners[type]=[])).push(fn);}};
+ const window={screen:options.screenOrientation?{orientation:screenOrientation}:undefined,TruckVisionCameraGeometry:geometry,TruckVisionApplyGateRegistration(registration){registrationCalls++;gateRegistration=registration;return true;},TruckVisionAddCameraObstacle(...args){obstacleCalls++;obstacleArguments.push(args);return true;},addEventListener(type,fn){(windowListeners[type]||(windowListeners[type]=[])).push(fn);}};
  const documentListeners={};
  const document={visibilityState:'visible',getElementById(id){return elements[id]||null;},addEventListener(type,fn){(documentListeners[type]||(documentListeners[type]=[])).push(fn);}};
  const navigator={mediaDevices:{getSupportedConstraints(){return options.facingModeSupported===false?{}:{facingMode:true};},async getUserMedia(constraints){
@@ -108,7 +109,7 @@ function makeHarness(options={}){
  const tapQuad=()=>{
   for(const [clientX,clientY] of [[10,10],[630,10],[630,470],[10,470]])canvas.fire('pointerdown',{clientX,clientY});
  };
- return {elements,video,tapQuad,tracks,obstacleArguments,get gateRegistration(){return gateRegistration;},setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get requestedConstraints(){return requestedConstraints;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;},fireWindow(type){for(const fn of windowListeners[type]||[])fn();}};
+ return {elements,video,tapQuad,tracks,obstacleArguments,get gateRegistration(){return gateRegistration;},setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get requestedConstraints(){return requestedConstraints;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;},fireWindow(type){for(const fn of windowListeners[type]||[])fn();},fireScreenOrientation(type='change'){for(const fn of screenOrientationListeners[type]||[])fn();}};
 }
 
 test('camera permission is requested only after an explicit user action and targets the rear camera',async()=>{
@@ -512,4 +513,22 @@ test('orientation change invalidates the frozen calibration before any gate meas
  app.elements.cameraMeasureGate.fire('click');
  assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/i);
  assert.equal(app.registrationCalls,0,'a gate must not be registered from the pre-rotation calibration');
+});
+
+
+test('ScreenOrientation change event invalidates calibration without using legacy window event',async()=>{
+ const app=makeHarness({screenOrientation:true});
+ await app.elements.cameraStart.fire('click');
+ app.elements.cameraCalibrate.fire('click');
+ app.tapQuad();
+ assert.match(app.elements.cameraStatus.textContent,/Плоскость откалибрована/i);
+ app.fireScreenOrientation();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.match(app.elements.cameraStatus.textContent,/Ориентация телефона изменилась/i);
+ assert.equal(app.video.paused,false);
+ assert.equal(app.permissionCalls,1);
+ app.elements.cameraGateCoplanarConfirmed.checked=true;
+ app.elements.cameraMeasureGate.fire('click');
+ assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/i);
+ assert.equal(app.registrationCalls,0);
 });
