@@ -513,3 +513,70 @@ test('orientation change invalidates the frozen calibration before any gate meas
  assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/i);
  assert.equal(app.registrationCalls,0,'a gate must not be registered from the pre-rotation calibration');
 });
+
+
+test('orientation change discards partial gate repeatability samples before accepting a new series',async()=>{
+ const app=makeHarness();
+ await app.elements.cameraStart.fire('click');
+ const captureGateFrame=reset=>{
+  if(reset)app.elements.cameraReset.fire('click');
+  app.elements.cameraCalibrate.fire('click');
+  app.tapQuad();
+  app.elements.cameraGateCoplanarConfirmed.checked=true;
+  app.elements.cameraMeasureGate.fire('click');
+  app.tapQuad();
+ };
+ captureGateFrame(false);
+ captureGateFrame(true);
+ assert.equal(app.registrationCalls,0,'two pre-rotation frames must not register a gate');
+ const resetStatus='Повторяемость не оценена. Нужны минимум три отдельно зафиксированных кадра.';
+ assert.notEqual(app.elements.cameraRepeatabilityStatus.textContent,resetStatus,
+  'the partial gate series must be visible before orientation changes');
+
+ app.fireWindow('orientationchange');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(app.elements.cameraRepeatabilityStatus.textContent,resetStatus,
+  'orientation change must discard every pre-rotation gate sample');
+ assert.equal(app.permissionCalls,1);
+ assert.equal(app.trackStops,0);
+
+ captureGateFrame(false);
+ assert.equal(app.registrationCalls,0,'one post-rotation frame is insufficient');
+ captureGateFrame(true);
+ assert.equal(app.registrationCalls,0,'two post-rotation frames are insufficient');
+ captureGateFrame(true);
+ assert.equal(app.registrationCalls,1,'registration may occur only after three fresh post-rotation frames');
+});
+
+test('orientation change discards partial obstacle repeatability samples before adding an obstacle',async()=>{
+ const app=makeHarness();
+ await app.elements.cameraStart.fire('click');
+ const captureObstacleFrame=reset=>{
+  if(reset)app.elements.cameraReset.fire('click');
+  app.elements.cameraCalibrate.fire('click');
+  app.tapQuad();
+  app.elements.cameraObstacleCoplanarConfirmed.checked=true;
+  app.elements.cameraMeasureObstacle.fire('click');
+  app.tapQuad();
+ };
+ captureObstacleFrame(false);
+ captureObstacleFrame(true);
+ assert.equal(app.obstacleCalls,0,'two pre-rotation frames must not add an obstacle');
+ const resetStatus='Повторяемость препятствия не оценена. Нужны минимум три отдельно зафиксированных кадра.';
+ assert.notEqual(app.elements.cameraObstacleRepeatabilityStatus.textContent,resetStatus,
+  'the partial obstacle series must be visible before orientation changes');
+
+ app.fireWindow('orientationchange');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(app.elements.cameraObstacleRepeatabilityStatus.textContent,resetStatus,
+  'orientation change must discard every pre-rotation obstacle sample');
+ assert.equal(app.permissionCalls,1);
+ assert.equal(app.trackStops,0);
+
+ captureObstacleFrame(false);
+ assert.equal(app.obstacleCalls,0,'one post-rotation frame is insufficient');
+ captureObstacleFrame(true);
+ assert.equal(app.obstacleCalls,0,'two post-rotation frames are insufficient');
+ captureObstacleFrame(true);
+ assert.equal(app.obstacleCalls,1,'an obstacle may be added only after three fresh post-rotation frames');
+});
