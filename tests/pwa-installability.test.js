@@ -193,3 +193,53 @@ test('service worker keeps successful network cache writes alive without delayin
   await verifyNetworkWrite({ url: '/truckvision.js?v=20261201-11', mode: 'same-origin', failWrite: false });
   await verifyNetworkWrite({ url: '/icon-512.png', mode: 'no-cors', failWrite: true });
 });
+
+
+test('service worker does not serve stale query-versioned assets while offline', async () => {
+  async function verifyExactCacheMatch({ path: resourcePath, mode }) {
+    const listeners = new Map();
+    const cacheLookups = [];
+    const lifetimePromises = [];
+    const staleVersion = { source: 'stale-query-version' };
+    const sandbox = {
+      self: {
+        addEventListener: (type, handler) => listeners.set(type, handler),
+        location: { origin: 'https://truckvision.test' }
+      },
+      caches: {
+        match: async (request, options) => {
+          cacheLookups.push({ request, options });
+          return options?.ignoreSearch === true ? staleVersion : undefined;
+        },
+        open: async () => ({ put: async () => {} })
+      },
+      fetch: async () => { throw new Error('offline'); },
+      URL
+    };
+
+    vm.runInNewContext(read('sw.js'), sandbox, { filename: 'sw.js' });
+
+    let responsePromise;
+    listeners.get('fetch')({
+      request: {
+        method: 'GET',
+        mode,
+        url: 'https://truckvision.test' + resourcePath
+      },
+      waitUntil: promise => lifetimePromises.push(promise),
+      respondWith: promise => { responsePromise = promise; }
+    });
+
+    assert.ok(responsePromise);
+    await assert.rejects(responsePromise, /offline|Offline resource unavailable/);
+    await Promise.all(lifetimePromises);
+    assert.ok(cacheLookups.length >= 1);
+    assert.ok(cacheLookups.every(lookup => lookup.options === undefined),
+      'versioned resources must be matched by their complete URL, including the query string');
+    assert.ok(cacheLookups.every(lookup => lookup.request !== staleVersion),
+      'a cached response for an older query version must never be returned');
+  }
+
+  await verifyExactCacheMatch({ path: '/truckvision.js?v=20261201-11', mode: 'same-origin' });
+  await verifyExactCacheMatch({ path: '/icon.svg?v=20261201-8', mode: 'no-cors' });
+});
