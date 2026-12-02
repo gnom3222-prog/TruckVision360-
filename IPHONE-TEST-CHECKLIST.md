@@ -1843,3 +1843,5 @@ This check verifies repeatability-state invalidation only; it is not a measureme
 - [ ] Verify Service Worker `truckvision360-v317` caches `camera-measure.js?v=20261202-01` and removes only stale TruckVision caches.
 
 The standard event is supported by Safari on iOS 16.4 and later according to MDN compatibility data; the fallback remains for older browser engines. Device testing is still required.
+
+References: [WebKit Safari 16.4 release notes](https://webkit.org/blog/13966/webkit-features-in-safari-16-4/) and [MDN Window orientationchange event](https://developer.mozilla.org/en-US/docs/Web/API/Window/orientationchange_event).
