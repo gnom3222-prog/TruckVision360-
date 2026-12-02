@@ -36,7 +36,7 @@ test('web app manifest advertises a valid 512px raster install icon', () => {
   assertPngDimensions('icon-512.png', 512, 512);
 });
 
-test('service worker installs the v312 core and removes only stale TruckVision caches', async () => {
+test('service worker installs the v314 core and removes only stale TruckVision caches', async () => {
   const listeners = new Map();
   const addedAssets = [];
   const deletedCaches = [];
@@ -83,7 +83,7 @@ test('service worker installs the v312 core and removes only stale TruckVision c
   assert.ok(activatePromise, 'activate must register its cleanup promise');
   await activatePromise;
 
-  assert.deepEqual(deletedCaches, ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v309', 'truckvision360-v310', 'truckvision360-v311', 'truckvision360-v312']);
+  assert.deepEqual(deletedCaches, ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v309', 'truckvision360-v310', 'truckvision360-v311', 'truckvision360-v312', 'truckvision360-v313']);
   assert.equal(claimCalls, 1);
 });
 
