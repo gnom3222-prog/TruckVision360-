@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -19,7 +20,7 @@ test('iOS home-screen metadata references a valid 180px touch icon', () => {
   const html = read('index.html');
   assert.match(html, /<meta name="apple-mobile-web-app-capable" content="yes">/);
   assert.match(html, /<meta name="apple-mobile-web-app-title" content="TruckVision 360">/);
-  assert.match(html, /<link rel="apple-touch-icon" sizes="180x180" href="\.\/apple-touch-icon\.png">/);
+  assert.match(html, /<link rel="apple-touch-icon" sizes="180x180" href="\\.\\/apple-touch-icon\\.png">/);
   assertPngDimensions('apple-touch-icon.png', 180, 180);
 });
 
@@ -29,15 +30,93 @@ test('web app manifest advertises a valid 512px raster install icon', () => {
     item.src === './icon-512.png' &&
     item.sizes === '512x512' &&
     item.type === 'image/png' &&
-    String(item.purpose).split(/\s+/).includes('maskable')
+    String(item.purpose).split(/\\s+/).includes('maskable')
   );
   assert.ok(icon, 'manifest must expose the 512px PNG icon for install surfaces');
   assertPngDimensions('icon-512.png', 512, 512);
 });
 
-test('service worker rotates its cache and pre-caches both raster icons', () => {
-  const sw = read('sw.js');
-  assert.match(sw, /const CACHE = 'truckvision360-v305';/);
-  assert.match(sw, /'\.\/apple-touch-icon\.png'/);
-  assert.match(sw, /'\.\/icon-512\.png'/);
+test('service worker installs the v305 core and removes only stale TruckVision caches', async () => {
+  const listeners = new Map();
+  const addedAssets = [];
+  const deletedCaches = [];
+  let skipWaitingCalls = 0;
+  let claimCalls = 0;
+  const cache = {
+    addAll: async assets => { addedAssets.push(...Array.from(assets)); }
+  };
+  const sandbox = {
+    self: {
+      addEventListener: (type, handler) => listeners.set(type, handler),
+      skipWaiting: async () => { skipWaitingCalls++; },
+      clients: { claim: async () => { claimCalls++; } }
+    },
+    caches: {
+      open: async name => {
+        assert.equal(name, 'truckvision360-v305');
+        return cache;
+      },
+      keys: async () => ['truckvision360-v304', 'truckvision360-v305', 'unrelated-app-cache'],
+      delete: async name => { deletedCaches.push(name); return true; }
+    }
+  };
+
+  vm.runInNewContext(read('sw.js'), sandbox, { filename: 'sw.js' });
+
+  let installPromise;
+  listeners.get('install')({ waitUntil: promise => { installPromise = promise; } });
+  assert.ok(installPromise, 'install must register its cache population promise');
+  await installPromise;
+
+  assert.ok(addedAssets.includes('./index.html'));
+  assert.ok(addedAssets.includes('./manifest.webmanifest'));
+  assert.ok(addedAssets.includes('./apple-touch-icon.png'));
+  assert.ok(addedAssets.includes('./icon-512.png'));
+  assert.equal(skipWaitingCalls, 1);
+
+  let activatePromise;
+  listeners.get('activate')({ waitUntil: promise => { activatePromise = promise; } });
+  assert.ok(activatePromise, 'activate must register its cleanup promise');
+  await activatePromise;
+
+  assert.deepEqual(deletedCaches, ['truckvision360-v304']);
+  assert.equal(claimCalls, 1);
+});
+
+test('service worker serves the cached app shell for an offline navigation', async () => {
+  const listeners = new Map();
+  const offlineShell = { source: 'cached-index' };
+  const cacheLookups = [];
+  const sandbox = {
+    self: {
+      addEventListener: (type, handler) => listeners.set(type, handler),
+      location: { origin: 'https://truckvision.test' }
+    },
+    caches: {
+      match: async (request, options) => {
+        cacheLookups.push({ request, options });
+        return request === './index.html' ? offlineShell : undefined;
+      },
+      open: async () => ({ put: async () => {} })
+    },
+    fetch: async () => { throw new Error('offline'); },
+    URL
+  };
+
+  vm.runInNewContext(read('sw.js'), sandbox, { filename: 'sw.js' });
+
+  let responsePromise;
+  listeners.get('fetch')({
+    request: {
+      method: 'GET',
+      mode: 'navigate',
+      url: 'https://truckvision.test/'
+    },
+    respondWith: promise => { responsePromise = promise; }
+  });
+
+  assert.ok(responsePromise, 'navigation request must be handled by the service worker');
+  assert.equal(await responsePromise, offlineShell);
+  assert.equal(cacheLookups.length, 2);
+  assert.equal(cacheLookups[1].request, './index.html');
 });
