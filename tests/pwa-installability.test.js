@@ -56,7 +56,7 @@ test('service worker installs the v310 core and removes only stale TruckVision c
         assert.equal(name, 'truckvision360-v310');
         return cache;
       },
-      keys: async () => ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v310', 'unrelated-app-cache'],
+      keys: async () => ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v309', 'truckvision360-v310', 'unrelated-app-cache'],
       delete: async name => { deletedCaches.push(name); return true; }
     }
   };
@@ -79,7 +79,7 @@ test('service worker installs the v310 core and removes only stale TruckVision c
   assert.ok(activatePromise, 'activate must register its cleanup promise');
   await activatePromise;
 
-  assert.deepEqual(deletedCaches, ['truckvision360-v307', 'truckvision360-v308']);
+  assert.deepEqual(deletedCaches, ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v309']);
   assert.equal(claimCalls, 1);
 });
 
