@@ -20,7 +20,7 @@ test('iOS home-screen metadata references a valid 180px touch icon', () => {
   const html = read('index.html');
   assert.match(html, /<meta name="apple-mobile-web-app-capable" content="yes">/);
   assert.match(html, /<meta name="apple-mobile-web-app-title" content="TruckVision 360">/);
-  assert.match(html, /<link rel="apple-touch-icon" sizes="180x180" href="\\.\\/apple-touch-icon\\.png">/);
+  assert.ok(html.includes('<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">'));
   assertPngDimensions('apple-touch-icon.png', 180, 180);
 });
 
@@ -30,7 +30,7 @@ test('web app manifest advertises a valid 512px raster install icon', () => {
     item.src === './icon-512.png' &&
     item.sizes === '512x512' &&
     item.type === 'image/png' &&
-    String(item.purpose).split(/\\s+/).includes('maskable')
+    String(item.purpose).split(' ').includes('maskable')
   );
   assert.ok(icon, 'manifest must expose the 512px PNG icon for install surfaces');
   assertPngDimensions('icon-512.png', 512, 512);
