@@ -1809,3 +1809,14 @@ The automated regression test exercises a mocked browser stream and the provenan
 - [ ] Сверить ходы каждой опоры по документации изготовителя/измерениям конкретного шасси и полуприцепа. Не использовать синтетические значения тестов как калибровку.
 
 Эти проверки не подтверждают фактическую динамику трёхосной подвески и не являются разрешением на реальный проезд через препятствие.
+
+
+## Camera orientation-change regression — v317
+
+- [ ] Start the rear-camera stream from the explicit **Enable camera** action and complete the four-point reference calibration on a frozen frame.
+- [ ] Rotate the iPhone between portrait and landscape while the camera stream remains active. The app must invalidate the homography, reference dimensions, plane confirmations, and all gate/obstacle repeatability samples.
+- [ ] Confirm the stream may resume for a new frame, but the previous calibration cannot be reused. A gate or obstacle measurement attempted before recalibration must be rejected and must not update the map.
+- [ ] Confirm orientation change does not request camera permission a second time and does not leave a stale frozen frame.
+- [ ] Repeat on physical iPhone Safari and installed PWA. Browser automation can verify state invalidation, but only the device test can confirm actual sensor orientation/resolution behavior.
+
+This regression verifies lifecycle handling only. It does not calibrate lens intrinsics, identify the physical lens module, correct distortion or rolling shutter, or establish dimensional accuracy.
