@@ -489,3 +489,27 @@ test('camera permission is not requested outside a secure context',async()=>{
  assert.equal(app.video.srcObject,null);
  assert.match(app.elements.cameraStatus.textContent,/HTTPS/);
 });
+
+
+test('orientation change invalidates the frozen calibration before any gate measurement',async()=>{
+ const app=makeHarness();
+ await app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,1);
+ app.elements.cameraCalibrate.fire('click');
+ app.tapQuad();
+ assert.match(app.elements.cameraStatus.textContent,/Плоскость откалибрована/i);
+ assert.equal(app.video.paused,true,'calibration must freeze the reference frame');
+
+ app.fireWindow('orientationchange');
+ await new Promise(resolve=>setImmediate(resolve));
+
+ assert.match(app.elements.cameraStatus.textContent,/Ориентация телефона изменилась/i);
+ assert.equal(app.video.paused,false,'orientation change must resume the live stream for a fresh calibration');
+ assert.equal(app.trackStops,0,'orientation change must keep the active stream but invalidate its measurements');
+ assert.equal(app.permissionCalls,1,'orientation change must not request a second camera permission');
+
+ app.elements.cameraGateCoplanarConfirmed.checked=true;
+ app.elements.cameraMeasureGate.fire('click');
+ assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/i);
+ assert.equal(app.registrationCalls,0,'a gate must not be registered from the pre-rotation calibration');
+});
