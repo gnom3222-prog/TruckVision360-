@@ -56,7 +56,7 @@ test('service worker installs the v315 core and removes only stale TruckVision c
         assert.equal(name, 'truckvision360-v316');
         return cache;
       },
-      keys: async () => ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v309', 'truckvision360-v310', 'truckvision360-v311', 'truckvision360-v312', 'truckvision360-v313', 'truckvision360-v314', 'truckvision360-v316', 'unrelated-app-cache'],
+      keys: async () => ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v309', 'truckvision360-v310', 'truckvision360-v311', 'truckvision360-v312', 'truckvision360-v313', 'truckvision360-v314', 'truckvision360-v315', 'truckvision360-v316', 'unrelated-app-cache'],
       delete: async name => { deletedCaches.push(name); return true; }
     }
   };
