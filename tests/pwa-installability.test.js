@@ -36,7 +36,7 @@ test('web app manifest advertises a valid 512px raster install icon', () => {
   assertPngDimensions('icon-512.png', 512, 512);
 });
 
-test('service worker installs the v310 core and removes only stale TruckVision caches', async () => {
+test('service worker installs the v311 core and removes only stale TruckVision caches', async () => {
   const listeners = new Map();
   const addedAssets = [];
   const deletedCaches = [];
@@ -53,10 +53,10 @@ test('service worker installs the v310 core and removes only stale TruckVision c
     },
     caches: {
       open: async name => {
-        assert.equal(name, 'truckvision360-v310');
+        assert.equal(name, 'truckvision360-v311');
         return cache;
       },
-      keys: async () => ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v309', 'truckvision360-v310', 'unrelated-app-cache'],
+      keys: async () => ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v309', 'truckvision360-v310', 'truckvision360-v311', 'unrelated-app-cache'],
       delete: async name => { deletedCaches.push(name); return true; }
     }
   };
@@ -72,6 +72,8 @@ test('service worker installs the v310 core and removes only stale TruckVision c
   assert.ok(addedAssets.includes('./manifest.webmanifest'));
   assert.ok(addedAssets.includes('./apple-touch-icon.png'));
   assert.ok(addedAssets.includes('./icon-512.png'));
+  assert.ok(addedAssets.includes('./articulated-planner.js?v=20261202-02'));
+  assert.ok(addedAssets.includes('./planner-worker.js?v=20261202-02'));
   assert.equal(skipWaitingCalls, 1);
 
   let activatePromise;
@@ -79,7 +81,7 @@ test('service worker installs the v310 core and removes only stale TruckVision c
   assert.ok(activatePromise, 'activate must register its cleanup promise');
   await activatePromise;
 
-  assert.deepEqual(deletedCaches, ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v309']);
+  assert.deepEqual(deletedCaches, ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v309', 'truckvision360-v310']);
   assert.equal(claimCalls, 1);
 });
 
@@ -105,7 +107,7 @@ test('service worker serves the cached app shell for an offline navigation witho
         return { source: 'unrelated-app-index' };
       },
       open: async name => {
-        assert.equal(name, 'truckvision360-v310');
+        assert.equal(name, 'truckvision360-v311');
         return {
           match: async request => {
             cacheLookups.push(request);
@@ -164,7 +166,7 @@ test('service worker keeps successful network cache writes alive without delayin
       caches: {
         match: async () => undefined,
         open: name => {
-          assert.equal(name, 'truckvision360-v310');
+          assert.equal(name, 'truckvision360-v311');
           return { then: onOpened => onOpened(cache) };
         }
       },
@@ -204,7 +206,9 @@ test('service worker keeps successful network cache writes alive without delayin
     }
   }
 
-  await verifyNetworkWrite({ url: '/truckvision.js?v=20261202-05', mode: 'same-origin', failWrite: false });
+  await verifyNetworkWrite({ url: '/truckvision.js?v=20261202-06', mode: 'same-origin', failWrite: false });
+  await verifyNetworkWrite({ url: '/articulated-planner.js?v=20261202-02', mode: 'same-origin', failWrite: false });
+  await verifyNetworkWrite({ url: '/planner-worker.js?v=20261202-02', mode: 'same-origin', failWrite: false });
   await verifyNetworkWrite({ url: '/icon-512.png', mode: 'no-cors', failWrite: true });
 });
 
@@ -234,7 +238,7 @@ test('service worker does not serve stale query-versioned assets while offline',
           return staleVersion;
         },
         open: async name => {
-          assert.equal(name, 'truckvision360-v310');
+          assert.equal(name, 'truckvision360-v311');
           return currentCache;
         }
       },
@@ -265,6 +269,8 @@ test('service worker does not serve stale query-versioned assets while offline',
       'a stale response in another origin cache must not satisfy this app request');
   }
 
-  await verifyExactCacheMatch({ path: '/truckvision.js?v=20261202-05', mode: 'same-origin' });
+  await verifyExactCacheMatch({ path: '/truckvision.js?v=20261202-06', mode: 'same-origin' });
+  await verifyExactCacheMatch({ path: '/articulated-planner.js?v=20261202-02', mode: 'same-origin' });
+  await verifyExactCacheMatch({ path: '/planner-worker.js?v=20261202-02', mode: 'same-origin' });
   await verifyExactCacheMatch({ path: '/icon.svg?v=20261201-8', mode: 'no-cors' });
 });
