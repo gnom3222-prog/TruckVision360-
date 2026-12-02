@@ -2914,3 +2914,30 @@ test('vehicle geometry calibration status rejects truthy but invalid vertical an
  }
  assert.equal(status.measurementProvenanceVerified,false);
 });
+
+test('asymmetric left-right tractor support travel remains bounded at both cab-side corners',()=>{
+ const q={x:0,y:0,psi:0,psiT:0};
+ const config=makeSuspensionTravelConfig(makeSuspensionTravelPoint(0.001,0.001,0.001));
+ for(const side of ['left','right']){
+  config.tractor.front[side]={compression:0,rebound:0,uncertainty:0.001};
+  config.tractor.rear[side]={compression:0,rebound:0,uncertainty:0.001};
+ }
+ // Deliberately asymmetric front support travel: left compression and
+ // right rebound must widen opposite sides of the rigid-plane envelope.
+ config.tractor.front.left={compression:0.06,rebound:0,uncertainty:0.005};
+ config.tractor.front.right={compression:0,rebound:0.07,uncertainty:0.005};
+ const p={...suspensionGeometryParams,suspensionTravel:config};
+ assert.deepEqual(physics.validateSuspensionTravel(config,p),[]);
+ const leftCorner=[
+  {x:1.0,y:1.05},{x:1.2,y:1.05},{x:1.2,y:1.2},{x:1.0,y:1.2}
+ ];
+ const rightCorner=leftCorner.map(point=>({x:point.x,y:-point.y}));
+ const left=physics.suspensionTravelDisplacementRange(leftCorner,q,p,'tractor');
+ const right=physics.suspensionTravelDisplacementRange(rightCorner,q,p,'tractor');
+ assert.ok(left.min<right.min,
+  'left-side compression must be represented in the left-side lower envelope');
+ assert.ok(right.max>left.max,
+  'right-side rebound must be represented in the right-side upper envelope');
+ assert.equal(left.status,'bounded-rigid-plane-support-envelope');
+ assert.equal(right.status,'bounded-rigid-plane-support-envelope');
+});
