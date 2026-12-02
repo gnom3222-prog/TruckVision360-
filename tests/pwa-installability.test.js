@@ -108,7 +108,7 @@ test('service worker serves the cached app shell for an offline navigation witho
         return { source: 'unrelated-app-index' };
       },
       open: async name => {
-        assert.equal(name, 'truckvision360-v311');
+        assert.equal(name, 'truckvision360-v312');
         return {
           match: async request => {
             cacheLookups.push(request);
@@ -167,7 +167,7 @@ test('service worker keeps successful network cache writes alive without delayin
       caches: {
         match: async () => undefined,
         open: name => {
-          assert.equal(name, 'truckvision360-v311');
+          assert.equal(name, 'truckvision360-v312');
           return { then: onOpened => onOpened(cache) };
         }
       },
@@ -240,7 +240,7 @@ test('service worker does not serve stale query-versioned assets while offline',
           return staleVersion;
         },
         open: async name => {
-          assert.equal(name, 'truckvision360-v311');
+          assert.equal(name, 'truckvision360-v312');
           return currentCache;
         }
       },
