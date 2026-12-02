@@ -813,8 +813,12 @@
  }
  function applySuspensionTravelToVerticalRange(range,polygon,q,params,vehiclePart){
   if(!range)return null;
+  // A static body profile is not a motion envelope. If suspension bounds are
+  // absent, or the configured support plane cannot be evaluated for this pose,
+  // keep the component height unknown instead of silently using the static range.
+  if(!params||params.suspensionTravel===undefined||params.suspensionTravel===null)return null;
   const displacement=suspensionTravelDisplacementRange(polygon,q,params,vehiclePart);
-  if(!displacement)return range;
+  if(!displacement)return null;
   return {
    min:range.min+displacement.min,
    max:range.max+displacement.max,
@@ -920,10 +924,22 @@
    check('mirrorLength','mirrorLengthUncertainty','длина оболочки зеркал');
   }
   const verticalProfiles=params&&params.vehicleVerticalProfiles||{};
+  const tractorBodyProfile=!!verticalProfiles['tractor-body'];
+  const trailerBodyProfile=!!verticalProfiles['trailer-body'];
   const cabProfile=!!verticalProfiles['tractor-cab'];
   const mirrorProfile=!!verticalProfiles.mirror&&params&&params.mirrorOutboard>0;
-  if((cabProfile||mirrorProfile)&&!params?.suspensionTravel){
-   missingBounds.push({parameter:'suspensionTravel',uncertainty:'suspensionTravel',label:'ход подвески шасси для вертикальной оболочки кабины/зеркал'});
+  if((tractorBodyProfile||trailerBodyProfile||cabProfile||mirrorProfile)&&
+     (!params||params.suspensionTravel===undefined||params.suspensionTravel===null)){
+   const activeProfiles=[
+    ...(tractorBodyProfile?['кузова тягача']:[]),
+    ...(trailerBodyProfile?['кузова полуприцепа']:[]),
+    ...(cabProfile?['кабины']:[]),
+    ...(mirrorProfile?['зеркал']:[])
+   ];
+   missingBounds.push({
+    parameter:'suspensionTravel',uncertainty:'suspensionTravel',
+    label:'измеренные диапазоны хода подвески для вертикальной оболочки '+activeProfiles.join(', ')
+   });
   }
   if((cabProfile||mirrorProfile)&&!params?.cabMountVerticalTravel){
    missingBounds.push({parameter:'cabMountVerticalTravel',uncertainty:'cabMountVerticalTravel.uncertainty',label:'отдельный вертикальный ход крепления кабины'});
