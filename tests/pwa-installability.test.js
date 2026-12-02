@@ -101,7 +101,8 @@ test('service worker serves the cached app shell for an offline navigation', asy
       open: async () => ({ put: async () => {} })
     },
     fetch: async () => { throw new Error('offline'); },
-    URL
+    URL,
+    Promise
   };
 
   vm.runInNewContext(read('sw.js'), sandbox, { filename: 'sw.js' });
@@ -155,7 +156,8 @@ test('service worker keeps successful network cache writes alive without delayin
         }
       },
       fetch: async () => response,
-      URL
+      URL,
+      Promise
     };
 
     vm.runInNewContext(read('sw.js'), sandbox, { filename: 'sw.js' });
