@@ -1832,3 +1832,14 @@ This regression verifies lifecycle handling only. It does not calibrate lens int
 - [ ] Repeat in Safari and the installed PWA on a physical iPhone. Browser tests do not establish optical accuracy or device-specific orientation behavior.
 
 This check verifies repeatability-state invalidation only; it is not a measurement-accuracy or collision-safety certification.
+
+
+## PWA v317 — ScreenOrientation change handling
+
+- [ ] Confirm the app uses the standard `screen.orientation` `change` event when the browser exposes it.
+- [ ] Confirm older browsers without `screen.orientation.addEventListener` use the legacy `window.orientationchange` fallback.
+- [ ] Rotate the iPhone with a frozen reference frame and verify that calibration and both partial repeatability series are invalidated.
+- [ ] Confirm the active stream resumes without a second permission prompt and requires a fresh four-point calibration.
+- [ ] Verify Service Worker `truckvision360-v317` caches `camera-measure.js?v=20261202-01` and removes only stale TruckVision caches.
+
+The standard event is supported by Safari on iOS 16.4 and later according to MDN compatibility data; the fallback remains for older browser engines. Device testing is still required.
