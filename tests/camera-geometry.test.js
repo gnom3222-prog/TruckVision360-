@@ -534,3 +534,28 @@ test('gate registration rejects a fabricated repeatability model or an under-siz
   );
  }
 });
+
+
+test('gate registration rejects zero final-frame width or height uncertainty',()=>{
+ const measurement=camera.estimateUncertainty({
+  referencePoints:rectangularReference,
+  referenceWidth:4,
+  referenceHeight:2,
+  measuredPoints:[{x:20,y:10},{x:80,y:10},{x:80,y:40},{x:20,y:40}],
+  sigmaPixels:2,
+  sigmaReferenceWidth:0.002,
+  sigmaReferenceHeight:0.002
+ });
+ const repeatability=repeatabilityFor(
+  measurement.sigmaWidth,measurement.sigmaHeight,measurement.width,measurement.height
+ );
+ const register=value=>camera.registerGateOnMap(value,{x:12,y:0},Math.PI/2,repeatability);
+ assert.throws(
+  ()=>register({...measurement,sigmaWidth:0}),
+  /Оценки 1σ ширины и высоты должны быть конечными и положительными/
+ );
+ assert.throws(
+  ()=>register({...measurement,sigmaHeight:0}),
+  /Оценки 1σ ширины и высоты должны быть конечными и положительными/
+ );
+});
