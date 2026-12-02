@@ -3691,6 +3691,38 @@ test('cab vertical clearance requires both chassis suspension and independent ca
  assert.equal(boundedResult.distance,0,'combined chassis and cab-mount envelope must prevent a false vertical-separation result');
 });
 
+test('tractor and trailer body profiles cannot claim vertical separation without suspension bounds',()=>{
+ const q={x:0,y:0,psi:0,psiT:0};
+ const geometry={
+  ...params,roadSurface:flatRoadSurface,
+  vehicleVerticalProfiles:{
+   'tractor-body':{zMin:0.4,zMax:0.8,uncertaintyMargin:0.02},
+   'trailer-body':{zMin:0.5,zMax:1.0,uncertaintyMargin:0.02}
+  }
+ };
+ const tractorObstacle=[{
+  name:'overhead obstacle above tractor body',
+  x:2.1,y:0,w:0.1,h:0.1,zMin:3.0,zMax:3.5,zUncertainty:0.01
+ }];
+ const tractorResult=planner.createClearanceChecker(tractorObstacle,geometry)(q);
+ const tractor=tractorResult.perPart.find(item=>item.vehiclePart==='тягач');
+ assert.ok(tractor);
+ assert.equal(tractor.component,'основной контур тягача');
+ assert.equal(tractor.verticalStatus,'vehicle-height-unverified');
+ assert.equal(tractor.distance,0);
+
+ const trailerObstacle=[{
+  name:'overhead obstacle above trailer body',
+  x:-5,y:0,w:0.1,h:0.1,zMin:3.0,zMax:3.5,zUncertainty:0.01
+ }];
+ const trailerResult=planner.createClearanceChecker(trailerObstacle,geometry)(q);
+ const trailer=trailerResult.perPart.find(item=>item.vehiclePart==='полуприцеп');
+ assert.ok(trailer);
+ assert.equal(trailer.component,'кузов полуприцепа');
+ assert.equal(trailer.verticalStatus,'vehicle-height-unverified');
+ assert.equal(trailer.distance,0);
+});
+
 test('ground-supported obstacle height is compared only in a calibrated road datum and bounded vehicle profile',()=>{
  const q={x:0,y:0,psi:0,psiT:0};
  const roadSurface={
