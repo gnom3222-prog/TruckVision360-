@@ -248,13 +248,16 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   // both jambs inward by half this amount models the narrowest opening.
   const conservativeClearWidth=clearWidth-widthUncertainty;
   const conservativePostWidth=postWidth+postWidthUncertainty;
+  // The obstacle must cover the union of every admissible jamb position, not
+  // only the narrowest opening. A wider opening moves each jamb outward by
+  // widthUncertainty/2 relative to nominal; comparing both width extremes
+  // therefore adds the full width bound to each jamb's outer envelope while
+  // preserving the worst-case inner face at the narrowed opening boundary.
+  const conservativeJambEnvelopeWidth=conservativePostWidth+widthUncertainty;
   const conservativeDepth=depth+depthUncertainty;
   const ux=Math.cos(heading),uy=Math.sin(heading);
   const nx=-uy,ny=ux;
-  // Move each jamb center out with its expanded thickness. This keeps the
-  // conservative inner face at the narrowed opening boundary while covering
-  // the largest admissible post width.
-  const halfOffset=conservativeClearWidth/2+conservativePostWidth/2;
+  const halfOffset=conservativeClearWidth/2+conservativeJambEnvelopeWidth/2;
   const headingDelta=headingUncertaintyDeg*Math.PI/180;
   const positionInflation=Math.SQRT2*positionUncertainty;
   const makePost=(side,name)=>{
@@ -265,10 +268,10 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     y:cy+along*uy+across*ny
    });
    const nominalPolygon=[
-    point(-conservativePostWidth/2,-conservativeDepth/2),
-    point(conservativePostWidth/2,-conservativeDepth/2),
-    point(conservativePostWidth/2,conservativeDepth/2),
-    point(-conservativePostWidth/2,conservativeDepth/2)
+    point(-conservativeJambEnvelopeWidth/2,-conservativeDepth/2),
+    point(conservativeJambEnvelopeWidth/2,-conservativeDepth/2),
+    point(conservativeJambEnvelopeWidth/2,conservativeDepth/2),
+    point(-conservativeJambEnvelopeWidth/2,conservativeDepth/2)
    ];
    // A heading error rotates every jamb vertex around the manually supplied
    // gate center. 2*R*sin(delta/2) bounds that displacement for |delta|.
@@ -285,6 +288,8 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
      nominalPostWidth:postWidth,
      postWidthUncertainty,
      conservativePostWidth,
+     widthUncertaintyOuterEnvelopeExtension:widthUncertainty,
+     conservativeJambEnvelopeWidth,
      nominalDepth:depth,
      depthUncertainty,
      conservativeDepth,
