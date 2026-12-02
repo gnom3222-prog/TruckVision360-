@@ -102,7 +102,6 @@ test('service worker serves the cached app shell for an offline navigation', asy
     },
     fetch: async () => { throw new Error('offline'); },
     URL,
-    Promise
   };
 
   vm.runInNewContext(read('sw.js'), sandbox, { filename: 'sw.js' });
