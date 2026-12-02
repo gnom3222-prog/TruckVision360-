@@ -1820,3 +1820,15 @@ The automated regression test exercises a mocked browser stream and the provenan
 - [ ] Repeat on physical iPhone Safari and installed PWA. Browser automation can verify state invalidation, but only the device test can confirm actual sensor orientation/resolution behavior.
 
 This regression verifies lifecycle handling only. It does not calibrate lens intrinsics, identify the physical lens module, correct distortion or rolling shutter, or establish dimensional accuracy.
+
+
+## Camera orientation-change partial-series regression — v318
+
+- [ ] Start the rear-camera stream with the explicit camera button and collect two of three gate frames; confirm the map has not been updated.
+- [ ] Rotate the iPhone before the third gate frame. Confirm the repeatability counter returns to the unevaluated state and no pre-rotation sample is retained.
+- [ ] Recalibrate and collect three new gate frames. Confirm registration is blocked after the first two new frames and occurs only after the third accepted frame.
+- [ ] Repeat the same sequence for an obstacle base: collect two frames, rotate, and confirm the obstacle is not added until three fresh post-rotation frames are accepted.
+- [ ] Confirm orientation change does not stop the active camera stream or request camera permission again, but does invalidate calibration and both partial repeatability series.
+- [ ] Repeat in Safari and the installed PWA on a physical iPhone. Browser tests do not establish optical accuracy or device-specific orientation behavior.
+
+This check verifies repeatability-state invalidation only; it is not a measurement-accuracy or collision-safety certification.
