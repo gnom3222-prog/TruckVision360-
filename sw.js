@@ -29,8 +29,7 @@ self.addEventListener('fetch', event => {
       finish();
       return response;
     }
-    Promise.resolve()
-      .then(() => caches.open(CACHE))
+    caches.open(CACHE)
       .then(cache => cache.put(request, response.clone()))
       .catch(() => undefined)
       .then(finish);
