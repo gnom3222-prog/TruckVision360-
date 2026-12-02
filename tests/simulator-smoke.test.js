@@ -2162,7 +2162,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v307 preserves control metadata and aligns planner resources',()=>{
+test('PWA v308 preserves control metadata and aligns planner resources',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2174,7 +2174,7 @@ test('PWA v307 preserves control metadata and aligns planner resources',()=>{
  assert.match(index,/articulated-planner\.js\?v=20261201-09/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261130-26/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261201-09/);
- assert.match(index,/truckvision\.js\?v=20261202-02/);
+ assert.match(index,/truckvision\.js\?v=20261202-03/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261130-11/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
@@ -2224,9 +2224,9 @@ test('PWA v307 preserves control metadata and aligns planner resources',()=>{
  assert.match(app,/steer:null,steerKnown:false/);
  assert.equal(app.includes('path[0]?.gear||1'),false);
  assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v307'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v308'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-26/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261202-02/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261202-03/);
  assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261201-09/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-11/);
@@ -2904,7 +2904,7 @@ test('route clearance advice discloses common tridem axle-spacing fallback assum
 });
 
 
-test('PWA v307 exposes separate combined 3D and horizontal mirror trajectory clearance',()=>{
+test('PWA v308 exposes separate combined 3D and horizontal mirror trajectory clearance',()=>{
  const plannerSource=fs.readFileSync(path.join(__dirname,'..','articulated-planner.js'),'utf8');
  const appSource=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
@@ -2919,9 +2919,9 @@ test('PWA v307 exposes separate combined 3D and horizontal mirror trajectory cle
  assert.match(appSource,/комбинированных 3D-нижних/);
  assert.match(appSource,/нижняя граница не подтверждает положительный зазор/);
  assert.match(index,/articulated-planner\.js\?v=20261201-09/);
- assert.match(index,/truckvision\.js\?v=20261202-02/);
+ assert.match(index,/truckvision\.js\?v=20261202-03/);
  assert.match(worker,/articulated-planner\.js\?v=20261201-09/);
- assert.match(serviceWorker,/truckvision360-v307/);
+ assert.match(serviceWorker,/truckvision360-v308/);
 });
 
 
@@ -2955,11 +2955,39 @@ test('parameter sensitivity exposes calibrated per-axle trailer clearance ranges
 });
 
 
-test('route playback uses the same inclusive articulation stop threshold as route assessment',()=>{
+test('articulation advisory bands classify inclusive boundaries and fail closed on unknown angles',()=>{
+ const {windowObject}=bootSimulator();
+ const classify=windowObject.TruckVisionClassifyArticulation;
+ assert.equal(typeof classify,'function');
+ const cases=[
+  [0,'normal',false,false,false],
+  [44.999,'normal',false,false,false],
+  [45,'warning',true,false,false],
+  [45.001,'warning',true,false,false],
+  [54.999,'warning',true,false,false],
+  [55,'stop',true,true,true],
+  [55.001,'stop',true,true,true],
+  [180,'stop',true,true,true],
+  [-0.001,'unknown',false,false,true],
+  [180.001,'unknown',false,false,true],
+  [NaN,'unknown',false,false,true],
+  [Infinity,'unknown',false,false,true]
+ ];
+ for(const [degrees,status,warning,stop,blocked] of cases){
+  const result=classify(degrees);
+  assert.equal(result.status,status,String(degrees));
+  assert.equal(result.warning,warning,String(degrees));
+  assert.equal(result.stop,stop,String(degrees));
+  assert.equal(result.blocked,blocked,String(degrees));
+ }
  const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
+ assert.match(source,/const ARTICULATION_WARNING_DEG=45/);
  assert.match(source,/const ARTICULATION_STOP_DEMO_DEG=55/);
- assert.match(source,/const articulationBlocked=maxBeta>=ARTICULATION_STOP_DEMO_DEG/);
- assert.equal((source.match(/safety\.beta>55/g)||[]).length,0);
- assert.equal((source.match(/safety\.beta>=ARTICULATION_STOP_DEMO_DEG/g)||[]).length,4);
+ assert.match(source,/const articulationClassification=classifyArticulationAngle\(maxBeta\)/);
+ assert.match(source,/const articulationBlocked=articulationClassification\.blocked/);
+ assert.match(source,/classifyArticulationAngle\(safety\.beta\)\.blocked/);
+ assert.match(source,/classifyArticulationAngle\(routeAssessment\.maxBeta\)\.blocked/);
+ assert.equal((source.match(/safety\.beta>=ARTICULATION_STOP_DEMO_DEG/g)||[]).length,0);
+ assert.equal((source.match(/a\.beta>=ARTICULATION_(?:WARNING|STOP)_DEMO_DEG/g)||[]).length,0);
  assert.match(source,/угол сочленения достиг программного порога '\+ARTICULATION_STOP_DEMO_DEG/);
-});
+});;

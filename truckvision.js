@@ -10,6 +10,18 @@ let SCALE=26;
 const ARTICULATION_WARNING_DEG=45;
 const ARTICULATION_STOP_DEMO_DEG=55;
 
+// Keep advisory and virtual-playback thresholds on one inclusive classification.
+// These are software policy thresholds, not vehicle/OEM articulation limits.
+function classifyArticulationAngle(degrees){
+ if(!Number.isFinite(degrees)||degrees<0||degrees>180){
+  return {status:'unknown',warning:false,stop:false,blocked:true};
+ }
+ const stop=degrees>=ARTICULATION_STOP_DEMO_DEG;
+ const warning=degrees>=ARTICULATION_WARNING_DEG;
+ return {status:stop?'stop':warning?'warning':'normal',warning,stop,blocked:stop};
+}
+window.TruckVisionClassifyArticulation=classifyArticulationAngle;
+
 const OPTIONAL_UNMEASURED_SUPPORT_TRACK_KEYS=new Set(['tractorFrontTrack','tractorSteeringTrack','tractorRearTrack','trailerTrack']);
 let gateMeasurementProvenance=null;
 const GATE_MEASUREMENT_SNAPSHOT_KEYS=[
@@ -1130,9 +1142,12 @@ function updateAssistant(){
    color='#ff8585';
   }else if(a.perceptionDataUnavailable){
    message='Нет свежей карты LiDAR/камер. Числовой зазор и свободный путь не рассчитываются; отдельные вручную зарегистрированные объекты не заменяют полную карту окружающей среды.';
-   if(a.beta>=ARTICULATION_STOP_DEMO_DEG){
+   const articulationStatus=classifyArticulationAngle(a.beta);
+   if(articulationStatus.status==='unknown'){
+    message+=' Дополнительно: угол сочленения не определён. Остановитесь и проверьте положение полуприцепа.';
+   }else if(articulationStatus.stop){
     message+=' Дополнительно: большой угол сочленения '+a.beta.toFixed(0)+'°; не продолжайте резкий задний ход.';
-   }else if(a.beta>=ARTICULATION_WARNING_DEG){
+   }else if(articulationStatus.warning){
     message+=' Дополнительно: угол сочленения '+a.beta.toFixed(0)+'° требует внимания.';
    }
    color='#ffd18b';
@@ -1141,9 +1156,12 @@ function updateAssistant(){
    message='Зазор до препятствий не подтверждён: геометрия автопоезда не откалибрована. '+
     trackReasons+(a.clearanceGeometryCalibration.errors.length>3?' Имеются и другие незаданные размеры или допуски.':'')+
     ' Числовое значение зазора не показывается; проверьте фактическое пространство.';
-   if(a.beta>=ARTICULATION_STOP_DEMO_DEG){
+   const articulationStatus=classifyArticulationAngle(a.beta);
+   if(articulationStatus.status==='unknown'){
+    message+=' Дополнительно: угол сочленения не определён. Остановитесь и проверьте положение полуприцепа.';
+   }else if(articulationStatus.stop){
     message+=' Дополнительно: большой угол сочленения '+a.beta.toFixed(0)+'°; не продолжайте резкий задний ход.';
-   }else if(a.beta>=ARTICULATION_WARNING_DEG){
+   }else if(articulationStatus.warning){
     message+=' Дополнительно: угол сочленения '+a.beta.toFixed(0)+'° требует внимания.';
    }
    color='#ffd18b';
@@ -1153,12 +1171,15 @@ function updateAssistant(){
     ' м; нижняя оценка после допусков '+effectiveClearance.toFixed(2)+
     ' м. Свободный проход не подтверждён; проверьте фактическое пространство.';
    color='#ff8585';
-  }else if(a.beta>=ARTICULATION_STOP_DEMO_DEG){
+  }else if(classifyArticulationAngle(a.beta).status==='unknown'){
+   message='Стоп! Угол сочленения не определён. Остановитесь и проверьте положение полуприцепа.';
+   color='#ff8585';
+  }else if(classifyArticulationAngle(a.beta).stop){
    message='Осторожно! Большой угол сочленения '+
     a.beta.toFixed(0)+
     ' градусов. Уменьшите угол складывания. Не продолжайте резкий задний ход.';
    color='#ffd18b';
-  }else if(a.beta>=ARTICULATION_WARNING_DEG){
+  }else if(classifyArticulationAngle(a.beta).warning){
    message='Предупреждение: угол сочленения достиг '+a.beta.toFixed(0)+
     '°. Это программный порог внимания, а не предел устойчивости. Снизьте скорость и проверьте положение полуприцепа.';
    color='#ffd18b';
@@ -1991,8 +2012,9 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
   wheelClearanceSpacingUncertaintyIncomplete||perceptionRouteCoverageIncomplete||articulationBoundIncomplete||
   (Number.isFinite(effectiveClearance)&&effectiveClearance<0.35);
  const clearanceInsufficient=clearanceInsufficientForOtherReasons||!routeControlMetadataComplete;
- const articulationWarning=maxBeta>=ARTICULATION_WARNING_DEG;
- const articulationBlocked=maxBeta>=ARTICULATION_STOP_DEMO_DEG;
+ const articulationClassification=classifyArticulationAngle(maxBeta);
+ const articulationWarning=articulationClassification.warning;
+ const articulationBlocked=articulationClassification.blocked;
  const score=routeControlMetadataComplete?
   gearChanges*1.2+(steeringChanges+initialSteeringActions)*0.4+(reverseDistance>0?1.5:0)+(articulationWarning?3:maxBeta>30?1.5:0)+
    (effectiveClearance<0.35?4:effectiveClearance<0.75?2:effectiveClearance<1.5?1:0)+(!reached?3:0)+(collision?8:0):
@@ -2076,7 +2098,9 @@ function routeMetrics(path,minimumClearanceLowerBound=Infinity,sweptClearanceDet
  if(!reached)reasons.push('конечное положение не достигнуто в заданных допусках');
  if(terminalHeadingMismatch)reasons.push('конечный курс тягача вне допуска');
  if(terminalArticulationMismatch)reasons.push('полуприцеп не выровнен в заданном допуске');
- if(articulationBlocked){
+ if(articulationClassification.status==='unknown'){
+  reasons.push('угол сочленения не определён; виртуальный автопроезд заблокирован');
+ }else if(articulationClassification.stop){
   reasons.push('пиковая оценка угла сочленения достигла программного порога '+ARTICULATION_STOP_DEMO_DEG+
    '° около '+articulationLimitDistance.toFixed(1)+' м пути');
  }else if(articulationWarning){
@@ -3798,10 +3822,14 @@ function updateReadouts(){
 
  const angle=Math.abs(beta*180/Math.PI);
 
- if(angle>=ARTICULATION_STOP_DEMO_DEG){
+ const articulationClassification=classifyArticulationAngle(angle);
+  if(articulationClassification.status==='unknown'){
+  $('mode').textContent='ВНИМАНИЕ: угол сочленения не определён';
+  $('mode').style.color='#ff8585';
+ }else if(articulationClassification.stop){
   $('mode').textContent='ВНИМАНИЕ: большой угол сочленения';
   $('mode').style.color='#ff8585';
- }else if(angle>=ARTICULATION_WARNING_DEG){
+ }else if(articulationClassification.warning){
   $('mode').textContent='Предупреждение: угол сочленения';
   $('mode').style.color='#ffd18b';
  }else{
@@ -3963,10 +3991,11 @@ function updateRoutePlayback(){
  $('speedSet').value='0.35';
  const safety=assessScene(state);
  const effective=safety.nearest.distance-2*Math.max(0,cfg.measurementUncertainty);
- if(safety.collision||safety.beta>=ARTICULATION_STOP_DEMO_DEG||(Number.isFinite(effective)&&effective<0.35)){
+ if(safety.collision||classifyArticulationAngle(safety.beta).blocked||(Number.isFinite(effective)&&effective<0.35)){
   stopRoutePlayback(safety.collision?
    'Автопроезд остановлен перед расчётным столкновением с '+safety.nearest.name+'.':
-   safety.beta>=ARTICULATION_STOP_DEMO_DEG?'Автопроезд остановлен: угол сочленения достиг программного порога '+ARTICULATION_STOP_DEMO_DEG+'°.':
+   classifyArticulationAngle(safety.beta).status==='unknown'?'Автопроезд остановлен: угол сочленения не определён.':
+   classifyArticulationAngle(safety.beta).stop?'Автопроезд остановлен: угол сочленения достиг программного порога '+ARTICULATION_STOP_DEMO_DEG+'°.':
    'Автопроезд остановлен: зазор меньше установленного резерва.');
  }
 }
@@ -3987,11 +4016,13 @@ function simulationStep(dt){
   if(routePlayback.active){
    const safety=assessScene(state);
    const effective=safety.nearest.distance-2*Math.max(0,cfg.measurementUncertainty);
-   if(safety.collision||safety.beta>=ARTICULATION_STOP_DEMO_DEG||(Number.isFinite(effective)&&effective<0.35)){
+   if(safety.collision||classifyArticulationAngle(safety.beta).blocked||(Number.isFinite(effective)&&effective<0.35)){
     state=previous;
     stopRoutePlayback(safety.collision?
      'Автопроезд остановлен перед расчётным столкновением с препятствием '+safety.nearest.name+'.':
-     safety.beta>=ARTICULATION_STOP_DEMO_DEG?
+     classifyArticulationAngle(safety.beta).status==='unknown'?
+     'Автопроезд остановлен: угол сочленения не определён.':
+     classifyArticulationAngle(safety.beta).stop?
      'Автопроезд остановлен: опасный угол сочленения '+safety.beta.toFixed(1)+'°.':
      'Автопроезд остановлен перед зоной недостаточного расчётного зазора.');
     break;
@@ -4971,7 +5002,7 @@ $('routeStart').onclick=()=>{
   return;
  }
  if(routeAssessment.collision||!routeAssessment.reached||routeAssessment.clearanceInsufficient||
-    wheelCheckUnverified||routeAssessment.maxBeta>=ARTICULATION_STOP_DEMO_DEG||
+    wheelCheckUnverified||classifyArticulationAngle(routeAssessment.maxBeta).blocked||
     (Number.isFinite(clearance)&&clearance<0.35)){
   $('routeAdvice').textContent=wheelCheckUnverified?
    'Автопроезд не запущен: проверка отдельных колёс не завершена или не подтверждена. Исправьте входные данные и постройте маршрут заново.':
