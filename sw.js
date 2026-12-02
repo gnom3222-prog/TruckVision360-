@@ -41,7 +41,7 @@ self.addEventListener('fetch', event => {
   if (isAppCode) {
     event.respondWith(fetch(request).then(cacheSuccessfulResponse).catch(() => {
       finish();
-      return caches.match(request, {ignoreSearch: true}).then(cached =>
+      return caches.match(request).then(cached =>
         cached || (request.mode === 'navigate' ? caches.match('./index.html') : Promise.reject(new Error('Offline resource unavailable')))
       );
     }).catch(error => {
@@ -49,7 +49,7 @@ self.addEventListener('fetch', event => {
       throw error;
     }));
   } else {
-    event.respondWith(caches.match(request, {ignoreSearch: true}).then(cached => {
+    event.respondWith(caches.match(request).then(cached => {
       if (cached) {
         finish();
         return cached;
