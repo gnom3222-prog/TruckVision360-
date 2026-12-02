@@ -3445,7 +3445,7 @@ const parameterTrailerAxleClearanceNote=parameterTrailerAxleSensitivity.status==
    '; после резерва погрешности: '+(Number.isFinite(m.effectiveClearance)?m.effectiveClearance.toFixed(2)+' м':'не определено')+
    '; устойчивость стартового действия: '+(sensitivity.status==='stable-start-action'?'сохранилось при повторном поиске с увеличенным требуемым зазором':sensitivity.status==='zero-reserve'?'не проверялась из-за нулевого резерва':'не подтверждена')+
    '; столкновение: '+(m.collision?'да':'не выявлено')+
-   '. Курс у цели проверен относительно заданного угла и допуска; учебный расчёт, не гарантия безопасности.'+geometryNote+parameterNote+poseRecommendationNote+jointAdviceNote;
+   '. Курс у цели проверен относительно заданного угла и допуска; учебный расчёт, не гарантия безопасности.'+geometryNote+parameterNote+poseRecommendationNote+jointAdviceNote+axleScrubEvidenceText;
   draw();
  }catch(error){
   if(token!==routeBuildToken)return;
