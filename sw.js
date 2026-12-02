@@ -40,11 +40,12 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   const isAppCode = request.mode === 'navigate' || /\.(?:html|js)$/.test(url.pathname);
   if (isAppCode) {
-    event.respondWith(fetch(request).then(cacheSuccessfulResponse).catch(() =>
-      caches.match(request, {ignoreSearch: true}).then(cached =>
+    event.respondWith(fetch(request).then(cacheSuccessfulResponse).catch(() => {
+      finish();
+      return caches.match(request, {ignoreSearch: true}).then(cached =>
         cached || (request.mode === 'navigate' ? caches.match('./index.html') : Promise.reject(new Error('Offline resource unavailable')))
-      )
-    ).catch(error => {
+      );
+    }).catch(error => {
       finish();
       throw error;
     }));
