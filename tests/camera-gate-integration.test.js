@@ -129,3 +129,53 @@ test('camera-derived width screening envelope reaches both gate-jamb obstacle en
   2*envelope[0].gateUncertainty.totalInflation;
  assert.ok(Math.abs(remainingOpening-expectedOpening)<1e-8);
 });
+
+
+test('camera-derived height screening envelope reaches the gate lintel vertical obstacle',()=>{
+ const points=[
+  {x:0,y:0},{x:4,y:0},{x:4,y:2},{x:0,y:2}
+ ];
+ const registration=camera.registerGateOnMap(
+  {width:4,height:2,points,...stableUncertainty},
+  {x:12,y:-3},
+  Math.PI/2,
+  repeatabilityFor()
+ );
+ assert.ok(registration.heightUncertaintyBound>0);
+ assert.ok(Math.abs(registration.heightUncertaintyBound-0.04)<1e-9);
+ assert.equal(registration.clearHeight,2);
+
+ const obstacles=planner.createGateObstacles({
+  centerX:registration.centerX,
+  centerY:registration.centerY,
+  clearWidth:registration.clearWidth,
+  postWidth:0.25,
+  depth:0.6,
+  heading:registration.headingRadians,
+  widthUncertainty:registration.widthUncertaintyBound,
+  postWidthUncertainty:0.02,
+  depthUncertainty:0.03,
+  positionUncertainty:0.05,
+  headingUncertaintyDeg:1,
+  lintel:{
+   clearHeight:registration.clearHeight,
+   clearHeightUncertainty:registration.heightUncertaintyBound,
+   floorDatumUncertainty:0.02,
+   thickness:0.25,
+   thicknessUncertainty:0.01,
+   span:4.6,
+   spanUncertainty:0.1,
+   depth:0.45,
+   depthUncertainty:0.02
+  }
+ });
+ const lintel=obstacles.find(obstacle=>obstacle.kind==='gate-lintel');
+ assert.ok(lintel,'the measured lintel must be represented as a separate obstacle');
+ assert.equal(lintel.zMin,registration.clearHeight);
+ assert.equal(lintel.zMax,registration.clearHeight+0.25);
+ assert.equal(lintel.gateUncertainty.clearHeightUncertainty,registration.heightUncertaintyBound);
+ assert.ok(Math.abs(
+  lintel.zUncertainty-
+  (registration.heightUncertaintyBound+0.02+0.01)
+ )<1e-9);
+});
