@@ -513,12 +513,13 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
       const bounds=polygonBounds(component.polygon);
       const aabbLowerBound=aabbDistance(bounds,obstacle.bounds);
       const mirror=mirrorByComponent.get(component);
+      const canCompareVertical=!!component.verticalRange&&!!obstacle.verticalRange;
       const improvesPart=aabbLowerBound<perPart[i].distance||
-       (Math.abs(aabbLowerBound-perPart[i].distance)<=1e-12&&perPart[i].verticalStatus!=='vertical-overlap');
+       (canCompareVertical&&Math.abs(aabbLowerBound-perPart[i].distance)<=1e-12&&perPart[i].verticalStatus!=='vertical-overlap');
       const improvesMirror=!!mirror&&(
        aabbLowerBound<mirror.horizontalDistance||aabbLowerBound<mirror.distance||
-       (Math.abs(aabbLowerBound-mirror.horizontalDistance)<=1e-12&&mirror.verticalStatus!=='vertical-overlap')||
-       (Math.abs(aabbLowerBound-mirror.distance)<=1e-12&&mirror.distanceVerticalStatus!=='vertical-overlap')
+       (canCompareVertical&&Math.abs(aabbLowerBound-mirror.horizontalDistance)<=1e-12&&mirror.verticalStatus!=='vertical-overlap')||
+       (canCompareVertical&&Math.abs(aabbLowerBound-mirror.distance)<=1e-12&&mirror.distanceVerticalStatus!=='vertical-overlap')
       );
       if(!improvesPart&&!improvesMirror)continue;
       const componentVerticalRange=adjustVerticalRangeToRoadSurface(component.verticalRange,component.polygon,p);
