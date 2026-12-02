@@ -2031,6 +2031,36 @@ test('simulator trusts stable joint re-optimization when fixed-candidate first a
   ambiguousScenarios:[],
   note:'Синтетический тест: первое действие меняется в одном совместном сценарии.'
  };
+ workerResult.recommendationEvidence={
+  status:'compared-different-action',
+  selected:{index:0,label:'левый вариант',cost:1,action:{
+   initialGear:1,firstTurn:'left',steeringWheelDirection:'left',firstTurnGear:1,
+   tractorYawDirection:'left',firstTurnDistance:0.4
+  }},
+  alternative:{index:1,label:'правый вариант',cost:1.1,action:{
+   initialGear:1,firstTurn:'right',steeringWheelDirection:'right',firstTurnGear:1,
+   tractorYawDirection:'right',firstTurnDistance:0.4
+  }},
+  scoreDelta:0.1,
+  componentDeltas:{pathLength:0.1,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0},
+  axleScrubExposureComparison:{
+   status:'diagnostic-only',
+   selectedByAxle:[0.1,0.2,0.3],
+   alternativeByAxle:[0.15,0.25,0.35],
+   alternativeMinusSelectedByAxle:[0.05,0.05,0.05],
+   selectedTotal:0.6,alternativeTotal:0.75,alternativeMinusSelectedTotal:0.15,
+   spacingUncertaintyComparison:{
+    status:'complete',
+    perAxle:[0.1,0.2,0.3].map((value,index)=>({
+     axleIndex:index+1,
+     status:'selected-lower-within-spacing-bounds',
+     selectedInterval:{lower:value-0.01,upper:value+0.01},
+     alternativeInterval:{lower:value+0.04,upper:value+0.06}
+    }))
+   },
+   includedInCandidateCost:false
+  }
+ };
  workerResult.candidateRoutes=[
   candidate(0,'левый вариант',states,recommendation),
   candidate(1,'правый вариант фиксированного сравнения',alternativeStates,{
@@ -2050,6 +2080,12 @@ test('simulator trusts stable joint re-optimization when fixed-candidate first a
  assert.equal(elements.alternativeRouteSelect.style.display,'none');
  assert.match(elements.routeAdvice.textContent,/Начало манёвра:/);
  assert.match(elements.routeAdvice.textContent,/руль влево/);
+ assert.match(elements.routeAdvice.textContent,/Отдельная геометрическая диагностика бокового перемещения трёх осей/);
+ assert.match(elements.routeAdvice.textContent,/выбранный вариант 0\.60 м, альтернатива 0\.75 м/);
+ assert.match(elements.routeAdvice.textContent,/0\.05\/0\.05\/0\.05 м/);
+ assert.match(elements.routeAdvice.textContent,/интервал выбранного варианта ниже/);
+ assert.match(elements.routeAdvice.textContent,/не фактическое скольжение шин/);
+ assert.match(elements.difficultyAdvice.textContent,/Отдельная геометрическая диагностика бокового перемещения трёх осей/);
  assert.match(elements.routeAdvice.textContent,/Повторная оптимизация каждого совместного сценария/);
  assert.match(elements.routeAdvice.textContent,/первое действие меняется/);
  assert.match(elements.difficultyAdvice.textContent,/Сложность:/);
