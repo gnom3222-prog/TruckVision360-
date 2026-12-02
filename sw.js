@@ -10,28 +10,54 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  const url = new URL(request.url);
-  const isAppCode = request.mode === 'navigate' || /\.(?:html|js)$/.test(url.pathname);
-  if (isAppCode) {
-    event.respondWith(fetch(request).then(response => {
-      if (response && response.ok) {
-        const copy = response.clone();
-        caches.open(CACHE).then(cache => cache.put(request, copy));
-      }
+
+  // Register the lifetime extension synchronously. A successful response may be
+  // returned to the page immediately while its cache write finishes in the
+  // background; waitUntil keeps the worker alive until that write settles.
+  let finishCacheWrite;
+  let cacheWriteFinished = false;
+  const cacheWriteLifetime = new Promise(resolve => { finishCacheWrite = resolve; });
+  const finish = () => {
+    if (cacheWriteFinished) return;
+    cacheWriteFinished = true;
+    finishCacheWrite();
+  };
+  event.waitUntil(cacheWriteLifetime);
+
+  const cacheSuccessfulResponse = response => {
+    if (!response || !response.ok) {
+      finish();
       return response;
-    }).catch(() => caches.match(request, {ignoreSearch: true}).then(cached =>
-      cached || (request.mode === 'navigate' ? caches.match('./index.html') : Promise.reject(new Error('Offline resource unavailable')))
-    )));
+    }
+    Promise.resolve()
+      .then(() => caches.open(CACHE))
+      .then(cache => cache.put(request, response.clone()))
+      .catch(() => undefined)
+      .then(finish);
+    return response;
+  };
+
+  const url = new URL(request.url);
+  const isAppCode = request.mode === 'navigate' || /\\.(?:html|js)$/.test(url.pathname);
+  if (isAppCode) {
+    event.respondWith(fetch(request).then(cacheSuccessfulResponse).catch(() =>
+      caches.match(request, {ignoreSearch: true}).then(cached =>
+        cached || (request.mode === 'navigate' ? caches.match('./index.html') : Promise.reject(new Error('Offline resource unavailable')))
+      )
+    ).catch(error => {
+      finish();
+      throw error;
+    }));
   } else {
     event.respondWith(caches.match(request, {ignoreSearch: true}).then(cached => {
-      if (cached) return cached;
-      return fetch(request).then(response => {
-        if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE).then(cache => cache.put(request, copy));
-        }
-        return response;
-      });
+      if (cached) {
+        finish();
+        return cached;
+      }
+      return fetch(request).then(cacheSuccessfulResponse);
+    }).catch(error => {
+      finish();
+      throw error;
     }));
   }
 });
