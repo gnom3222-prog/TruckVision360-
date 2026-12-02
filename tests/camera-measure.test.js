@@ -432,15 +432,23 @@ test('a late camera stream is stopped when the user stops a pending permission r
 test('an active camera stream is stopped when the page becomes hidden',async()=>{
  const app=makeHarness();
  await app.elements.cameraStart.fire('click');
- app.elements.cameraCalibrate.fire('click');
- app.tapQuad();
- assert.equal(app.video.paused,false);
+ const activeTrack=app.tracks[0];
+ assert.ok(activeTrack,'the rear-camera stream must expose its video track');
+ assert.equal(activeTrack.readyState,'live');
  assert.notEqual(app.video.srcObject,null);
  assert.equal(app.permissionCalls,1);
 
+ app.elements.cameraCalibrate.fire('click');
+ app.tapQuad();
+ assert.equal(app.video.paused,true,'calibration intentionally freezes the selected frame while the media track remains live');
+ assert.equal(activeTrack.readyState,'live');
+ const pauseCallsBeforeHidden=app.video.pauseCalls;
+
  app.setVisibility('hidden');
+ assert.equal(app.video.pauseCalls,pauseCallsBeforeHidden+1,'backgrounding must invoke camera shutdown even when the calibration frame is already paused');
  assert.equal(app.video.paused,true);
  assert.equal(app.video.srcObject,null);
+ assert.equal(activeTrack.readyState,'ended');
  assert.equal(app.trackStops,1);
  assert.match(app.elements.cameraStatus.textContent,/Страница перешла в фон/);
 
