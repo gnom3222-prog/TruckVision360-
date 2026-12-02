@@ -2955,11 +2955,36 @@ test('parameter sensitivity exposes calibrated per-axle trailer clearance ranges
 });
 
 
-test('route playback uses the same inclusive articulation stop threshold as route assessment',()=>{
+test('articulation advisory bands classify exact inclusive boundaries consistently',()=>{
+ const {windowObject}=bootSimulator();
+ const classify=windowObject.TruckVisionClassifyArticulation;
+ assert.equal(typeof classify,'function');
+ const cases=[
+  [0,'normal',false,false],
+  [44.999,'normal',false,false],
+  [45,'warning',true,false],
+  [45.001,'warning',true,false],
+  [54.999,'warning',true,false],
+  [55,'stop',true,true],
+  [55.001,'stop',true,true],
+  [180,'stop',true,true],
+  [-0.001,'unknown',false,false],
+  [180.001,'unknown',false,false],
+  [NaN,'unknown',false,false],
+  [Infinity,'unknown',false,false]
+ ];
+ for(const [degrees,status,warning,stop] of cases){
+  const result=classify(degrees);
+  assert.equal(result.status,status,String(degrees));
+  assert.equal(result.warning,warning,String(degrees));
+  assert.equal(result.stop,stop,String(degrees));
+ }
  const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
+ assert.match(source,/const ARTICULATION_WARNING_DEG=45/);
  assert.match(source,/const ARTICULATION_STOP_DEMO_DEG=55/);
- assert.match(source,/const articulationBlocked=maxBeta>=ARTICULATION_STOP_DEMO_DEG/);
- assert.equal((source.match(/safety\.beta>55/g)||[]).length,0);
- assert.equal((source.match(/safety\.beta>=ARTICULATION_STOP_DEMO_DEG/g)||[]).length,4);
+ assert.match(source,/const articulationClassification=classifyArticulationAngle\(maxBeta\)/);
+ assert.match(source,/classifyArticulationAngle\(safety\.beta\)\.stop/);
+ assert.equal((source.match(/safety\.beta>=ARTICULATION_STOP_DEMO_DEG/g)||[]).length,0);
+ assert.equal((source.match(/a\.beta>=ARTICULATION_(?:WARNING|STOP)_DEMO_DEG/g)||[]).length,0);
  assert.match(source,/угол сочленения достиг программного порога '\+ARTICULATION_STOP_DEMO_DEG/);
 });
