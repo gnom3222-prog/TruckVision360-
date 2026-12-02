@@ -577,9 +577,9 @@
   }
   const sigmaWidth=measurement.sigmaWidth;
   const sigmaHeight=measurement.sigmaHeight;
-  if(!Number.isFinite(sigmaWidth)||sigmaWidth<0||sigmaWidth>25||
-     !Number.isFinite(sigmaHeight)||sigmaHeight<0||sigmaHeight>25){
-   throw new Error('Оценки 1σ ширины и высоты должны быть конечными и неотрицательными.');
+  if(!Number.isFinite(sigmaWidth)||sigmaWidth<=0||sigmaWidth>25||
+     !Number.isFinite(sigmaHeight)||sigmaHeight<=0||sigmaHeight>25){
+   throw new Error('Оценки 1σ ширины и высоты должны быть конечными и положительными.');
   }
   if(!repeatability||
      repeatability.uncertaintyModel!=='observed-range-plus-per-frame-2sigma-screening'||
