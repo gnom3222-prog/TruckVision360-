@@ -607,10 +607,13 @@
   const hMin=supports.reduce((sum,point)=>sum+point.min,0)/supports.length;
   const hMax=supports.reduce((sum,point)=>sum+point.max,0)/supports.length;
   const xCenter=definitions.reduce((sum,axle)=>sum+axle.x,0)/definitions.length;
-  let pitchDistanceLowerBound=0,xCenterUncertainty=0;
+  let pitchPairs=[],xCenterUncertainty=0;
   if(vehiclePart==='tractor'){
    const wheelbaseUncertainty=params.wheelbaseUncertainty??0;
-   pitchDistanceLowerBound=params.wheelbase-wheelbaseUncertainty;
+   pitchPairs=[{
+    first:'front',last:'rear',
+    distanceLowerBound:params.wheelbase-wheelbaseUncertainty
+   }];
    xCenterUncertainty=wheelbaseUncertainty/2;
   }else{
    const spacings=trailerAxleSpacings(params);
@@ -618,19 +621,25 @@
     (params.trailerAxleSpacing12Uncertainty??0):(params.trailerAxleSpacingUncertainty??0);
    const spacing23Uncertainty=(params.trailerAxleSpacing23??0)>0?
     (params.trailerAxleSpacing23Uncertainty??0):(params.trailerAxleSpacingUncertainty??0);
-   pitchDistanceLowerBound=spacings[0]+spacings[1]-spacing12Uncertainty-spacing23Uncertainty;
+   // Independent suspension travel at the middle axle can create a steeper
+   // local support slope than the axle-1-to-axle-3 secant. Bound every pair.
+   pitchPairs=[
+    {first:'axle1',last:'axle2',distanceLowerBound:spacings[0]-spacing12Uncertainty},
+    {first:'axle2',last:'axle3',distanceLowerBound:spacings[1]-spacing23Uncertainty},
+    {first:'axle1',last:'axle3',distanceLowerBound:spacings[0]+spacings[1]-spacing12Uncertainty-spacing23Uncertainty}
+   ];
    xCenterUncertainty=(spacing12Uncertainty+spacing23Uncertainty)/3;
   }
-  const pitchPair=vehiclePart==='tractor'?
-   {first:'front',last:'rear',distance:pitchDistanceLowerBound}:
-   {first:'axle1',last:'axle3',distance:pitchDistanceLowerBound};
   let pitchMin=Infinity,pitchMax=-Infinity;
-  for(const side of ['left','right']){
-   const first=supports.find(point=>point.axle===pitchPair.first&&point.side===side);
-   const last=supports.find(point=>point.axle===pitchPair.last&&point.side===side);
-   if(!first||!last||!Number.isFinite(pitchPair.distance)||pitchPair.distance<=0)return null;
-   pitchMin=Math.min(pitchMin,(first.min-last.max)/pitchPair.distance);
-   pitchMax=Math.max(pitchMax,(first.max-last.min)/pitchPair.distance);
+  for(const pair of pitchPairs){
+   if(!Number.isFinite(pair.distanceLowerBound)||pair.distanceLowerBound<=0)return null;
+   for(const side of ['left','right']){
+    const first=supports.find(point=>point.axle===pair.first&&point.side===side);
+    const last=supports.find(point=>point.axle===pair.last&&point.side===side);
+    if(!first||!last)return null;
+    pitchMin=Math.min(pitchMin,(first.min-last.max)/pair.distanceLowerBound);
+    pitchMax=Math.max(pitchMax,(first.max-last.min)/pair.distanceLowerBound);
+   }
   }
   let rollMin=Infinity,rollMax=-Infinity;
   for(const axle of definitions){
@@ -640,7 +649,7 @@
    rollMin=Math.min(rollMin,(left.min-right.max)/axle.trackLowerBound);
    rollMax=Math.max(rollMax,(left.max-right.min)/axle.trackLowerBound);
   }
-  if(!Number.isFinite(pitchDistanceLowerBound)||pitchDistanceLowerBound<=0)return null;
+  if(!pitchPairs.length||!Number.isFinite(pitchMin)||!Number.isFinite(pitchMax))return null;
   return {hMin,hMax,pitchMin,pitchMax,rollMin,rollMax,xCenter,xCenterUncertainty,supports};
  }
  function validateSuspensionTravel(config,params){
