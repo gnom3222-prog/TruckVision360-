@@ -157,7 +157,6 @@ test('service worker keeps successful network cache writes alive without delayin
       },
       fetch: async () => response,
       URL,
-      Promise
     };
 
     vm.runInNewContext(read('sw.js'), sandbox, { filename: 'sw.js' });
