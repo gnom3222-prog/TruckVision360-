@@ -1619,6 +1619,47 @@ test('independent trailer axle support intervals produce different vertical enve
  'moving a different axle support must change the trailer-body interval');
 });
 
+test('tractor and trailer body vertical profiles require bounded suspension travel',()=>{
+ const q={x:0,y:0,psi:0,psiT:0};
+ const profiles={
+  'tractor-body':{zMin:0.8,zMax:1.2,uncertaintyMargin:0.02},
+  'trailer-body':{zMin:0.9,zMax:1.3,uncertaintyMargin:0.02}
+ };
+ const unconfigured={...suspensionGeometryParams,vehicleVerticalProfiles:profiles};
+ const unconfiguredParts=physics.vehicleCollisionParts(q,unconfigured,0,true);
+ const tractorBody=unconfiguredParts[0].components.find(component=>component.name==='основной контур тягача');
+ const trailerBody=unconfiguredParts[2].components.find(component=>component.name==='кузов полуприцепа');
+ assert.equal(tractorBody.verticalRange,null,'a static tractor-body profile is not a suspension motion envelope');
+ assert.equal(trailerBody.verticalRange,null,'a static trailer-body profile is not a suspension motion envelope');
+ const status=physics.vehicleGeometryCalibrationStatus(unconfigured);
+ assert.equal(status.status,'preliminary');
+ assert.ok(status.missingBounds.some(item=>item.parameter==='suspensionTravel'));
+
+ const measured={...unconfigured,suspensionTravel:makeSuspensionTravelConfig()};
+ const measuredParts=physics.vehicleCollisionParts(q,measured,0,true);
+ const measuredTractor=measuredParts[0].components.find(component=>component.name==='основной контур тягача');
+ const measuredTrailer=measuredParts[2].components.find(component=>component.name==='кузов полуприцепа');
+ assert.equal(measuredTractor.verticalRange.suspensionStatus,'bounded-rigid-plane-support-envelope');
+ assert.equal(measuredTrailer.verticalRange.suspensionStatus,'bounded-rigid-plane-support-envelope');
+
+ const envelope={
+  name:'Body-mounted bracket',anchor:'tractor-front-axle',
+  longitudinalOffset:0,lateralOffset:0,length:0.4,width:0.2,
+  headingOffsetDeg:0,uncertaintyMargin:0.01,
+  zMin:1,zMax:1.5,verticalUncertaintyMargin:0.02,
+  suspensionAttachment:'tractor-body'
+ };
+ const unboundedAttachment=physics.auxiliaryEnvelopePolygons(q,{
+  ...unconfigured,auxiliaryEnvelopes:[envelope]
+ })[0];
+ assert.equal(unboundedAttachment.verticalRange,null,
+  'a body-mounted auxiliary envelope must not retain its static height without chassis suspension bounds');
+ const boundedAttachment=physics.auxiliaryEnvelopePolygons(q,{
+  ...measured,auxiliaryEnvelopes:[envelope]
+ })[0];
+ assert.equal(boundedAttachment.verticalRange.suspensionStatus,'bounded-rigid-plane-support-envelope');
+});
+
 test('cab and mirror vertical clearance requires independent mount-motion bounds',()=>{
  const q={x:0,y:0,psi:0,psiT:0};
  const config=makeSuspensionTravelConfig(makeSuspensionTravelPoint(0.03,0.04,0.005));
