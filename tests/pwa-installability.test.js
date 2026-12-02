@@ -151,7 +151,7 @@ test('service worker keeps successful network cache writes alive without delayin
         match: async () => undefined,
         open: name => {
           assert.equal(name, 'truckvision-v305');
-          return { then: onOpened => Promise.resolve(onOpened(cache)) };
+          return { then: onOpened => onOpened(cache) };
         }
       },
       fetch: async () => response,
