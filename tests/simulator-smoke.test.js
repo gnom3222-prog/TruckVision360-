@@ -2227,7 +2227,7 @@ test('PWA v311 preserves control metadata and aligns planner resources',()=>{
  assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
  assert.match(serviceWorker,/const CACHE = 'truckvision360-v311'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261130-26/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261202-05/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261202-06/);
  assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261202-02/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261130-11/);
@@ -2920,7 +2920,7 @@ test('PWA v311 exposes separate combined 3D and horizontal mirror trajectory cle
  assert.match(appSource,/комбинированных 3D-нижних/);
  assert.match(appSource,/нижняя граница не подтверждает положительный зазор/);
  assert.match(index,/articulated-planner\.js\?v=20261202-02/);
- assert.match(index,/truckvision\.js\?v=20261202-05/);
+ assert.match(index,/truckvision\.js\?v=20261202-06/);
  assert.match(worker,/articulated-planner\.js\?v=20261202-02/);
  assert.match(serviceWorker,/truckvision360-v311/);
 });
