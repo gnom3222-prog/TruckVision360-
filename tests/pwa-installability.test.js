@@ -79,7 +79,7 @@ test('service worker installs the v306 core and removes only stale TruckVision c
   assert.ok(activatePromise, 'activate must register its cleanup promise');
   await activatePromise;
 
-  assert.deepEqual(deletedCaches, ['truckvision360-v304']);
+  assert.deepEqual(deletedCaches, ['truckvision360-v305']);
   assert.equal(claimCalls, 1);
 });
 
