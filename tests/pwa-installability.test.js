@@ -83,22 +83,37 @@ test('service worker installs the v305 core and removes only stale TruckVision c
   assert.equal(claimCalls, 1);
 });
 
-test('service worker serves the cached app shell for an offline navigation', async () => {
+test('service worker serves the cached app shell for an offline navigation without reading other app caches', async () => {
   const listeners = new Map();
   const offlineShell = { source: 'cached-index' };
   const cacheLookups = [];
+  const globalCacheLookups = [];
   const lifetimePromises = [];
+  const navigationRequest = {
+    method: 'GET',
+    mode: 'navigate',
+    url: 'https://truckvision.test/'
+  };
   const sandbox = {
     self: {
       addEventListener: (type, handler) => listeners.set(type, handler),
-      location: { origin: 'https://truckvision.test' }
+      location: { origin: 'https://truckvision.test', href: 'https://truckvision.test/sw.js' }
     },
     caches: {
-      match: async (request, options) => {
-        cacheLookups.push({ request, options });
-        return request === './index.html' ? offlineShell : undefined;
+      match: async request => {
+        globalCacheLookups.push(request);
+        return { source: 'unrelated-app-index' };
       },
-      open: async () => ({ put: async () => {} })
+      open: async name => {
+        assert.equal(name, 'truckvision360-v305');
+        return {
+          match: async request => {
+            cacheLookups.push(request);
+            return request === 'https://truckvision.test/index.html' ? offlineShell : undefined;
+          },
+          put: async () => {}
+        };
+      }
     },
     fetch: async () => { throw new Error('offline'); },
     URL,
@@ -108,11 +123,7 @@ test('service worker serves the cached app shell for an offline navigation', asy
 
   let responsePromise;
   listeners.get('fetch')({
-    request: {
-      method: 'GET',
-      mode: 'navigate',
-      url: 'https://truckvision.test/'
-    },
+    request: navigationRequest,
     waitUntil: promise => lifetimePromises.push(promise),
     respondWith: promise => { responsePromise = promise; }
   });
@@ -122,7 +133,9 @@ test('service worker serves the cached app shell for an offline navigation', asy
   assert.equal(await responsePromise, offlineShell);
   await Promise.all(lifetimePromises);
   assert.equal(cacheLookups.length, 2);
-  assert.equal(cacheLookups[1].request, './index.html');
+  assert.equal(cacheLookups[0], navigationRequest);
+  assert.equal(cacheLookups[1], 'https://truckvision.test/index.html');
+  assert.equal(globalCacheLookups.length, 0, 'offline navigation must not read another app cache');
 });
 
 test('service worker keeps successful network cache writes alive without delaying the response', async () => {
@@ -135,6 +148,7 @@ test('service worker keeps successful network cache writes alive without delayin
     const writeStarted = new Promise(resolve => { markWriteStarted = resolve; });
     const response = { ok: true, clone: () => ({ cached: true }) };
     const cache = {
+      match: async () => undefined,
       put: async (request, copiedResponse) => {
         markWriteStarted();
         assert.deepEqual(copiedResponse, { cached: true });
@@ -145,7 +159,7 @@ test('service worker keeps successful network cache writes alive without delayin
     const sandbox = {
       self: {
         addEventListener: (type, handler) => listeners.set(type, handler),
-        location: { origin: 'https://truckvision.test' }
+        location: { origin: 'https://truckvision.test', href: 'https://truckvision.test/sw.js' }
       },
       caches: {
         match: async () => undefined,
@@ -199,19 +213,30 @@ test('service worker does not serve stale query-versioned assets while offline',
   async function verifyExactCacheMatch({ path: resourcePath, mode }) {
     const listeners = new Map();
     const cacheLookups = [];
+    const globalCacheLookups = [];
     const lifetimePromises = [];
     const staleVersion = { source: 'stale-query-version' };
+    const currentCache = {
+      match: async request => {
+        cacheLookups.push(request);
+        return undefined;
+      },
+      put: async () => {}
+    };
     const sandbox = {
       self: {
         addEventListener: (type, handler) => listeners.set(type, handler),
-        location: { origin: 'https://truckvision.test' }
+        location: { origin: 'https://truckvision.test', href: 'https://truckvision.test/sw.js' }
       },
       caches: {
-        match: async (request, options) => {
-          cacheLookups.push({ request, options });
-          return options?.ignoreSearch === true ? staleVersion : undefined;
+        match: async request => {
+          globalCacheLookups.push(request);
+          return staleVersion;
         },
-        open: async () => ({ put: async () => {} })
+        open: async name => {
+          assert.equal(name, 'truckvision360-v305');
+          return currentCache;
+        }
       },
       fetch: async () => { throw new Error('offline'); },
       URL
@@ -219,13 +244,14 @@ test('service worker does not serve stale query-versioned assets while offline',
 
     vm.runInNewContext(read('sw.js'), sandbox, { filename: 'sw.js' });
 
+    const resourceRequest = {
+      method: 'GET',
+      mode,
+      url: 'https://truckvision.test' + resourcePath
+    };
     let responsePromise;
     listeners.get('fetch')({
-      request: {
-        method: 'GET',
-        mode,
-        url: 'https://truckvision.test' + resourcePath
-      },
+      request: resourceRequest,
       waitUntil: promise => lifetimePromises.push(promise),
       respondWith: promise => { responsePromise = promise; }
     });
@@ -233,11 +259,10 @@ test('service worker does not serve stale query-versioned assets while offline',
     assert.ok(responsePromise);
     await assert.rejects(responsePromise, /offline|Offline resource unavailable/);
     await Promise.all(lifetimePromises);
-    assert.ok(cacheLookups.length >= 1);
-    assert.ok(cacheLookups.every(lookup => lookup.options === undefined),
-      'versioned resources must be matched by their complete URL, including the query string');
-    assert.ok(cacheLookups.every(lookup => lookup.request !== staleVersion),
-      'a cached response for an older query version must never be returned');
+    assert.equal(cacheLookups.length, 1);
+    assert.equal(cacheLookups[0], resourceRequest);
+    assert.equal(globalCacheLookups.length, 0,
+      'a stale response in another origin cache must not satisfy this app request');
   }
 
   await verifyExactCacheMatch({ path: '/truckvision.js?v=20261201-11', mode: 'same-origin' });
