@@ -3005,6 +3005,12 @@ test('articulation stop severity remains critical when obstacle checks are disab
  assert.equal(unknown.status,'unknown');
  assert.equal(unknown.color,'#ff8585');
  assert.match(unknown.message,/угол сочленения не определён/i);
+ const stopWithExistingAngle=overlay('Осторожно! Большой угол сочленения 55 градусов. Уменьшите угол складывания.','#ffd18b',55);
+ assert.equal(stopWithExistingAngle.color,'#ff8585');
+ assert.match(stopWithExistingAngle.message,/виртуальный автопроезд заблокирован/i);
+ const unknownWithExistingAngle=overlay('Стоп! Угол сочленения не определён. Остановитесь.','#ffd18b',NaN);
+ assert.equal(unknownWithExistingAngle.color,'#ff8585');
+ assert.match(unknownWithExistingAngle.message,/виртуальный автопроезд заблокирован/i);
  const warning=overlay('Проверка препятствий отключена.','#83d6a8',45);
  assert.equal(warning.status,'warning');
  assert.equal(warning.color,'#ffd18b');
