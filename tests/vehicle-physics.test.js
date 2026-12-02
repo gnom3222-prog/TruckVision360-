@@ -1619,6 +1619,48 @@ test('independent trailer axle support intervals produce different vertical enve
  'moving a different axle support must change the trailer-body interval');
 });
 
+test('tridem suspension validation checks adjacent axle pitch, not only the outer-axle secant',()=>{
+ const config=makeSuspensionTravelConfig(makeSuspensionTravelPoint(0.001,0.001,0.001));
+ for(const axleKey of ['axle1','axle3']){
+  for(const side of ['left','right']){
+   config.trailer[axleKey][side]={compression:0.25,rebound:0,uncertainty:0.05};
+  }
+ }
+ for(const side of ['left','right']){
+  config.trailer.axle2[side]={compression:0,rebound:0.25,uncertainty:0.05};
+ }
+ const errors=physics.validateSuspensionTravel(config,suspensionGeometryParams);
+ assert.ok(errors.some(error=>error.includes('наклон опорной плоскости превышает 0,25')),
+  'adjacent axle support intervals can exceed the linearized slope limit while the outer secant remains below it');
+});
+
+test('tridem suspension vertical envelope includes intermediate-axle pitch extremes',()=>{
+ const q={x:0,y:0,psi:0,psiT:0};
+ const config=makeSuspensionTravelConfig(makeSuspensionTravelPoint(0.001,0.001,0.001));
+ for(const axleKey of ['axle1','axle3']){
+  for(const side of ['left','right']){
+   config.trailer[axleKey][side]={compression:0.10,rebound:0,uncertainty:0.01};
+  }
+ }
+ for(const side of ['left','right']){
+  config.trailer.axle2[side]={compression:0,rebound:0.10,uncertainty:0.01};
+ }
+ assert.deepEqual(physics.validateSuspensionTravel(config,suspensionGeometryParams),[]);
+ const origin=physics.axlePoint(q,suspensionGeometryParams);
+ const polygon=[
+  {x:origin.x-5,y:origin.y-1},
+  {x:origin.x+5,y:origin.y-1},
+  {x:origin.x+5,y:origin.y+1},
+  {x:origin.x-5,y:origin.y+1}
+ ];
+ const range=physics.suspensionTravelDisplacementRange(
+  polygon,q,{...suspensionGeometryParams,suspensionTravel:config},'trailer'
+ );
+ assert.equal(range.status,'bounded-rigid-plane-support-envelope');
+ assert.ok(range.max>0.9,'the adjacent axle pair must contribute its pitch extreme at the forward footprint corner');
+ assert.ok(range.min< -0.9,'the adjacent axle pair must contribute its pitch extreme at the rear footprint corner');
+});
+
 test('tractor and trailer body vertical profiles require bounded suspension travel',()=>{
  const q={x:0,y:0,psi:0,psiT:0};
  const profiles={
