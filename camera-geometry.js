@@ -577,26 +577,41 @@
   }
   const sigmaWidth=measurement.sigmaWidth;
   const sigmaHeight=measurement.sigmaHeight;
-  if(!Number.isFinite(sigmaWidth)||sigmaWidth<0||sigmaWidth>25||
-     !Number.isFinite(sigmaHeight)||sigmaHeight<0||sigmaHeight>25){
-   throw new Error('Оценки 1σ ширины и высоты должны быть конечными и неотрицательными.');
+  if(!Number.isFinite(sigmaWidth)||sigmaWidth<=0||sigmaWidth>25||
+     !Number.isFinite(sigmaHeight)||sigmaHeight<=0||sigmaHeight>25){
+   throw new Error('Оценки 1σ ширины и высоты должны быть конечными и положительными.');
   }
-  if(!repeatability||repeatability.withinTolerance!==true||
+  if(!repeatability||
+     repeatability.uncertaintyModel!=='observed-range-plus-per-frame-2sigma-screening'||
+     repeatability.withinTolerance!==true||
      !Number.isInteger(repeatability.count)||repeatability.count<3||repeatability.count>10||
      repeatability.status!=='repeatable-within-operator-tolerance'||
-     ![repeatability.meanWidth,repeatability.meanHeight,
-       repeatability.maxDeviationWidth,repeatability.maxDeviationHeight,
-       repeatability.widthTolerance,repeatability.heightTolerance,
-       repeatability.widthEnvelopeBound,repeatability.heightEnvelopeBound].every(Number.isFinite)||
+     ![
+      repeatability.meanWidth,repeatability.meanHeight,
+      repeatability.sampleStdDevWidth,repeatability.sampleStdDevHeight,
+      repeatability.rangeWidth,repeatability.rangeHeight,
+      repeatability.maxDeviationWidth,repeatability.maxDeviationHeight,
+      repeatability.widthTolerance,repeatability.heightTolerance,
+      repeatability.maxSigmaWidth,repeatability.maxSigmaHeight,
+      repeatability.widthEnvelopeBound,repeatability.heightEnvelopeBound
+     ].every(Number.isFinite)||
      repeatability.meanWidth<=0||repeatability.meanHeight<=0||
+     repeatability.sampleStdDevWidth<0||repeatability.sampleStdDevHeight<0||
+     repeatability.rangeWidth<0||repeatability.rangeHeight<0||
      repeatability.maxDeviationWidth<0||repeatability.maxDeviationHeight<0||
+     repeatability.maxDeviationWidth>repeatability.rangeWidth+1e-9||
+     repeatability.maxDeviationHeight>repeatability.rangeHeight+1e-9||
      repeatability.widthTolerance<=0||repeatability.widthTolerance>0.5||
      repeatability.heightTolerance<=0||repeatability.heightTolerance>0.5||
+     repeatability.rangeWidth>repeatability.widthTolerance||
+     repeatability.rangeHeight>repeatability.heightTolerance||
      repeatability.maxDeviationWidth>repeatability.widthTolerance||
      repeatability.maxDeviationHeight>repeatability.heightTolerance||
+     repeatability.maxSigmaWidth<=0||repeatability.maxSigmaWidth>25||
+     repeatability.maxSigmaHeight<=0||repeatability.maxSigmaHeight>25||
      repeatability.widthEnvelopeBound<=0||repeatability.heightEnvelopeBound<=0||
-     repeatability.widthEnvelopeBound+1e-9<2*sigmaWidth||
-     repeatability.heightEnvelopeBound+1e-9<2*sigmaHeight){
+     repeatability.widthEnvelopeBound+1e-9<Math.max(repeatability.maxDeviationWidth,2*repeatability.maxSigmaWidth,2*sigmaWidth)||
+     repeatability.heightEnvelopeBound+1e-9<Math.max(repeatability.maxDeviationHeight,2*repeatability.maxSigmaHeight,2*sigmaHeight)){
    throw new Error('Повторяемость ворот не подтверждена. Нужны минимум три согласованных кадра и корректные оболочки неопределённости.');
   }
   // The final frozen frame must be one member of the accepted series. Do not
@@ -615,16 +630,37 @@
    measurement.jointMismatchWidth,
    measurement.jointMismatchHeight
   ];
+  const axiswiseScreenValues=[
+   measurement.nonlinearSigmaWidth,
+   measurement.nonlinearSigmaHeight,
+   measurement.nonlinearSigmaRatioWidth,
+   measurement.nonlinearSigmaRatioHeight,
+   measurement.nonlinearMismatchWidth,
+   measurement.nonlinearMismatchHeight,
+   measurement.maxAxisAsymmetryRatio
+  ];
+  const axiswiseScreenMetricsValid=axiswiseScreenValues.every(Number.isFinite)&&
+   measurement.nonlinearSigmaWidth>0&&measurement.nonlinearSigmaHeight>0&&
+   measurement.nonlinearSigmaRatioWidth>0&&measurement.nonlinearSigmaRatioHeight>0&&
+   measurement.nonlinearMismatchWidth>=0&&measurement.nonlinearMismatchWidth<=NONLINEAR_UNCERTAINTY_WARNING_RATIO&&
+   measurement.nonlinearMismatchHeight>=0&&measurement.nonlinearMismatchHeight<=NONLINEAR_UNCERTAINTY_WARNING_RATIO&&
+   measurement.maxAxisAsymmetryRatio>=0&&measurement.maxAxisAsymmetryRatio<=NONLINEAR_UNCERTAINTY_WARNING_RATIO;
   const jointScreenMetricsValid=jointScreenValues.every(value=>Number.isFinite(value)&&value>=0)&&
    measurement.jointMaxAbsDeviationWidth+1e-9>=measurement.jointRmsDeviationWidth&&
    measurement.jointMaxAbsDeviationHeight+1e-9>=measurement.jointRmsDeviationHeight&&
    measurement.jointMismatchWidth<=NONLINEAR_UNCERTAINTY_WARNING_RATIO&&
    measurement.jointMismatchHeight<=NONLINEAR_UNCERTAINTY_WARNING_RATIO;
-  if(measurement.nonlinearSensitivityAvailable!==true||measurement.nonlinearWarning===true||
+  if(measurement.uncertaintyModel!=='linearized-independent-coordinate-errors'||
+     measurement.nonlinearSensitivityModel!=='axiswise-one-sigma-finite-perturbations+pairwise-joint-screen'||
+     measurement.nonlinearSensitivityAvailable!==true||
+     measurement.axiswiseSensitivityAvailable!==true||
+     measurement.nonlinearSensitivityChecks!==18||
+     measurement.nonlinearSensitivityFailure!==null||
+     measurement.nonlinearWarning!==false||
      measurement.jointSensitivityAvailable!==true||measurement.jointSensitivityChecks!==33||
      measurement.jointSensitivityFailure!==null||
      measurement.jointSensitivityModel!=='32-row-pairwise-independent-±1σ-plus-all-high-stress-case'||
-     !jointScreenMetricsValid){
+     !axiswiseScreenMetricsValid||!jointScreenMetricsValid){
    throw new Error('Нелинейная проверка неопределённости не пройдена. Повторите калибровку с более крупным эталоном и устойчивым ракурсом; измерение нельзя переносить на карту.');
   }
   const widthUncertaintyBound=repeatability.widthEnvelopeBound;

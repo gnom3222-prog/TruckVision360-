@@ -11,9 +11,13 @@ const near=(actual,expected,tolerance=1e-8)=>
  assert.ok(Math.abs(actual-expected)<=tolerance, `${actual} is not within ${tolerance} of ${expected}`);
 const stableUncertainty={
  sigmaWidth:0.01,sigmaHeight:0.02,
- nonlinearSensitivityAvailable:true,nonlinearWarning:false,
+ uncertaintyModel:'linearized-independent-coordinate-errors',
  nonlinearSensitivityModel:'axiswise-one-sigma-finite-perturbations+pairwise-joint-screen',
- nonlinearMismatchWidth:0,maxAxisAsymmetryRatio:0,
+ nonlinearSensitivityAvailable:true,axiswiseSensitivityAvailable:true,
+ nonlinearSensitivityChecks:18,nonlinearSensitivityFailure:null,nonlinearWarning:false,
+ nonlinearSigmaWidth:0.01,nonlinearSigmaHeight:0.02,
+ nonlinearSigmaRatioWidth:1,nonlinearSigmaRatioHeight:1,
+ nonlinearMismatchWidth:0,nonlinearMismatchHeight:0,maxAxisAsymmetryRatio:0,
  jointSensitivityModel:'32-row-pairwise-independent-±1σ-plus-all-high-stress-case',
  jointSensitivityAvailable:true,jointSensitivityChecks:33,jointSensitivityFailure:null,
  jointRmsDeviationWidth:0.01,jointRmsDeviationHeight:0.02,
@@ -461,4 +465,97 @@ test('map registration uses repeat mean and range-plus-per-frame envelope only a
  near(result.openingEnd.y,repeatability.meanWidth/2);
  assert.equal(result.widthUncertaintyModel,'observed-range-plus-per-frame-2sigma-screening');
  assert.equal(result.repeatability.count,3);
+});
+
+
+test('gate registration requires the complete recognized axiswise and joint uncertainty contract',()=>{
+ const measurement=camera.estimateUncertainty({
+  referencePoints:rectangularReference,
+  referenceWidth:4,
+  referenceHeight:2,
+  measuredPoints:[{x:20,y:10},{x:80,y:10},{x:80,y:40},{x:20,y:40}],
+  sigmaPixels:2,
+  sigmaReferenceWidth:0.002,
+  sigmaReferenceHeight:0.002
+ });
+ const repeatability=repeatabilityFor(
+  measurement.sigmaWidth,measurement.sigmaHeight,measurement.width,measurement.height
+ );
+ const register=value=>camera.registerGateOnMap(value,{x:12,y:0},Math.PI/2,repeatability);
+ const invalid=[
+  {...measurement,uncertaintyModel:'unrecognized-model'},
+  {...measurement,nonlinearSensitivityModel:'unrecognized-model'},
+  {...measurement,nonlinearSensitivityChecks:17},
+  {...measurement,nonlinearSensitivityFailure:'finite-screen-failed'},
+  {...measurement,axiswiseSensitivityAvailable:false},
+  {...measurement,nonlinearWarning:undefined},
+  {...measurement,nonlinearMismatchHeight:0.26},
+  {...measurement,maxAxisAsymmetryRatio:0.26},
+  {...measurement,nonlinearSigmaRatioWidth:Infinity}
+ ];
+ for(const candidate of invalid){
+  assert.throws(
+   ()=>register(candidate),
+   /Нелинейная проверка неопределённости/,
+   'incomplete or unsupported sensitivity evidence must not be registered'
+  );
+ }
+});
+
+test('gate registration rejects a fabricated repeatability model or an under-sized envelope',()=>{
+ const measurement=camera.estimateUncertainty({
+  referencePoints:rectangularReference,
+  referenceWidth:4,
+  referenceHeight:2,
+  measuredPoints:[{x:20,y:10},{x:80,y:10},{x:80,y:40},{x:20,y:40}],
+  sigmaPixels:2,
+  sigmaReferenceWidth:0.002,
+  sigmaReferenceHeight:0.002
+ });
+ const valid=repeatabilityFor(
+  measurement.sigmaWidth,measurement.sigmaHeight,measurement.width,measurement.height
+ );
+ const register=value=>camera.registerGateOnMap(
+  measurement,{x:12,y:0},Math.PI/2,value
+ );
+ const invalid=[
+  {...valid,uncertaintyModel:'unrecognized-model'},
+  {...valid,rangeWidth:valid.widthTolerance+0.01},
+  {...valid,maxSigmaWidth:valid.widthEnvelopeBound},
+  {...valid,widthEnvelopeBound:2*valid.maxSigmaWidth-0.001},
+  {...valid,maxDeviationWidth:valid.rangeWidth+0.01},
+  {...valid,maxSigmaHeight:undefined}
+ ];
+ for(const candidate of invalid){
+  assert.throws(
+   ()=>register(candidate),
+   /Повторяемость ворот не подтверждена/,
+   'a repeatability summary without the supported model and conservative per-frame envelope must be rejected'
+  );
+ }
+});
+
+
+test('gate registration rejects zero final-frame width or height uncertainty',()=>{
+ const measurement=camera.estimateUncertainty({
+  referencePoints:rectangularReference,
+  referenceWidth:4,
+  referenceHeight:2,
+  measuredPoints:[{x:20,y:10},{x:80,y:10},{x:80,y:40},{x:20,y:40}],
+  sigmaPixels:2,
+  sigmaReferenceWidth:0.002,
+  sigmaReferenceHeight:0.002
+ });
+ const repeatability=repeatabilityFor(
+  measurement.sigmaWidth,measurement.sigmaHeight,measurement.width,measurement.height
+ );
+ const register=value=>camera.registerGateOnMap(value,{x:12,y:0},Math.PI/2,repeatability);
+ assert.throws(
+  ()=>register({...measurement,sigmaWidth:0}),
+  /Оценки 1σ ширины и высоты должны быть конечными и положительными/
+ );
+ assert.throws(
+  ()=>register({...measurement,sigmaHeight:0}),
+  /Оценки 1σ ширины и высоты должны быть конечными и положительными/
+ );
 });

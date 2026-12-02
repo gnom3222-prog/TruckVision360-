@@ -6,9 +6,13 @@ const planner=require('../articulated-planner.js');
 
 const stableUncertainty={
  sigmaWidth:0.03,sigmaHeight:0.02,
- nonlinearSensitivityAvailable:true,nonlinearWarning:false,
+ uncertaintyModel:'linearized-independent-coordinate-errors',
  nonlinearSensitivityModel:'axiswise-one-sigma-finite-perturbations+pairwise-joint-screen',
- nonlinearMismatchWidth:0,maxAxisAsymmetryRatio:0,
+ nonlinearSensitivityAvailable:true,axiswiseSensitivityAvailable:true,
+ nonlinearSensitivityChecks:18,nonlinearSensitivityFailure:null,nonlinearWarning:false,
+ nonlinearSigmaWidth:0.03,nonlinearSigmaHeight:0.02,
+ nonlinearSigmaRatioWidth:1,nonlinearSigmaRatioHeight:1,
+ nonlinearMismatchWidth:0,nonlinearMismatchHeight:0,maxAxisAsymmetryRatio:0,
  jointSensitivityModel:'32-row-pairwise-independent-±1σ-plus-all-high-stress-case',
  jointSensitivityAvailable:true,jointSensitivityChecks:33,jointSensitivityFailure:null,
  jointRmsDeviationWidth:0.03,jointRmsDeviationHeight:0.02,
