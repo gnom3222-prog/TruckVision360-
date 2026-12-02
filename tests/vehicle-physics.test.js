@@ -2771,3 +2771,33 @@ test('trailer equivalent-axle no-slip invariant holds across articulation, steer
  }
  assert.equal(checked,300);
 });
+
+test('vehicle geometry calibration status rejects truthy but invalid vertical and suspension envelopes',()=>{
+ const params={
+  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
+  trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.3,
+  mirrorOutboard:0.4,
+  vehicleVerticalProfiles:{
+   'tractor-cab':{zMin:3.2,zMax:2.8,uncertaintyMargin:0.02},
+   mirror:{zMin:0,zMax:3.5,uncertaintyMargin:0.02}
+  },
+  suspensionTravel:{},
+  cabMountVerticalTravel:{},
+  mirrorVerticalDeflection:{},
+  cabMountHorizontalMotion:{},
+  mirrorHorizontalDeflection:{}
+ };
+ const status=physics.vehicleGeometryCalibrationStatus(params);
+ assert.equal(status.status,'preliminary');
+ assert.equal(status.positiveBoundsPresent,false);
+ for(const parameter of [
+  'vehicleVerticalProfiles','suspensionTravel',
+  'cabMirrorVerticalMotion','cabMirrorHorizontalMotion'
+ ]){
+  assert.ok(status.configurationErrors.some(item=>item.parameter===parameter),
+   parameter+' must report its malformed configured envelope');
+  assert.ok(status.missingBounds.some(item=>item.parameter===parameter+'-configuration'),
+   parameter+' must prevent a positive calibration status');
+ }
+ assert.equal(status.measurementProvenanceVerified,false);
+});

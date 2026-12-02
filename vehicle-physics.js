@@ -985,9 +985,43 @@
     });
    }
   }
+
+  // This is a calibration summary used by route advice, not just a presence
+  // check. A truthy but malformed optional envelope must never be reported as
+  // having positive bounds when the production validators would reject it.
+  const configurationErrors=[];
+  const configurationValidators=[
+   ['vehicleVerticalProfiles',()=>validateVehicleVerticalProfiles(params&&params.vehicleVerticalProfiles)],
+   ['suspensionTravel',()=>params&&params.suspensionTravel!==undefined&&params.suspensionTravel!==null?
+    validateSuspensionTravel(params.suspensionTravel,params):[]],
+   ['cabMirrorVerticalMotion',()=>validateCabMirrorVerticalMotion(params)],
+   ['cabMirrorHorizontalMotion',()=>validateCabMirrorHorizontalMotion(params)],
+   ['auxiliaryEnvelopes',()=>validateAuxiliaryEnvelopes(params&&params.auxiliaryEnvelopes)]
+  ];
+  const seenConfigurationErrors=new Set();
+  for(const [parameter,validate] of configurationValidators){
+   let errors=[];
+   try{
+    errors=validate();
+   }catch(error){
+    errors=[error&&error.message?error.message:'не удалось проверить конфигурацию'];
+   }
+   for(const message of errors){
+    const identity=parameter+'|'+message;
+    if(seenConfigurationErrors.has(identity))continue;
+    seenConfigurationErrors.add(identity);
+    configurationErrors.push({parameter,message});
+    missingBounds.push({
+     parameter:parameter+'-configuration',
+     uncertainty:parameter,
+     label:parameter+': '+message
+    });
+   }
+  }
   return {
    status:missingBounds.length?'preliminary':'positive-bounds-present',
    missingBounds,
+   configurationErrors,
    positiveBoundsPresent:missingBounds.length===0,
    measurementProvenanceVerified:false,
    note:'Положительные границы — ввод оператора; функция не подтверждает источник, методику или фактическую точность измерений.'
