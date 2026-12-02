@@ -2983,11 +2983,11 @@ test('articulation advisory bands classify inclusive boundaries and fail closed 
  const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  assert.match(source,/const ARTICULATION_WARNING_DEG=45/);
  assert.match(source,/const ARTICULATION_STOP_DEMO_DEG=55/);
- assert.match(source,/const articulationClassification=classifyArticulationAngle\\(maxBeta\\)/);
- assert.match(source,/const articulationBlocked=articulationClassification\\.blocked/);
- assert.match(source,/classifyArticulationAngle\\(safety\\.beta\\)\\.blocked/);
- assert.match(source,/classifyArticulationAngle\\(routeAssessment\\.maxBeta\\)\\.blocked/);
- assert.equal((source.match(/safety\\.beta>=ARTICULATION_STOP_DEMO_DEG/g)||[]).length,0);
- assert.equal((source.match(/a\\.beta>=ARTICULATION_(?:WARNING|STOP)_DEMO_DEG/g)||[]).length,0);
- assert.match(source,/угол сочленения достиг программного порога '\\+ARTICULATION_STOP_DEMO_DEG/);
+ assert.match(source,/const articulationClassification=classifyArticulationAngle\(maxBeta\)/);
+ assert.match(source,/const articulationBlocked=articulationClassification\.blocked/);
+ assert.match(source,/classifyArticulationAngle\(safety\.beta\)\.blocked/);
+ assert.match(source,/classifyArticulationAngle\(routeAssessment\.maxBeta\)\.blocked/);
+ assert.equal((source.match(/safety\.beta>=ARTICULATION_STOP_DEMO_DEG/g)||[]).length,0);
+ assert.equal((source.match(/a\.beta>=ARTICULATION_(?:WARNING|STOP)_DEMO_DEG/g)||[]).length,0);
+ assert.match(source,/угол сочленения достиг программного порога '\+ARTICULATION_STOP_DEMO_DEG/);
 });;
