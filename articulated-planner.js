@@ -364,6 +364,11 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   return {distance:Math.hypot(horizontalDistance,verticalGap),horizontalDistance,verticalGap,
    verticalStatus:verticalGap>1e-9?'vertical-separated':'vertical-overlap',roadSurfaceStatus,suspensionStatus,suspensionDisplacement};
  }
+ function shouldReplaceClearanceSummary(currentDistance,currentStatus,candidateDistance,candidateStatus){
+  if(candidateDistance<currentDistance)return true;
+  return Math.abs(candidateDistance-currentDistance)<=1e-12&&
+   candidateStatus==='vertical-overlap'&&currentStatus!=='vertical-overlap';
+ }
  function polygonBounds(poly){
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
   for(const p of poly){minX=Math.min(minX,p.x);minY=Math.min(minY,p.y);maxX=Math.max(maxX,p.x);maxY=Math.max(maxY,p.y);}
@@ -508,9 +513,12 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
       const bounds=polygonBounds(component.polygon);
       const aabbLowerBound=aabbDistance(bounds,obstacle.bounds);
       const mirror=mirrorByComponent.get(component);
-      const improvesPart=aabbLowerBound<perPart[i].distance;
+      const improvesPart=aabbLowerBound<perPart[i].distance||
+       (Math.abs(aabbLowerBound-perPart[i].distance)<=1e-12&&perPart[i].verticalStatus!=='vertical-overlap');
       const improvesMirror=!!mirror&&(
-       aabbLowerBound<mirror.horizontalDistance||aabbLowerBound<mirror.distance
+       aabbLowerBound<mirror.horizontalDistance||aabbLowerBound<mirror.distance||
+       (Math.abs(aabbLowerBound-mirror.horizontalDistance)<=1e-12&&mirror.verticalStatus!=='vertical-overlap')||
+       (Math.abs(aabbLowerBound-mirror.distance)<=1e-12&&mirror.distanceVerticalStatus!=='vertical-overlap')
       );
       if(!improvesPart&&!improvesMirror)continue;
       const componentVerticalRange=adjustVerticalRangeToRoadSurface(component.verticalRange,component.polygon,p);
@@ -525,14 +533,18 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
         else mirror.verticalUnverifiedObstacleCount++;
        }
       }
-      if(improvesMirror&&measure.horizontalDistance<mirror.horizontalDistance){
+      if(improvesMirror&&shouldReplaceClearanceSummary(
+       mirror.horizontalDistance,mirror.verticalStatus,measure.horizontalDistance,measure.verticalStatus
+      )){
        Object.assign(mirror,{
         horizontalDistance:measure.horizontalDistance,
         verticalGap:measure.verticalGap,verticalStatus:measure.verticalStatus,
         roadSurfaceStatus:measure.roadSurfaceStatus,obstacle:obstacle.name
        });
       }
-      if(improvesMirror&&measure.distance<mirror.distance){
+      if(improvesMirror&&shouldReplaceClearanceSummary(
+       mirror.distance,mirror.distanceVerticalStatus,measure.distance,measure.verticalStatus
+      )){
        Object.assign(mirror,{
         distance:measure.distance,distanceObstacle:obstacle.name,
         distanceHorizontalDistance:measure.horizontalDistance,
@@ -541,7 +553,9 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
         distanceRoadSurfaceStatus:measure.roadSurfaceStatus
        });
       }
-      if(improvesPart&&measure.distance<perPart[i].distance){
+      if(improvesPart&&shouldReplaceClearanceSummary(
+       perPart[i].distance,perPart[i].verticalStatus,measure.distance,measure.verticalStatus
+      )){
        perPart[i]={distance:measure.distance,horizontalDistance:measure.horizontalDistance,verticalGap:measure.verticalGap,verticalStatus:measure.verticalStatus,
         roadSurfaceStatus:measure.roadSurfaceStatus,suspensionStatus:measure.suspensionStatus,suspensionDisplacement:measure.suspensionDisplacement,
         obstacle:obstacle.name,vehiclePart:groups[i].vehiclePart,bodyIndex:groups[i].bodyIndex,component:component.name,
@@ -551,7 +565,11 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
     }
    }
    let nearest=perPart[0];
-   for(let i=1;i<perPart.length;i++)if(perPart[i].distance<nearest.distance)nearest=perPart[i];
+   for(let i=1;i<perPart.length;i++){
+    if(shouldReplaceClearanceSummary(nearest.distance,nearest.verticalStatus,perPart[i].distance,perPart[i].verticalStatus)){
+     nearest=perPart[i];
+    }
+   }
    return {distance:nearest.distance,hit:nearest.obstacle,obstacle:nearest.obstacle,
     steeringOrientationStatus:groups[0]?.steeringOrientationStatus||'unavailable',
     vehiclePart:nearest.vehiclePart,bodyIndex:nearest.bodyIndex,component:nearest.component,verticalStatus:nearest.verticalStatus,verticalGap:nearest.verticalGap,
