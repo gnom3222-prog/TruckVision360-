@@ -1634,6 +1634,28 @@ test('tridem suspension validation checks adjacent axle pitch, not only the oute
   'adjacent axle support intervals can exceed the linearized slope limit while the outer secant remains below it');
 });
 
+test('tridem pitch validation uses separate uncertain adjacent axle spacings',()=>{
+ const geometry={
+  ...suspensionGeometryParams,
+  trailerAxleSpacing12:0.9,
+  trailerAxleSpacing23:1.6,
+  trailerAxleSpacing12Uncertainty:0.03,
+  trailerAxleSpacing23Uncertainty:0.05
+ };
+ const config=makeSuspensionTravelConfig(makeSuspensionTravelPoint(0.001,0.001,0.001));
+ for(const axleKey of ['axle1','axle3']){
+  for(const side of ['left','right']){
+   config.trailer[axleKey][side]={compression:0.10,rebound:0,uncertainty:0.01};
+  }
+ }
+ for(const side of ['left','right']){
+  config.trailer.axle2[side]={compression:0,rebound:0.10,uncertainty:0.01};
+ }
+ const errors=physics.validateSuspensionTravel(config,geometry);
+ assert.ok(errors.some(error=>error.includes('наклон опорной плоскости превышает 0,25')),
+  'the shorter 1–2 lower-bound spacing must govern its own adjacent pitch interval');
+});
+
 test('tridem suspension vertical envelope includes intermediate-axle pitch extremes',()=>{
  const q={x:0,y:0,psi:0,psiT:0};
  const config=makeSuspensionTravelConfig(makeSuspensionTravelPoint(0.001,0.001,0.001));
