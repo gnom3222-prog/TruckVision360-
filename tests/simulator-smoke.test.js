@@ -3004,7 +3004,7 @@ test('articulation stop severity remains critical when obstacle checks are disab
  const unknown=overlay('Нет свежей карты LiDAR/камер.','#ffd18b',NaN);
  assert.equal(unknown.status,'unknown');
  assert.equal(unknown.color,'#ff8585');
- assert.match(unknown.message,/угол сочленения не определён/);
+ assert.match(unknown.message,/угол сочленения не определён/i);
  const warning=overlay('Проверка препятствий отключена.','#83d6a8',45);
  assert.equal(warning.status,'warning');
  assert.equal(warning.color,'#ffd18b');
