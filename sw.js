@@ -24,6 +24,9 @@ self.addEventListener('fetch', event => {
   };
   event.waitUntil(cacheWriteLifetime);
 
+  const matchCurrentCache = requestToMatch =>
+    caches.open(CACHE).then(cache => cache.match(requestToMatch));
+
   const cacheSuccessfulResponse = response => {
     if (!response || !response.ok) {
       finish();
@@ -37,19 +40,21 @@ self.addEventListener('fetch', event => {
   };
 
   const url = new URL(request.url);
-  const isAppCode = request.mode === 'navigate' || /\.(?:html|js)$/.test(url.pathname);
+  const isAppCode = request.mode === 'navigate' || /\\.(?:html|js)$/.test(url.pathname);
   if (isAppCode) {
     event.respondWith(fetch(request).then(cacheSuccessfulResponse).catch(() => {
       finish();
-      return caches.match(request).then(cached =>
-        cached || (request.mode === 'navigate' ? caches.match('./index.html') : Promise.reject(new Error('Offline resource unavailable')))
+      return matchCurrentCache(request).then(cached =>
+        cached || (request.mode === 'navigate'
+          ? matchCurrentCache(new URL('./index.html', self.location.href).href)
+          : Promise.reject(new Error('Offline resource unavailable')))
       );
     }).catch(error => {
       finish();
       throw error;
     }));
   } else {
-    event.respondWith(caches.match(request).then(cached => {
+    event.respondWith(matchCurrentCache(request).then(cached => {
       if (cached) {
         finish();
         return cached;
