@@ -1172,6 +1172,7 @@ self.addEventListener('message',event=>{
           tractorYawDirection:candidate.recommendation?.tractorYawDirection,
           firstTurnDistance:candidate.recommendation?.firstTurnDistance,
           scoreComponents:candidate.metrics?.components||candidate.metrics?.scoreComponents||null
+          axleScrubExposure:candidate.metrics?.axleScrubExposure||null
          })),
          bestIndex,
          {firstTurnDistanceTolerance:options.firstTurnDistanceTolerance??0.25}
