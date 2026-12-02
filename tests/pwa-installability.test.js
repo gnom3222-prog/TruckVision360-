@@ -175,8 +175,6 @@ test('service worker keeps successful network cache writes alive without delayin
 
     assert.equal(lifetimePromises.length, 1, 'cache lifetime must be registered before asynchronous work');
     assert.strictEqual(await responsePromise, response, 'cache storage must not delay the network response');
-    // Let the host event loop flush the VM's pending Cache API continuation.
-    await new Promise(resolve => setImmediate(resolve));
     await writeStarted;
 
     let lifetimeSettled = false;
