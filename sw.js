@@ -40,7 +40,7 @@ self.addEventListener('fetch', event => {
   };
 
   const url = new URL(request.url);
-  const isAppCode = request.mode === 'navigate' || /\\.(?:html|js)$/.test(url.pathname);
+  const isAppCode = request.mode === 'navigate' || /\.(?:html|js)$/.test(url.pathname);
   if (isAppCode) {
     event.respondWith(fetch(request).then(cacheSuccessfulResponse).catch(() => {
       finish();
