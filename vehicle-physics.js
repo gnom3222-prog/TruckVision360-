@@ -928,13 +928,17 @@
   const trailerBodyProfile=!!verticalProfiles['trailer-body'];
   const cabProfile=!!verticalProfiles['tractor-cab'];
   const mirrorProfile=!!verticalProfiles.mirror&&params&&params.mirrorOutboard>0;
-  if((tractorBodyProfile||trailerBodyProfile||cabProfile||mirrorProfile)&&
+  const bodyAttachedAuxiliaryProfile=Array.isArray(params&&params.auxiliaryEnvelopes)&&
+   params.auxiliaryEnvelopes.some(entry=>entry&&entry.zMin!==undefined&&
+    ['tractor-body','trailer-body'].includes(entry.suspensionAttachment??'axle'));
+  if((tractorBodyProfile||trailerBodyProfile||cabProfile||mirrorProfile||bodyAttachedAuxiliaryProfile)&&
      (!params||params.suspensionTravel===undefined||params.suspensionTravel===null)){
    const activeProfiles=[
     ...(tractorBodyProfile?['кузова тягача']:[]),
     ...(trailerBodyProfile?['кузова полуприцепа']:[]),
     ...(cabProfile?['кабины']:[]),
-    ...(mirrorProfile?['зеркал']:[])
+    ...(mirrorProfile?['зеркал']:[]),
+    ...(bodyAttachedAuxiliaryProfile?['дополнительных оболочек, закреплённых на кузове']:[])
    ];
    missingBounds.push({
     parameter:'suspensionTravel',uncertainty:'suspensionTravel',
