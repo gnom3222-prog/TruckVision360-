@@ -22,6 +22,37 @@ function classifyArticulationAngle(degrees){
 }
 window.TruckVisionClassifyArticulation=classifyArticulationAngle;
 
+// Keep the assistant's articulation severity independent of obstacle-map availability.
+// Unknown and stop states are critical; an obstacle warning must never downgrade them.
+function applyArticulationAdviceOverlay(message,color,degrees){
+ const classification=classifyArticulationAngle(degrees);
+ if(classification.status==='unknown'){
+  if(!/виртуальный автопроезд заблокирован/i.test(message)){
+   if(!/угол сочленения/i.test(message))message+=' Угол сочленения не определён;';
+   message+=' виртуальный автопроезд заблокирован.';
+  }
+  return {status:'unknown',message,color:'#ff8585'};
+ }
+ if(classification.stop){
+  if(!/виртуальный автопроезд заблокирован/i.test(message)){
+   if(!/угол сочленения/i.test(message)){
+    message+=' Угол сочленения достиг программного порога '+ARTICULATION_STOP_DEMO_DEG+'°;';
+   }
+   message+=' виртуальный автопроезд заблокирован.';
+  }
+  return {status:'stop',message,color:'#ff8585'};
+ }
+ if(classification.warning){
+  if(!/угол сочленения/i.test(message)){
+   message+=' Угол сочленения достиг программного порога внимания '+ARTICULATION_WARNING_DEG+
+    '°; проверьте положение полуприцепа.';
+  }
+  return {status:'warning',message,color:color==='#83d6a8'?'#ffd18b':color};
+ }
+ return {status:'normal',message,color};
+}
+window.TruckVisionArticulationAdviceOverlay=applyArticulationAdviceOverlay;
+
 const OPTIONAL_UNMEASURED_SUPPORT_TRACK_KEYS=new Set(['tractorFrontTrack','tractorSteeringTrack','tractorRearTrack','trailerTrack']);
 let gateMeasurementProvenance=null;
 const GATE_MEASUREMENT_SNAPSHOT_KEYS=[
@@ -1207,6 +1238,13 @@ function updateAssistant(){
  if(helperEnabled&&showObstacles&&cfg.mirrorOutboard<=0){
   message+=' Геометрия зеркал не задана: зеркала не входят в проверку зазоров. Измерьте их вынос и настройте оболочку в параметрах.';
   if(color==='#83d6a8')color='#ffd18b';
+ }
+ if(helperEnabled){
+  const articulationOverlay=applyArticulationAdviceOverlay(
+   message,color,Math.abs(norm(state.psi-state.psiT))*180/Math.PI
+  );
+  message=articulationOverlay.message;
+  color=articulationOverlay.color;
  }
  if(el){
   el.textContent=message;
