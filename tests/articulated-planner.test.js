@@ -260,6 +260,59 @@ test('gate width uncertainty narrows the opening and map pose uncertainty expand
  assert.ok(poseBound[0].gateUncertainty.positionInflation>0);
 });
 
+test('gate jamb envelopes cover every extreme position across the full clear-width interval',()=>{
+ const spec={
+  centerX:10,centerY:-2,clearWidth:4,postWidth:0.2,depth:0.6,heading:Math.PI/2,
+  widthUncertainty:0.2,postWidthUncertainty:0.01,depthUncertainty:0.02,
+  positionUncertainty:0.05,headingUncertaintyDeg:1
+ };
+ const envelope=planner.createGateObstacles(spec);
+ const contains=(polygon,point)=>{
+  let sign=0;
+  for(let i=0;i<polygon.length;i++){
+   const a=polygon[i],b=polygon[(i+1)%polygon.length];
+   const cross=(b.x-a.x)*(point.y-a.y)-(b.y-a.y)*(point.x-a.x);
+   if(Math.abs(cross)<=1e-8)continue;
+   const next=Math.sign(cross);
+   if(sign&&next!==sign)return false;
+   sign=next;
+  }
+  return true;
+ };
+ const actualJamb=(side,width,postWidth,depth,dx,dy,headingDeltaDeg)=>{
+  const heading=spec.heading+headingDeltaDeg*Math.PI/180;
+  const ux=Math.cos(heading),uy=Math.sin(heading),nx=-uy,ny=ux;
+  const halfOffset=width/2+postWidth/2;
+  const cx=spec.centerX+dx+side*halfOffset*ux;
+  const cy=spec.centerY+dy+side*halfOffset*uy;
+  const point=(along,across)=>({x:cx+along*ux+across*nx,y:cy+along*uy+across*ny});
+  return [
+   point(-postWidth/2,-depth/2),point(postWidth/2,-depth/2),
+   point(postWidth/2,depth/2),point(-postWidth/2,depth/2)
+  ];
+ };
+ for(const width of [spec.clearWidth-spec.widthUncertainty,spec.clearWidth+spec.widthUncertainty]){
+  for(const postWidth of [spec.postWidth-spec.postWidthUncertainty,spec.postWidth+spec.postWidthUncertainty]){
+   for(const depth of [spec.depth-spec.depthUncertainty,spec.depth+spec.depthUncertainty]){
+    for(const dx of [-spec.positionUncertainty,spec.positionUncertainty]){
+     for(const dy of [-spec.positionUncertainty,spec.positionUncertainty]){
+      for(const headingDelta of [-spec.headingUncertaintyDeg,spec.headingUncertaintyDeg]){
+       for(const side of [-1,1]){
+        const actual=actualJamb(side,width,postWidth,depth,dx,dy,headingDelta);
+        const obstacle=envelope[side===-1?0:1];
+        for(const vertex of actual){
+         assert.ok(contains(obstacle.polygon,vertex),
+          'the conservative jamb must contain every vertex from an admissible width, size, position, and heading extreme');
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+});
+ 
 test('gate jamb thickness and depth bounds expand the obstacle envelope conservatively',()=>{
  const base={
   centerX:10,centerY:-2,clearWidth:4,postWidth:0.2,depth:0.6,heading:Math.PI/2,
@@ -275,7 +328,7 @@ test('gate jamb thickness and depth bounds expand the obstacle envelope conserva
  };
  for(const items of [nominal,expanded]){
   const uncertainty=items[0].gateUncertainty;
-  assert.ok(Math.abs(span(items,along)-(uncertainty.conservativePostWidth+2*uncertainty.totalInflation))<1e-8);
+  assert.ok(Math.abs(span(items,along)-(uncertainty.conservativeJambEnvelopeWidth+2*uncertainty.totalInflation))<1e-8);
   assert.ok(Math.abs(span(items,across)-(uncertainty.conservativeDepth+2*uncertainty.totalInflation))<1e-8);
   assert.equal(uncertainty.conservativeClearWidth,3.9);
  }
