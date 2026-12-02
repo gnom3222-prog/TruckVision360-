@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
+const planner=require('../articulated-planner.js');
 
 function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=200000,maxJointUncertaintyReplayStates=1000,candidateArticulationDegrees=8,baseReason=null,candidateSearches=5,fixedReplannedRouteFails=false,missingNominalCandidate=false}={}){
  const messages=[];
@@ -120,20 +121,7 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=200000,maxJ
    candidatesCompared:candidates.length,
    ambiguousFields:[]
   }),
-  explainStartActionComparison:(candidates,selectedIndex)=>({
-   ok:true,status:'compared-different-action',
-   selected:{
-    index:selectedIndex,label:candidates[selectedIndex].label,
-    cost:candidates[selectedIndex].cost,
-    action:{firstTurn:candidates[selectedIndex].steeringWheelDirection}
-   },
-   alternative:{
-    index:1,label:candidates[1].label,cost:candidates[1].cost,
-    action:{firstTurn:candidates[1].steeringWheelDirection}
-   },
-   scoreDelta:candidates[1].cost-candidates[selectedIndex].cost,
-   componentDeltas:{pathLength:candidates[1].cost-candidates[selectedIndex].cost}
-  }),
+  explainStartActionComparison:planner.explainStartActionComparison,
   planAlternatives:options=>{
    planCalls++;
    currentAction=switchAtPositiveX&&options.start.x>0.05?right:left;
@@ -141,10 +129,20 @@ function runWorker({switchAtPositiveX=false,maxJointReplanExpansions=200000,maxJ
     ok:true,status:'preferred',expanded:10,candidatesAttempted:candidateSearches,
     candidateRoutes:[
      {index:0,label:'переоптимизированный номинальный вариант',states:statesReplanned,cost:1,
-      metrics:{pathLength:1,components:{pathLength:1,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0}},
+      metrics:{pathLength:1,components:{pathLength:1,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0},
+       axleScrubExposure:{status:'complete',integratedExposureComplete:true,
+        cumulativeAbsoluteLateralTravelByAxle:[0.1,0.2,0.3],
+        maxAbsLateralVelocityByAxle:[0.01,0.02,0.03],
+        cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[0.01,0.01,0.01],
+        includedInCandidateCost:false}},
       trajectoryClearance:{minimumClearanceLowerBound:Infinity}},
      {index:1,label:'правый вариант',states:statesRight,cost:2.1,
-      metrics:{pathLength:2.1,components:{pathLength:2.1,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0}},
+      metrics:{pathLength:2.1,components:{pathLength:2.1,gearChangePenalty:0,articulationPenalty:0,clearancePenalty:0},
+       axleScrubExposure:{status:'complete',integratedExposureComplete:true,
+        cumulativeAbsoluteLateralTravelByAxle:[0.15,0.25,0.35],
+        maxAbsLateralVelocityByAxle:[0.015,0.025,0.035],
+        cumulativeAbsoluteLateralTravelUncertaintyBoundByAxle:[0.01,0.01,0.01],
+        includedInCandidateCost:false}},
       trajectoryClearance:{minimumClearanceLowerBound:Infinity}}
     ]
    };
@@ -216,6 +214,12 @@ test('planner worker re-optimizes every sampled joint geometry-pose scenario and
  assert.equal(result.recommendationEvidence.status,'compared-different-action');
  assert.equal(result.recommendationEvidence.selected.action.firstTurn,'left');
  assert.equal(result.recommendationEvidence.alternative.action.firstTurn,'right');
+ const scrubEvidence=result.recommendationEvidence.axleScrubExposureComparison;
+ assert.equal(scrubEvidence.status,'diagnostic-only');
+ assert.deepEqual(scrubEvidence.selectedByAxle,[0.1,0.2,0.3]);
+ assert.deepEqual(scrubEvidence.alternativeByAxle,[0.15,0.25,0.35]);
+ assert.equal(scrubEvidence.includedInCandidateCost,false);
+ assert.equal(scrubEvidence.spacingUncertaintyComparison.status,'complete');
  assert.equal(result.fixedCandidateRoutes.length,2,'original fixed candidates remain available for diagnostics');
  assert.equal(result.recommendationPoseSensitivity.status,'joint-replanned');
  assert.equal(sensitivity.continuousBoundVerified,false);
