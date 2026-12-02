@@ -429,6 +429,28 @@ test('a late camera stream is stopped when the user stops a pending permission r
 });
 
 
+test('an active camera stream is stopped when the page becomes hidden',async()=>{
+ const app=makeHarness();
+ await app.elements.cameraStart.fire('click');
+ app.elements.cameraCalibrate.fire('click');
+ app.tapQuad();
+ assert.equal(app.video.paused,false);
+ assert.notEqual(app.video.srcObject,null);
+ assert.equal(app.permissionCalls,1);
+
+ app.setVisibility('hidden');
+ assert.equal(app.video.paused,true);
+ assert.equal(app.video.srcObject,null);
+ assert.equal(app.trackStops,1);
+ assert.match(app.elements.cameraStatus.textContent,/Страница перешла в фон/);
+
+ app.setVisibility('visible');
+ assert.equal(app.permissionCalls,1,'returning to the page must not silently request camera access again');
+ assert.equal(app.video.srcObject,null);
+ app.elements.cameraMeasureGate.fire('click');
+ assert.match(app.elements.cameraStatus.textContent,/Сначала включите камеру/);
+});
+
 test('pagehide releases an active camera stream and invalidates its calibration',async()=>{
  const app=makeHarness();
  await app.elements.cameraStart.fire('click');
