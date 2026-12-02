@@ -457,6 +457,14 @@ test('an active camera stream is stopped when the page becomes hidden',async()=>
  assert.equal(app.video.srcObject,null);
  app.elements.cameraMeasureGate.fire('click');
  assert.match(app.elements.cameraStatus.textContent,/Сначала включите камеру/);
+
+ await app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,2,'a fresh permission request must follow a new explicit tap');
+ assert.notEqual(app.video.srcObject,null);
+ app.elements.cameraMeasureGate.fire('click');
+ assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/,'a newly started stream must not reuse calibration from before backgrounding');
+ app.elements.cameraStop.fire('click');
+ assert.equal(app.trackStops,2);
 });
 
 test('pagehide releases an active camera stream and invalidates its calibration',async()=>{
