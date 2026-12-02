@@ -87,6 +87,7 @@ test('service worker serves the cached app shell for an offline navigation', asy
   const listeners = new Map();
   const offlineShell = { source: 'cached-index' };
   const cacheLookups = [];
+  const lifetimePromises = [];
   const sandbox = {
     self: {
       addEventListener: (type, handler) => listeners.set(type, handler),
@@ -112,11 +113,83 @@ test('service worker serves the cached app shell for an offline navigation', asy
       mode: 'navigate',
       url: 'https://truckvision.test/'
     },
+    waitUntil: promise => lifetimePromises.push(promise),
     respondWith: promise => { responsePromise = promise; }
   });
 
   assert.ok(responsePromise, 'navigation request must be handled by the service worker');
+  assert.equal(lifetimePromises.length, 1, 'fetch must register its lifetime promise synchronously');
   assert.equal(await responsePromise, offlineShell);
+  await Promise.all(lifetimePromises);
   assert.equal(cacheLookups.length, 2);
   assert.equal(cacheLookups[1].request, './index.html');
+});
+
+test('service worker keeps successful network cache writes alive without delaying the response', async () => {
+  async function verifyNetworkWrite({ url, mode, failWrite }) {
+    const listeners = new Map();
+    const lifetimePromises = [];
+    let releaseWrite;
+    let markWriteStarted;
+    const writeGate = new Promise(resolve => { releaseWrite = resolve; });
+    const writeStarted = new Promise(resolve => { markWriteStarted = resolve; });
+    const response = { ok: true, clone: () => ({ cached: true }) };
+    const cache = {
+      put: async (request, copiedResponse) => {
+        markWriteStarted();
+        assert.deepEqual(copiedResponse, { cached: true });
+        if (failWrite) throw new Error('simulated quota error');
+        await writeGate;
+      }
+    };
+    const sandbox = {
+      self: {
+        addEventListener: (type, handler) => listeners.set(type, handler),
+        location: { origin: 'https://truckvision.test' }
+      },
+      caches: {
+        match: async () => undefined,
+        open: async name => {
+          assert.equal(name, 'truckvision-v305');
+          return cache;
+        }
+      },
+      fetch: async () => response,
+      URL
+    };
+
+    vm.runInNewContext(read('sw.js'), sandbox, { filename: 'sw.js' });
+
+    let responsePromise;
+    listeners.get('fetch')({
+      request: {
+        method: 'GET',
+        mode,
+        url: 'https://truckvision.test' + url
+      },
+      waitUntil: promise => lifetimePromises.push(promise),
+      respondWith: promise => { responsePromise = promise; }
+    });
+
+    assert.equal(lifetimePromises.length, 1, 'cache lifetime must be registered before asynchronous work');
+    assert.strictEqual(await responsePromise, response, 'cache storage must not delay the network response');
+    await writeStarted;
+
+    let lifetimeSettled = false;
+    const lifetime = lifetimePromises[0].then(() => { lifetimeSettled = true; });
+    await Promise.resolve();
+
+    if (failWrite) {
+      await lifetime;
+      assert.equal(lifetimeSettled, true, 'cache write failure must release the worker lifetime');
+    } else {
+      assert.equal(lifetimeSettled, false, 'worker lifetime must cover the pending cache write');
+      releaseWrite();
+      await lifetime;
+      assert.equal(lifetimeSettled, true, 'worker lifetime must settle after the cache write');
+    }
+  }
+
+  await verifyNetworkWrite({ url: '/truckvision.js?v=20261201-11', mode: 'same-origin', failWrite: false });
+  await verifyNetworkWrite({ url: '/icon-512.png', mode: 'no-cors', failWrite: true });
 });
