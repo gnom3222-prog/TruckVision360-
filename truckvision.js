@@ -27,15 +27,18 @@ window.TruckVisionClassifyArticulation=classifyArticulationAngle;
 function applyArticulationAdviceOverlay(message,color,degrees){
  const classification=classifyArticulationAngle(degrees);
  if(classification.status==='unknown'){
-  if(!/угол сочленения не определён/i.test(message)){
-   message+=' Угол сочленения не определён; виртуальный автопроезд заблокирован.';
+  if(!/виртуальный автопроезд заблокирован/i.test(message)){
+   if(!/угол сочленения/i.test(message))message+=' Угол сочленения не определён;';
+   message+=' виртуальный автопроезд заблокирован.';
   }
   return {status:'unknown',message,color:'#ff8585'};
  }
  if(classification.stop){
-  if(!/угол сочленения/i.test(message)){
-   message+=' Угол сочленения достиг программного порога '+ARTICULATION_STOP_DEMO_DEG+
-    '°; виртуальный автопроезд заблокирован.';
+  if(!/виртуальный автопроезд заблокирован/i.test(message)){
+   if(!/угол сочленения/i.test(message)){
+    message+=' Угол сочленения достиг программного порога '+ARTICULATION_STOP_DEMO_DEG+'°;';
+   }
+   message+=' виртуальный автопроезд заблокирован.';
   }
   return {status:'stop',message,color:'#ff8585'};
  }
