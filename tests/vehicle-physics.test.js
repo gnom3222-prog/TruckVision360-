@@ -1658,6 +1658,11 @@ test('tractor and trailer body vertical profiles require bounded suspension trav
   ...measured,auxiliaryEnvelopes:[envelope]
  })[0];
  assert.equal(boundedAttachment.verticalRange.suspensionStatus,'bounded-rigid-plane-support-envelope');
+ const auxiliaryOnlyStatus=physics.vehicleGeometryCalibrationStatus({
+  ...suspensionGeometryParams,auxiliaryEnvelopes:[envelope]
+ });
+ assert.ok(auxiliaryOnlyStatus.missingBounds.some(item=>item.parameter==='suspensionTravel'),
+  'body-mounted auxiliary profiles must require suspension bounds in the calibration summary');
 });
 
 test('cab and mirror vertical clearance requires independent mount-motion bounds',()=>{
