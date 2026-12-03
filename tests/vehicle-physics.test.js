@@ -2941,3 +2941,30 @@ test('asymmetric left-right tractor support travel remains bounded at both cab-s
  assert.equal(left.status,'bounded-rigid-plane-support-envelope');
  assert.equal(right.status,'bounded-rigid-plane-support-envelope');
 });
+
+test('combined asymmetric tractor roll and pitch stays bounded at cab footprint corners',()=>{
+ const q={x:0,y:0,psi:0.08,psiT:0.08};
+ const config=makeSuspensionTravelConfig(makeSuspensionTravelPoint(0.001,0.001,0.001));
+ for(const axle of ['front','rear']){
+  for(const side of ['left','right']){
+   config.tractor[axle][side]={compression:0,rebound:0,uncertainty:0.001};
+  }
+ }
+ // Independent four-corner support intervals create both longitudinal pitch
+ // and lateral roll; values are synthetic and intentionally modest.
+ config.tractor.front.left={compression:0.03,rebound:0,uncertainty:0.003};
+ config.tractor.rear.left={compression:0,rebound:0.012,uncertainty:0.003};
+ config.tractor.front.right={compression:0,rebound:0.025,uncertainty:0.003};
+ config.tractor.rear.right={compression:0.014,rebound:0,uncertainty:0.003};
+ const p={...suspensionGeometryParams,suspensionTravel:config};
+ assert.deepEqual(physics.validateSuspensionTravel(config,p),[]);
+ const footprint=[
+  {x:1.0,y:1.05},{x:1.2,y:1.05},
+  {x:1.2,y:-1.05},{x:1.0,y:-1.05}
+ ];
+ const range=physics.suspensionTravelDisplacementRange(footprint,q,p,'tractor');
+ assert.ok(range&&Number.isFinite(range.min)&&Number.isFinite(range.max));
+ assert.ok(range.min<range.max,'combined roll/pitch must produce a non-zero bounded interval');
+ assert.equal(range.status,'bounded-rigid-plane-support-envelope');
+ assert.equal(range.model,'independent-support-intervals-linearized-rigid-plane');
+});
