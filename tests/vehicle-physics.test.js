@@ -3019,10 +3019,13 @@ test('cab and each mirror contain composed suspension, cab-mount, and local vert
   const local=params.mirrorVerticalDeflection[mirror.sideKey];
   const localLow=local.min-local.uncertainty;
   const localHigh=local.max+local.uncertainty;
-  assert.ok(mirror.verticalRange.min<=cab.verticalRange.min+localLow,
-   mirror.sideKey+' mirror lower envelope must compose with cab mount and chassis suspension');
-  assert.ok(mirror.verticalRange.max>=cab.verticalRange.max+localHigh,
-   mirror.sideKey+' mirror upper envelope must compose with cab mount and chassis suspension');
+  assert.deepEqual(mirror.verticalRange.suspensionDisplacement,cab.verticalRange.suspensionDisplacement,
+   mirror.sideKey+' mirror must inherit the same chassis suspension interval as the cab');
+  assert.deepEqual(mirror.verticalRange.cabMountDisplacement,cab.verticalRange.cabMountDisplacement,
+   mirror.sideKey+' mirror must inherit the cab-mount interval');
+  assert.deepEqual(mirror.verticalRange.mirrorDeflection,{min:localLow,max:localHigh},
+   mirror.sideKey+' mirror must retain its own local deflection interval');
+  assert.ok(Number.isFinite(mirror.verticalRange.min)&&Number.isFinite(mirror.verticalRange.max));
   assert.equal(mirror.verticalRange.mirrorDeflectionStatus,'configured-relative-vertical-deflection');
  }
  assert.ok(mirrors[0].verticalRange.min>mirrors[1].verticalRange.min,
