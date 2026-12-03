@@ -4741,3 +4741,21 @@ test('mirror combined distance falls back to horizontal-only when obstacle or ve
  assert.equal(left.distance,left.horizontalDistance);
  assert.equal(left.distanceVerticalStatus,'road-surface-unverified');
 });
+
+
+test('segment swept clearance uses the steering command active at the segment start',()=>{
+ const {p,q,obstacles}=makeVerticalMirrorClearanceFixture();
+ const start={...q,gear:1,steer:0,gearKnown:true,steerKnown:true,stepDistance:0};
+ const segmentSteer=0.55,stepDistance=0.05;
+ const finish={
+  ...physics.rk4(start,0.7,segmentSteer,stepDistance/0.7,p),
+  gear:1,steer:segmentSteer,gearKnown:true,steerKnown:true,stepDistance
+ };
+ const result=planner.analyzeTrajectoryClearance([start,finish],obstacles,p);
+ const left=result.mirrorClearances.find(item=>item.sideKey==='left');
+ assert.ok(left);
+ assert.equal(left.limitingClearanceDetail.kind,'segment-3d-distance-lower-bound');
+ const expectedRate=planner.sweptDisplacementRatesPerMeter(segmentSteer,p,start,stepDistance).cab;
+ assert.ok(Math.abs(left.limitingClearanceDetail.displacementRate-expectedRate)<1e-12,
+  'segment bound must use the steering command applied to the segment, not the previous pose command');
+});
