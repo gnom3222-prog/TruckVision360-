@@ -4762,3 +4762,18 @@ test('segment swept clearance uses the steering command active at the segment st
  assert.ok(Math.abs(left.limitingClearanceDetail.displacementRate-expectedRate)<1e-12,
   'segment bound must use the steering command applied to the segment, not the previous pose command');
 });
+
+test('reverse start recommendation distinguishes steering-wheel direction from tractor yaw',()=>{
+ const states=[
+  {x:0,y:0,psi:0,psiT:0,gear:-1,steer:0,stepDistance:0},
+  {x:-0.1,y:0,psi:-0.01,psiT:0,gear:-1,steer:0.2,stepDistance:0.1}
+ ];
+ const recommendation=planner.recommendStart(states);
+ assert.equal(recommendation.ok,true);
+ assert.equal(recommendation.initialGear,-1);
+ assert.equal(recommendation.firstTurn,'left');
+ assert.equal(recommendation.steeringWheelDirection,'left');
+ assert.equal(recommendation.firstTurnGear,-1);
+ assert.equal(recommendation.tractorYawDirection,'right');
+ assert.equal(recommendation.firstTurnAfterGearChange,false);
+});
