@@ -4248,9 +4248,12 @@ test('initial pose uncertainty replays the fixed route at nominal and all 16 ind
  assert.equal(result.scenarioCount,17);
  assert.equal(result.cornerScenarioCount,16);
  assert.equal(result.scenariosEvaluated,17);
+ assert.equal(result.model,'fixed-control-rk4-replay');
  assert.equal(result.continuousBoundVerified,false);
  assert.equal(result.replanningIncluded,false);
  assert.equal(result.recommendationOptimizationIncluded,false);
+ assert.equal(result.kinematicParameterUncertaintyIncluded,false);
+ assert.match(result.uncertaintyScope,/initial X\/Y position and tractor\/trailer heading bounds only/);
  assert.equal(result.clearanceFailures,0);
  assert.equal(result.goalFailures,0);
 });
