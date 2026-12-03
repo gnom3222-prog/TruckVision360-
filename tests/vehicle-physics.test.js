@@ -2986,3 +2986,49 @@ test('each tridem axle left-side support travel contributes to the trailer-body 
   assert.equal(range.status,'bounded-rigid-plane-support-envelope');
  }
 });
+
+
+test('cab and each mirror contain composed suspension, cab-mount, and local vertical travel bounds',()=>{
+ const q={x:0,y:0,psi:0,psiT:0};
+ const suspension=makeSuspensionTravelConfig(makeSuspensionTravelPoint(0.02,0.03,0.004));
+ const params={
+  ...suspensionGeometryParams,suspensionTravel:suspension,
+  mirrorOutboard:0.45,mirrorLongitudinal:3.0,mirrorLength:0.8,
+  vehicleVerticalProfiles:{
+   'tractor-body':{zMin:0.8,zMax:1.2,uncertaintyMargin:0.02},
+   'tractor-cab':{zMin:1.8,zMax:2.2,uncertaintyMargin:0.02},
+   'mirror':{zMin:2.1,zMax:2.4,uncertaintyMargin:0.02}
+  },
+  cabMountVerticalTravel:{min:-0.03,max:0.04,uncertainty:0.005},
+  mirrorVerticalDeflection:{
+   left:{min:-0.01,max:0.02,uncertainty:0.004},
+   right:{min:-0.02,max:0.015,uncertainty:0.006}
+  }
+ };
+ assert.deepEqual(physics.validateVehicleParams(params),[]);
+ const parts=physics.vehicleCollisionParts(q,params,0,true);
+ const cab=parts[1].components.find(component=>component.name==='кабина');
+ const mirrors=parts[1].components.filter(component=>component.name.includes('зеркало'));
+ assert.equal(mirrors.length,2);
+ assert.ok(cab.verticalRange&&Number.isFinite(cab.verticalRange.min)&&Number.isFinite(cab.verticalRange.max));
+ const cabLow=params.cabMountVerticalTravel.min-params.cabMountVerticalTravel.uncertainty;
+ const cabHigh=params.cabMountVerticalTravel.max+params.cabMountVerticalTravel.uncertainty;
+ assert.ok(cab.verticalRange.min<1.8+cabLow);
+ assert.ok(cab.verticalRange.max>2.2+cabHigh);
+ for(const mirror of mirrors){
+  const local=params.mirrorVerticalDeflection[mirror.sideKey];
+  const localLow=local.min-local.uncertainty;
+  const localHigh=local.max+local.uncertainty;
+  assert.ok(mirror.verticalRange.suspensionDisplacement.min<=cab.verticalRange.suspensionDisplacement.min&&
+   mirror.verticalRange.suspensionDisplacement.max>=cab.verticalRange.suspensionDisplacement.max,
+   mirror.sideKey+' mirror suspension interval must conservatively contain the cab interval');
+  assert.deepEqual(mirror.verticalRange.cabMountDisplacement,cab.verticalRange.cabMountDisplacement,
+   mirror.sideKey+' mirror must inherit the cab-mount interval');
+  assert.deepEqual(mirror.verticalRange.mirrorDeflection,{min:localLow,max:localHigh},
+   mirror.sideKey+' mirror must retain its own local deflection interval');
+  assert.ok(Number.isFinite(mirror.verticalRange.min)&&Number.isFinite(mirror.verticalRange.max));
+  assert.equal(mirror.verticalRange.mirrorDeflectionStatus,'configured-relative-vertical-deflection');
+ }
+ assert.ok(mirrors[0].verticalRange.min>mirrors[1].verticalRange.min,
+  'independent left/right mirror intervals must remain distinguishable');
+});
