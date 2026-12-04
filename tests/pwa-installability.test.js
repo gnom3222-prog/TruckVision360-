@@ -36,7 +36,7 @@ test('web app manifest advertises a valid 512px raster install icon', () => {
   assertPngDimensions('icon-512.png', 512, 512);
 });
 
-test('service worker installs the v315 core and removes only stale TruckVision caches', async () => {
+test('service worker installs the v317 core and removes only stale TruckVision caches', async () => {
   const listeners = new Map();
   const addedAssets = [];
   const deletedCaches = [];
