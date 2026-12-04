@@ -159,6 +159,28 @@ test('trajectory clearance attributes sampled and swept lower bounds to each veh
  assert.ok(cab.minimumClearanceLowerBound>=tractor.minimumClearanceLowerBound);
 });
 
+test('reverse trajectory clearance preserves reverse gear in each articulated swept segment',()=>{
+ const states=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:-0.05,y:0,psi:0,psiT:0,gear:-1,steer:0,stepDistance:0.05},
+  {x:-0.10,y:0,psi:0,psiT:0,gear:-1,steer:0,stepDistance:0.05}
+ ];
+ const obstacles=[
+  {x:6.3,y:0,w:1,h:1,name:'front tractor pallet'},
+  {x:-13.65,y:0,w:1,h:1,name:'rear trailer pallet'}
+ ];
+ const result=planner.analyzeTrajectoryClearance(states,obstacles,params);
+ assert.equal(result.statesAnalyzed,3);
+ assert.equal(result.segmentsAnalyzed,2);
+ assert.ok(Math.abs(result.distanceAlongRoute-0.1)<1e-10);
+ const trailer=result.parts[2];
+ assert.ok(trailer.minimumClearanceLowerBound<=trailer.minimumSampledClearance);
+ assert.equal(trailer.limitingDetail.kind,'segment-lower-bound');
+ assert.equal(trailer.limitingDetail.gear,-1);
+ assert.equal(trailer.limitingDetail.vehiclePart,'полуприцеп');
+ assert.equal(result.limitingPart,'полуприцеп');
+});
+
 test('per-part trajectory clearance rejects missing or invalid moving controls but allows an unknown initial pose',()=>{
  const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
  const next={x:0.05,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0.05};
