@@ -222,7 +222,9 @@ function gateGeometryForPlanner(){
   const message='Верхняя перемычка включена, но её положение относительно ворот не подтверждено. Планирование с этими воротами заблокировано; подтвердите совмещение или отключите перемычку.';
   const status=$('gateResult');
   if(status)status.textContent=message;
-  throw new Error(message);
+  // Rendering and camera framing must remain available while invalid settings
+  // are shown. readSettings() independently blocks route planning/playback.
+  return null;
  }
  const geometry={
   centerX:cfg.gateCenterX,
