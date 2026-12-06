@@ -159,6 +159,17 @@ test('trajectory clearance attributes sampled and swept lower bounds to each veh
  assert.ok(cab.minimumClearanceLowerBound>=tractor.minimumClearanceLowerBound);
 });
 
+test('trajectory clearance fails closed when a moving state omits integration stepDistance',()=>{
+ const states=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:0.05,y:0,psi:0,psiT:0,gear:1,steer:0}
+ ];
+ assert.throws(
+  ()=>planner.analyzeTrajectoryClearance(states,[],params),
+  /missing its positive integration stepDistance/
+ );
+});
+
 test('reverse trajectory clearance preserves reverse gear in each articulated swept segment',()=>{
  const states=[
   {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
@@ -4798,4 +4809,15 @@ test('reverse start recommendation distinguishes steering-wheel direction from t
  assert.equal(recommendation.firstTurnGear,-1);
  assert.equal(recommendation.tractorYawDirection,'right');
  assert.equal(recommendation.firstTurnAfterGearChange,false);
+});
+
+test('trajectory clearance fails closed when chord motion exceeds integration stepDistance',()=>{
+ const states=[
+  {x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0},
+  {x:0.05,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0.01}
+ ];
+ assert.throws(
+  ()=>planner.analyzeTrajectoryClearance(states,[],params),
+  /moves farther than its integration stepDistance/
+ );
 });
