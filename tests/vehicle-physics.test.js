@@ -2271,6 +2271,8 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
   trailerLength:13.6,trailerLengthUncertainty:0.05,
   trailerWidth:2.55,trailerWidthUncertainty:0.02,
   trailerAxleSpacing:1.31,trailerAxleSpacingUncertainty:0.02,
+  trailerAxleSpacing12:1.30,trailerAxleSpacing12Uncertainty:0.02,
+  trailerAxleSpacing23:1.32,trailerAxleSpacing23Uncertainty:0.02,
   tractorFrontOverhang:5.1,tractorFrontOverhangUncertainty:0.05,
   tractorRearOverhang:1.2,tractorRearOverhangUncertainty:0.05,
   tractorBodyWidth:2.55,tractorBodyWidthUncertainty:0.03,
@@ -2319,10 +2321,23 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  const kingpinStatus=physics.obstacleClearanceGeometryStatus(missingKingpin,[{steer:0}]);
  assert.equal(kingpinStatus.status,'incomplete');
  assert.match(kingpinStatus.errors.join(' '),/kingpinAxles/);
- const missingAxleSpacing={...calibrated};delete missingAxleSpacing.trailerAxleSpacingUncertainty;
+ const missingAxleSpacing={...calibrated};
+ delete missingAxleSpacing.trailerAxleSpacing12;
+ delete missingAxleSpacing.trailerAxleSpacing12Uncertainty;
+ delete missingAxleSpacing.trailerAxleSpacing23;
+ delete missingAxleSpacing.trailerAxleSpacing23Uncertainty;
  const spacingStatus=physics.obstacleClearanceGeometryStatus(missingAxleSpacing,[{steer:0}]);
  assert.equal(spacingStatus.status,'incomplete');
- assert.match(spacingStatus.errors.join(' '),/trailerAxleSpacing/);
+ assert.match(spacingStatus.errors.join(' '),/trailerAxleSpacing12/);
+ assert.match(spacingStatus.errors.join(' '),/trailerAxleSpacing23/);
+ const demoFallbackOnly={...calibrated};
+ delete demoFallbackOnly.trailerAxleSpacing12;
+ delete demoFallbackOnly.trailerAxleSpacing12Uncertainty;
+ delete demoFallbackOnly.trailerAxleSpacing23;
+ delete demoFallbackOnly.trailerAxleSpacing23Uncertainty;
+ const demoFallbackStatus=physics.obstacleClearanceGeometryStatus(demoFallbackOnly,[{steer:0}]);
+ assert.equal(demoFallbackStatus.status,'incomplete',
+  'a common axle-spacing fallback may support demo geometry but cannot certify clearance');
  const missingBodyBound={...calibrated};delete missingBodyBound.tractorBodyWidthUncertainty;
  const bodyStatus=physics.obstacleClearanceGeometryStatus(missingBodyBound,[{steer:0}]);
  assert.equal(bodyStatus.status,'incomplete');
