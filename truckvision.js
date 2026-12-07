@@ -1360,7 +1360,9 @@ function clearanceForVehicleParts(q=state){
   const color=nearest.effective<0.45?'#ff6262':nearest.effective<1?'#ffc45f':'#42d6a0';
   return{index,bodyIndex:group.bodyIndex,...nearest,color,
    steeringOrientationStatus:group.steeringOrientationStatus,
-   clearanceScope:'nominal-current-pose',calibrationStatus:calibration.status};
+   clearanceScope:'nominal-current-pose',calibrationStatus:calibration.status,
+   resultEvidenceStatus:calibration.status==='bounded-operator-inputs'?'operator-bounded-not-verified':calibration.status,
+   measurementProvenanceVerified:false,safetyApproval:false};
  });
 }
 
