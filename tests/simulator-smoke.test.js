@@ -774,6 +774,17 @@ test('live assistant fails closed when obstacle checks are disabled',()=>{
  assert.doesNotMatch(elements.assistantAdvice.textContent,/Путь по текущему положению свободен/);
 });
 
+test('per-part clearance diagnostics explicitly remain unapproved when obstacle checks are disabled',()=>{
+ const {elements,windowObject}=bootSimulator();
+ elements.obstaclesToggle.onclick();
+ const diagnostics=windowObject.TruckVisionGetClearanceDiagnostics();
+ assert.equal(diagnostics.parts.length,3);
+ assert.ok(diagnostics.parts.every(part=>part.clearanceScope==='not-applicable'));
+ assert.ok(diagnostics.parts.every(part=>part.resultEvidenceStatus==='not-assessed-obstacle-checks-disabled'));
+ assert.ok(diagnostics.parts.every(part=>part.measurementProvenanceVerified===false));
+ assert.ok(diagnostics.parts.every(part=>part.safetyApproval===false));
+});
+
 test('simulator explains joint endpoint and one-factor midpoint parameter coverage',()=>{
  const root=path.join(__dirname,'..');
  const source=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
