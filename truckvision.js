@@ -1300,7 +1300,10 @@ function clearanceForVehicleParts(q=state){
    steeringOrientationStatus:group.steeringOrientationStatus||'unavailable',
    clearanceScope:'not-calculated',
    calibrationStatus:calibration.status,
-   calibrationErrors:errors
+   calibrationErrors:errors,
+   resultEvidenceStatus:'not-calculated',
+   measurementProvenanceVerified:false,
+   safetyApproval:false
   }));
  };
  if(perceptionModeActive&&(perceptionFrameStale||perceptionDataQualityBlocked)){
@@ -1327,7 +1330,10 @@ function clearanceForVehicleParts(q=state){
    distance:Infinity,geometryLowerBound:Infinity,effective:Infinity,
    name,vehiclePart:group.vehiclePart,component:null,color:'#8ba5b8',
    steeringOrientationStatus:group.steeringOrientationStatus,
-   clearanceScope:'not-applicable',calibrationStatus:calibration.status
+   clearanceScope:'not-applicable',calibrationStatus:calibration.status,
+   resultEvidenceStatus:showObstacles?'not-assessed-no-obstacles':'not-assessed-obstacle-checks-disabled',
+   measurementProvenanceVerified:false,
+   safetyApproval:false
   }));
  }
  const obstacleEnvelopes=obstacles.map(obstacle=>({
