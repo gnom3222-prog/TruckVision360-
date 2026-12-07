@@ -1131,6 +1131,21 @@
     item.label+': требуется измеренное значение '+item.parameter+
     ' и положительная погрешность '+item.uncertainty+'.')
   ];
+  // Safety clearance for a calibrated tridem requires both adjacent axle
+  // spacings independently supplied. The common spacing fallback remains
+  // available to demo geometry helpers, but must not certify a swept envelope.
+  const independentAxleSpacingKeys=['trailerAxleSpacing12','trailerAxleSpacing23'];
+  for(const key of independentAxleSpacingKeys){
+   const value=params&&params[key];
+   const uncertainty=params&&params[key+'Uncertainty'];
+   if(!Number.isFinite(value)||value<0.3||value>5){
+    errors.push(key+': для проверки зазора требуется отдельное положительное измерение шага соседних осей (0,30–5 м); общий демонстрационный резерв не подходит.');
+   }
+   if(!Number.isFinite(uncertainty)||uncertainty<=0||uncertainty>2||
+      !Number.isFinite(value)||value-uncertainty<0.3||value+uncertainty>5){
+    errors.push(key+': требуется положительная ограниченная погрешность '+key+'Uncertainty.');
+   }
+  }
   const positive=(key)=>Number.isFinite(params&&params[key])&&params[key]>0;
   const positiveUncertainty=(key)=>Number.isFinite(params&&params[key])&&params[key]>0;
   const requireDualGroup=(nominalKeys,uncertaintyKeys,label)=>{
