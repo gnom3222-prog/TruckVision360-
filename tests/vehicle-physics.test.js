@@ -3003,7 +3003,6 @@ test('each tridem axle right-side support travel contributes to the trailer-body
   assert.equal(range.status,'bounded-rigid-plane-support-envelope');
  }
 });
-;
 
 
 test('cab and each mirror contain composed suspension, cab-mount, and local vertical travel bounds',()=>{
