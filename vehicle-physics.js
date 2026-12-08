@@ -1073,6 +1073,7 @@
    boundsValid=false;
    errors.push(error&&error.message?error.message:'Не удалось проверить интервалы неопределённости колей.');
   }
+  const trackSources=[];
   const check=(parameterKey,uncertaintyKey,label)=>{
    const nominal=params[parameterKey],uncertainty=params[uncertaintyKey];
    if(!Number.isFinite(nominal)||nominal<=0){
@@ -1096,6 +1097,7 @@
    }
    const parameterKey=individualPresent?individualKey:'trailerTrack';
    const uncertaintyKey=individualPresent?individualKey+'Uncertainty':'trailerTrackUncertainty';
+   trackSources.push({axleIndex:index,parameter:parameterKey,source:individualPresent?'individual-axle-input':'shared-trailer-track-assumption'});
    check(parameterKey,uncertaintyKey,
     individualPresent?'колея '+index+'-й оси полуприцепа':'общая колея для '+index+'-й оси полуприцепа');
   }
@@ -1109,6 +1111,8 @@
   return {
    status:errors.length?'incomplete':'bounded-operator-inputs',
    errors,
+   trailerAxleTrackSources:trackSources,
+   sharedTrailerTrackAssumptionUsed:trackSources.some(item=>item.source==='shared-trailer-track-assumption'),
    steeringGeometryRequired:hasTurningCommand,
    measurementProvenanceVerified:false,
    note:'Проверены только введённые оператором номиналы и положительные интервалы; источник и фактическая точность измерений не подтверждаются.'
@@ -1133,16 +1137,20 @@
   ];
   const positive=(key)=>Number.isFinite(params&&params[key])&&params[key]>0;
   const positiveUncertainty=(key)=>Number.isFinite(params&&params[key])&&params[key]>0;
-  const requireDualGroup=(nominalKeys,uncertaintyKeys,label)=>{
+  const tireGroupSources=[];
+  const requireDualGroup=(nominalKeys,uncertaintyKeys,label,metadata={})=>{
    const selected=nominalKeys.find(positive);
    if(!selected){
     errors.push(label+': требуется измеренная ширина группы сдвоенных шин или расстояние между центрами покрышек.');
-    return;
+    return null;
    }
    const uncertaintyKey=uncertaintyKeys[nominalKeys.indexOf(selected)];
    if(!positiveUncertainty(uncertaintyKey)){
     errors.push(label+': требуется положительная погрешность '+uncertaintyKey+'; ноль означает «не оценено».');
    }
+   tireGroupSources.push({...(metadata.axleIndex?{axleIndex:metadata.axleIndex}:{}),parameter:selected,
+    source:selected==='trailerTireGroupWidth'?'shared-trailer-tire-group-assumption':'specific-tire-group-input'});
+   return selected;
   };
   requireDualGroup(
    ['tractorRearTireCenterSpacing','tractorRearTireGroupWidth'],
@@ -1159,7 +1167,7 @@
     nominalKeys.push('trailerTireGroupWidth');
     uncertaintyKeys.push('trailerTireGroupWidthUncertainty');
    }
-   requireDualGroup(nominalKeys,uncertaintyKeys,'Сдвоенная группа шин '+index+'-й оси полуприцепа');
+   requireDualGroup(nominalKeys,uncertaintyKeys,'Сдвоенная группа шин '+index+'-й оси полуприцепа',{axleIndex:index});
   }
   if(!positive('mirrorOutboard')){
    errors.push('Геометрия зеркал не измерена: требуется положительный вынос mirrorOutboard.');
@@ -1177,6 +1185,8 @@
    errors:uniqueErrors,
    missingGeometryBounds,
    wheelTrackCalibration:wheel,
+   trailerTireGroupSources:tireGroupSources,
+   sharedTrailerTireGroupAssumptionUsed:tireGroupSources.some(item=>item.source==='shared-trailer-tire-group-assumption'),
    geometryCalibration:geometry,
    steeringGeometryRequired:wheel.steeringGeometryRequired===true,
    measurementProvenanceVerified:false,
