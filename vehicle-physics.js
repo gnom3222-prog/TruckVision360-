@@ -1148,8 +1148,12 @@
    if(!positiveUncertainty(uncertaintyKey)){
     errors.push(label+': требуется положительная погрешность '+uncertaintyKey+'; ноль означает «не оценено».');
    }
-   tireGroupSources.push({...(metadata.axleIndex?{axleIndex:metadata.axleIndex}:{}),parameter:selected,
-    source:selected==='trailerTireGroupWidth'?'shared-trailer-tire-group-assumption':'specific-tire-group-input'});
+   // This collection describes trailer axles only; keep tractor rear-group
+   // validation separate so callers can rely on one entry per trailer axle.
+   if(metadata.axleIndex){
+    tireGroupSources.push({axleIndex:metadata.axleIndex,parameter:selected,
+     source:selected==='trailerTireGroupWidth'?'shared-trailer-tire-group-assumption':'specific-tire-group-input'});
+   }
    return selected;
   };
   requireDualGroup(
