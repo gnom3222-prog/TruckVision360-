@@ -2985,8 +2985,8 @@ test('each tridem axle left-side support travel contributes to the trailer-body 
    axleKey+' left-side travel must widen the trailer envelope relative to the neutral supports');
   assert.equal(range.status,'bounded-rigid-plane-support-envelope');
  }
-})
- 
+});
+
 test('each tridem axle right-side support travel contributes to the trailer-body vertical envelope',()=>{
  const q={x:0,y:0,psi:0,psiT:0};
  const baseline=makeSuspensionTravelConfig(makeSuspensionTravelPoint(0,0,0.001));
