@@ -2987,6 +2987,23 @@ test('each tridem axle left-side support travel contributes to the trailer-body 
  }
 });
 
+test('each tridem axle right-side support travel contributes to the trailer-body vertical envelope',()=>{
+ const q={x:0,y:0,psi:0,psiT:0};
+ const baseline=makeSuspensionTravelConfig(makeSuspensionTravelPoint(0,0,0.001));
+ const baseParams={...suspensionGeometryParams,suspensionTravel:baseline};
+ const polygon=physics.vehiclePolygons(q,suspensionGeometryParams)[2];
+ const baseRange=physics.suspensionTravelDisplacementRange(polygon,q,baseParams,'trailer');
+ for(const axleKey of ['axle1','axle2','axle3']){
+  const config=makeSuspensionTravelConfig(makeSuspensionTravelPoint(0,0,0.001));
+  config.trailer[axleKey].right.compression=0.06;
+  const params={...suspensionGeometryParams,suspensionTravel:config};
+  const range=physics.suspensionTravelDisplacementRange(polygon,q,params,'trailer');
+  assert.ok(range.min<baseRange.min||range.max>baseRange.max,
+   axleKey+' right-side travel must widen the trailer envelope relative to the neutral supports');
+  assert.equal(range.status,'bounded-rigid-plane-support-envelope');
+ }
+});
+
 
 test('cab and each mirror contain composed suspension, cab-mount, and local vertical travel bounds',()=>{
  const q={x:0,y:0,psi:0,psiT:0};
