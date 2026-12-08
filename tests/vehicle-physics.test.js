@@ -2239,6 +2239,7 @@ test('wheel-clearance calibration requires measured positive bounds for tractor 
  assert.deepEqual(straight.trailerAxleTrackSources.map(item=>item.source),[
   'shared-trailer-track-assumption','shared-trailer-track-assumption','shared-trailer-track-assumption'
  ]);
+ assert.deepEqual(straight.trailerAxleTrackSources.map(item=>item.axleIndex),[1,2,3]);
  const turning=physics.wheelClearanceGeometryStatus({
   ...calibrated,tractorSteeringTrackUncertainty:0.02
  },[{steer:0.2}]);
@@ -2319,6 +2320,7 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  assert.deepEqual(straight.trailerTireGroupSources.map(item=>item.source),[
   'shared-trailer-tire-group-assumption','shared-trailer-tire-group-assumption','shared-trailer-tire-group-assumption'
  ]);
+ assert.deepEqual(straight.trailerTireGroupSources.map(item=>item.axleIndex),[1,2,3]);
  const missingHitch={...calibrated};delete missingHitch.hitchOffsetUncertainty;
  const hitchStatus=physics.obstacleClearanceGeometryStatus(missingHitch,[{steer:0}]);
  assert.equal(hitchStatus.status,'incomplete');
