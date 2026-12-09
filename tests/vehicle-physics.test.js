@@ -3115,6 +3115,15 @@ test('tridem dual-wheel clearance requires a bounded measured tire width when ce
   assert.ok(result.errors.some(error=>error.includes('tireWidth')||error.includes('tireWidthUncertainty')),
    'invalid tire width interval must identify the offending input');
  }
+ for(const axle of [1,2,3]){
+  const missingCenterSpacingBound={...calibrated};
+  delete missingCenterSpacingBound['trailerAxle'+axle+'TireCenterSpacingUncertainty'];
+  const result=physics.obstacleClearanceGeometryStatus(missingCenterSpacingBound,[{steer:0}]);
+  assert.equal(result.status,'incomplete',
+   'axle '+axle+' dual-wheel center spacing without uncertainty must not be treated as exact');
+  assert.ok(result.errors.some(error=>error.includes('trailerAxle'+axle+'TireCenterSpacingUncertainty')),
+   'axle '+axle+' missing center-spacing uncertainty must be identified');
+ }
  const edgeBound={...calibrated,tireWidth:0.44,tireWidthUncertainty:0.04};
  const edgeResult=physics.obstacleClearanceGeometryStatus(edgeBound,[{steer:0}]);
  assert.equal(edgeResult.status,'bounded-operator-inputs',
