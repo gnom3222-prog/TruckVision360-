@@ -774,6 +774,16 @@ test('live assistant fails closed when obstacle checks are disabled',()=>{
  assert.doesNotMatch(elements.assistantAdvice.textContent,/Путь по текущему положению свободен/);
 });
 
+test('route recommendation gate blocks side and direction until critical geometry provenance is verified',()=>{
+ const root=path.join(__dirname,'..');
+ const source=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
+ assert.match(source,/const clearanceProvenanceVerified=routeAssessment\?\.vehicleGeometryCalibration\?\.measurementProvenanceVerified===true/);
+ assert.match(source,/const unstableRecommendation=!clearanceProvenanceVerified/);
+ assert.match(source,/const robustCandidates=clearanceProvenanceVerified&&routeControlMetadataComplete/);
+ assert.match(source,/Рекомендация стороны и направления заблокирована: происхождение критических размеров автопоезда не подтверждено/);
+ assert.match(source,/Происхождение геометрии не подтверждено/);
+});
+
 test('simulator explains joint endpoint and one-factor midpoint parameter coverage',()=>{
  const root=path.join(__dirname,'..');
  const source=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
