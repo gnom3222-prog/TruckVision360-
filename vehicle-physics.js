@@ -248,6 +248,10 @@
     if(uncertainty>0)errors.push(uncertaintyKey+': при раздельной модели покрышек используйте '+pairUncertaintyKey+' и tireWidthUncertainty.');
     return;
    }
+   if(width>0&&uncertainty<=0){
+    errors.push(uncertaintyKey+': для измеренной ширины шинной группы требуется положительная ограниченная погрешность.');
+    return;
+   }
    if(uncertainty<=0)return;
    if(width<=0){
     errors.push(uncertaintyKey+': сначала задайте измеренную номинальную ширину '+label+'.');
