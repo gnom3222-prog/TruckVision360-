@@ -7,6 +7,24 @@ const params={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8};
 const near=(actual,expected,tolerance=1e-10)=>
  assert.ok(Math.abs(actual-expected)<=tolerance,`${actual} is not within ${tolerance} of ${expected}`);
 
+test('tire uncertainty validator rejects negative and non-finite uncertainty instead of clamping it',()=>{
+ for(const [key,value] of [
+  ['tireWidthUncertainty',-0.01],
+  ['tireWidthUncertainty',NaN],
+  ['tireWidthUncertainty',Infinity],
+  ['trailerAxle1TireGroupWidthUncertainty',-0.01],
+  ['trailerAxle1TireCenterSpacingUncertainty',-0.01]
+ ]){
+  const errors=physics.validateTireGroupWidthUncertainty({
+   tireWidth:0.44,tireWidthUncertainty:0.02,
+   trailerAxle1TireCenterSpacing:0.52,
+   [key]:value
+  });
+  assert.ok(errors.some(error=>error.includes(key)),
+   key+'='+String(value)+' must be reported as invalid');
+ }
+});
+
 test('trailer axle has zero lateral velocity for forward and reverse motion',()=>{
  for(const v of [4.2,-2.1]){
   const q={x:1,y:-2,psi:0.31,psiT:-0.22};
