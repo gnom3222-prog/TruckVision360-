@@ -3086,4 +3086,19 @@ test('tridem dual-wheel clearance requires a bounded measured tire width when ce
   'center spacing plus an unbounded/default tire width must not produce bounded clearance geometry');
  assert.ok(incomplete.errors.some(error=>error.includes('tireWidthUncertainty')),
   'the missing tire-width uncertainty must be identified');
+ // Exercise both the configured uncertainty limit and the physical interval bounds.
+ for(const [width,uncertainty] of [
+  [0.44,0],[0.44,-0.01],[0.44,0.36],[0.10,0.01],[0.80,0.01]
+ ]){
+  const candidate={...calibrated,tireWidth:width,tireWidthUncertainty:uncertainty};
+  const result=physics.obstacleClearanceGeometryStatus(candidate,[{steer:0}]);
+  assert.equal(result.status,'incomplete',
+   'tire width interval must reject '+width+' ± '+uncertainty);
+  assert.ok(result.errors.some(error=>error.includes('tireWidth')||error.includes('tireWidthUncertainty')),
+   'invalid tire width interval must identify the offending input');
+ }
+ const edgeBound={...calibrated,tireWidth:0.44,tireWidthUncertainty:0.34};
+ const edgeResult=physics.obstacleClearanceGeometryStatus(edgeBound,[{steer:0}]);
+ assert.equal(edgeResult.status,'bounded-operator-inputs',
+  'an interval exactly within the configured physical limits should remain admissible');
 });
