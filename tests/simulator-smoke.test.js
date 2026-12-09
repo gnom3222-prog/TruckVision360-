@@ -45,7 +45,7 @@ function bootSimulator(options={}){
  }
  // Synthetic, explicitly measured common dual-wheel group fixture for simulator smoke tests.
  // Tests for missing/invalid geometry must clear these values explicitly.
- values.trailerTireGroupWidth='0.90';
+ values.trailerTireGroupWidth='0.82';
  values.trailerTireGroupWidthUncertainty='0.02';
  values.model='hybrid';
  const elements={};
