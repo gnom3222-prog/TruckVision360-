@@ -43,6 +43,10 @@ function bootSimulator(options={}){
   const value=match[1].toLowerCase()==='input'?match[0].match(/\bvalue="([^"]*)"/):null;
   values[match[2]]=value?value[1]:'';
  }
+ // Synthetic, explicitly measured common dual-wheel group fixture for simulator smoke tests.
+ // Tests for missing/invalid geometry must clear these values explicitly.
+ values.trailerTireGroupWidth='0.90';
+ values.trailerTireGroupWidthUncertainty='0.02';
  values.model='hybrid';
  const elements={};
  const frames=[];
