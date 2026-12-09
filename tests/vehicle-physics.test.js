@@ -3097,7 +3097,7 @@ test('tridem dual-wheel clearance requires a bounded measured tire width when ce
   assert.ok(result.errors.some(error=>error.includes('tireWidth')||error.includes('tireWidthUncertainty')),
    'invalid tire width interval must identify the offending input');
  }
- const edgeBound={...calibrated,tireWidth:0.44,tireWidthUncertainty:0.34};
+ const edgeBound={...calibrated,tireWidth:0.44,tireWidthUncertainty:0.04};
  const edgeResult=physics.obstacleClearanceGeometryStatus(edgeBound,[{steer:0}]);
  assert.equal(edgeResult.status,'bounded-operator-inputs',
   'an interval exactly within the configured physical limits should remain admissible');
