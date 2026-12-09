@@ -215,7 +215,16 @@
   const errors=[];
   if(!params||typeof params!=='object')return ['Параметры неопределённости групп шин отсутствуют.'];
   const tireWidth=Number.isFinite(params.tireWidth)?params.tireWidth:0.44;
-  const tireWidthUncertainty=Number.isFinite(params.tireWidthUncertainty)?Math.max(0,params.tireWidthUncertainty):0;
+  const readUncertainty=(key)=>{
+   const value=params[key];
+   if(value===undefined||value===null)return 0;
+   if(!Number.isFinite(value)||value<0){
+    errors.push(key+': погрешность должна быть конечным неотрицательным числом.');
+    return 0;
+   }
+   return value;
+  };
+  const tireWidthUncertainty=readUncertainty('tireWidthUncertainty');
   const minimumGroupWidth=tireWidth+tireWidthUncertainty;
   const groups=[
    ['tractorRearTireGroupWidth','tractorRearTireGroupWidthUncertainty','группы задних шин тягача','tractorRearTireCenterSpacing','tractorRearTireCenterSpacingUncertainty'],
@@ -234,7 +243,7 @@
     return;
    }
    const width=Number.isFinite(params[widthKey])?params[widthKey]:0;
-   const uncertainty=Number.isFinite(params[uncertaintyKey])?params[uncertaintyKey]:0;
+   const uncertainty=readUncertainty(uncertaintyKey);
    if(pairSpacingKey&&Number.isFinite(params[pairSpacingKey])&&params[pairSpacingKey]>0){
     if(uncertainty>0)errors.push(uncertaintyKey+': при раздельной модели покрышек используйте '+pairUncertaintyKey+' и tireWidthUncertainty.');
     return;
@@ -273,7 +282,7 @@
   ];
   pairSpacings.forEach(([spacingKey,uncertaintyKey,label])=>{
    const spacing=Number.isFinite(params[spacingKey])?params[spacingKey]:0;
-   const uncertainty=Number.isFinite(params[uncertaintyKey])?params[uncertaintyKey]:0;
+   const uncertainty=readUncertainty(uncertaintyKey);
    if(uncertainty<=0)return;
    if(spacing<=0){
     errors.push(uncertaintyKey+': сначала задайте измеренное расстояние между центрами покрышек '+label+'.');
