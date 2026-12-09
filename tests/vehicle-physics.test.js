@@ -3032,3 +3032,49 @@ test('cab and each mirror contain composed suspension, cab-mount, and local vert
  assert.ok(mirrors[0].verticalRange.min>mirrors[1].verticalRange.min,
   'independent left/right mirror intervals must remain distinguishable');
 });
+
+
+test('tridem dual-wheel clearance requires a bounded measured tire width when center spacing defines group width',()=>{
+ const calibrated={
+  wheelbase:3.8,wheelbaseUncertainty:0.03,
+  hitchOffset:0.58,hitchOffsetUncertainty:0.02,
+  kingpinAxles:6.2,kingpinAxlesUncertainty:0.05,
+  trailerKingpinToFront:1.5,trailerKingpinToFrontUncertainty:0.03,
+  trailerLength:13.6,trailerLengthUncertainty:0.05,
+  trailerWidth:2.55,trailerWidthUncertainty:0.02,
+  trailerAxleSpacing:1.31,trailerAxleSpacingUncertainty:0.02,
+  trailerAxleSpacing12:1.30,trailerAxleSpacing12Uncertainty:0.02,
+  trailerAxleSpacing23:1.32,trailerAxleSpacing23Uncertainty:0.02,
+  tractorFrontOverhang:5.1,tractorFrontOverhangUncertainty:0.05,
+  tractorRearOverhang:1.2,tractorRearOverhangUncertainty:0.05,
+  tractorBodyWidth:2.55,tractorBodyWidthUncertainty:0.03,
+  cabOffset:0.35,cabOffsetUncertainty:0.02,
+  cabFront:1.35,cabFrontUncertainty:0.03,
+  cabRear:1.05,cabRearUncertainty:0.02,
+  cabWidth:2.5,cabWidthUncertainty:0.02,
+  tireLength:0.72,tireLengthUncertainty:0.02,
+  tireWidth:0.44,tireWidthUncertainty:0.02,
+  tractorRearTireGroupWidth:0.82,tractorRearTireGroupWidthUncertainty:0.02,
+  trailerTireGroupWidth:0.82,trailerTireGroupWidthUncertainty:0.02,
+  trailerAxle1TireCenterSpacing:0.52,trailerAxle1TireCenterSpacingUncertainty:0.01,
+  trailerAxle2TireCenterSpacing:0.53,trailerAxle2TireCenterSpacingUncertainty:0.01,
+  trailerAxle3TireCenterSpacing:0.54,trailerAxle3TireCenterSpacingUncertainty:0.01,
+  mirrorOutboard:0.35,mirrorOutboardUncertainty:0.02,
+  mirrorLongitudinal:3.0,mirrorLongitudinalUncertainty:0.02,
+  mirrorLength:0.8,mirrorLengthUncertainty:0.02,
+  vehicleFootprintUncertainty:0.05,
+  tractorFrontTrack:2.05,tractorFrontTrackUncertainty:0.02,
+  tractorRearTrack:2.05,tractorRearTrackUncertainty:0.02,
+  trailerTrack:2.70,trailerTrackUncertainty:0.03,
+  tractorSteeringTrack:2.12,tractorSteeringTrackUncertainty:0.02
+ };
+ const complete=physics.obstacleClearanceGeometryStatus(calibrated,[{steer:0}]);
+ assert.equal(complete.status,'bounded-operator-inputs',JSON.stringify(complete));
+ const missingTireWidthBound={...calibrated};
+ delete missingTireWidthBound.tireWidthUncertainty;
+ const incomplete=physics.obstacleClearanceGeometryStatus(missingTireWidthBound,[{steer:0}]);
+ assert.equal(incomplete.status,'incomplete',
+  'center spacing plus an unbounded/default tire width must not produce bounded clearance geometry');
+ assert.ok(incomplete.errors.some(error=>error.includes('tireWidthUncertainty')),
+  'the missing tire-width uncertainty must be identified');
+});
