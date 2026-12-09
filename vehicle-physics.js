@@ -215,7 +215,16 @@
   const errors=[];
   if(!params||typeof params!=='object')return ['Параметры неопределённости групп шин отсутствуют.'];
   const tireWidth=Number.isFinite(params.tireWidth)?params.tireWidth:0.44;
-  const tireWidthUncertainty=Number.isFinite(params.tireWidthUncertainty)?Math.max(0,params.tireWidthUncertainty):0;
+  const readUncertainty=(key)=>{
+   const value=params[key];
+   if(value===undefined||value===null)return 0;
+   if(!Number.isFinite(value)||value<0){
+    errors.push(key+': погрешность должна быть конечным неотрицательным числом.');
+    return 0;
+   }
+   return value;
+  };
+  const tireWidthUncertainty=readUncertainty('tireWidthUncertainty');
   const minimumGroupWidth=tireWidth+tireWidthUncertainty;
   const groups=[
    ['tractorRearTireGroupWidth','tractorRearTireGroupWidthUncertainty','группы задних шин тягача','tractorRearTireCenterSpacing','tractorRearTireCenterSpacingUncertainty'],
@@ -234,9 +243,13 @@
     return;
    }
    const width=Number.isFinite(params[widthKey])?params[widthKey]:0;
-   const uncertainty=Number.isFinite(params[uncertaintyKey])?params[uncertaintyKey]:0;
+   const uncertainty=readUncertainty(uncertaintyKey);
    if(pairSpacingKey&&Number.isFinite(params[pairSpacingKey])&&params[pairSpacingKey]>0){
     if(uncertainty>0)errors.push(uncertaintyKey+': при раздельной модели покрышек используйте '+pairUncertaintyKey+' и tireWidthUncertainty.');
+    return;
+   }
+   if(width>0&&uncertainty<=0){
+    errors.push(uncertaintyKey+': для измеренной ширины шинной группы требуется положительная ограниченная погрешность.');
     return;
    }
    if(uncertainty<=0)return;
@@ -248,6 +261,23 @@
     errors.push(uncertaintyKey+': нижняя граница ширины группы должна быть не меньше максимальной ширины одной шины ('+minimumGroupWidth.toFixed(3)+' м с учётом её допуска).');
    }
   });
+  const usesTrailerTireCenterSpacing=[1,2,3].some(index=>{
+   const spacing=params['trailerAxle'+index+'TireCenterSpacing'];
+   return Number.isFinite(spacing)&&spacing>0;
+  });
+  // A dual-wheel group's outer width is center spacing plus one tire width.
+  // When clearance geometry uses that construction, tire width is an independent
+  // measured input and its uncertainty must be bounded as well; the 0.44 m
+  // rendering fallback is not sufficient evidence for a clearance envelope.
+  if(usesTrailerTireCenterSpacing){
+   if(!Number.isFinite(params.tireWidth)||params.tireWidth<0.1||params.tireWidth>0.8){
+    errors.push('tireWidth: для расчёта ширины сдвоенной группы требуется отдельная измеренная ширина покрышки (0,10–0,80 м).');
+   }
+   if(!Number.isFinite(params.tireWidthUncertainty)||params.tireWidthUncertainty<=0||params.tireWidthUncertainty>0.35||
+      !Number.isFinite(params.tireWidth)||params.tireWidth-params.tireWidthUncertainty<0.1||params.tireWidth+params.tireWidthUncertainty>0.8){
+    errors.push('tireWidthUncertainty: для расчёта ширины сдвоенной группы требуется положительная ограниченная погрешность ширины покрышки; диапазон должен оставаться в пределах 0,10–0,80 м.');
+   }
+  }
   const pairSpacings=[
    ['tractorRearTireCenterSpacing','tractorRearTireCenterSpacingUncertainty','сдвоенной группы задней оси тягача'],
    ['trailerAxle1TireCenterSpacing','trailerAxle1TireCenterSpacingUncertainty','сдвоенной группы 1-й оси полуприцепа'],
@@ -256,10 +286,13 @@
   ];
   pairSpacings.forEach(([spacingKey,uncertaintyKey,label])=>{
    const spacing=Number.isFinite(params[spacingKey])?params[spacingKey]:0;
-   const uncertainty=Number.isFinite(params[uncertaintyKey])?params[uncertaintyKey]:0;
-   if(uncertainty<=0)return;
+   const uncertainty=readUncertainty(uncertaintyKey);
    if(spacing<=0){
-    errors.push(uncertaintyKey+': сначала задайте измеренное расстояние между центрами покрышек '+label+'.');
+    if(uncertainty>0)errors.push(uncertaintyKey+': сначала задайте измеренное расстояние между центрами покрышек '+label+'.');
+    return;
+   }
+   if(uncertainty<=0){
+    errors.push(uncertaintyKey+': для расчёта габарита сдвоенной группы требуется положительная ограниченная погрешность расстояния между центрами покрышек.');
     return;
    }
    if(spacing-uncertainty<tireWidth+tireWidthUncertainty-1e-9){
@@ -268,6 +301,18 @@
    if(spacing+uncertainty+tireWidth+tireWidthUncertainty>1.5+1e-9){
     errors.push(uncertaintyKey+': верхняя граница наружной ширины пары превышает 1,50 м.');
    }
+  });
+  // Each tridem axle must have either its own measured dual-wheel geometry
+  // or an explicitly measured common group width. A single-tire rendering
+  // fallback must never silently become the clearance width for an axle.
+  [1,2,3].forEach(index=>{
+   const spacing=params['trailerAxle'+index+'TireCenterSpacing'];
+   if(Number.isFinite(spacing)&&spacing>0)return;
+   const specificWidth=params['trailerAxle'+index+'TireGroupWidth'];
+   const commonWidth=params.trailerTireGroupWidth;
+   if((Number.isFinite(specificWidth)&&specificWidth>0)||
+      (Number.isFinite(commonWidth)&&commonWidth>0))return;
+   errors.push('trailerAxle'+index+'TireGroupWidth: для расчёта габарита требуется измеренная ширина шинной группы этой оси, измерение расстояния между центрами сдвоенных покрышек либо явно измеренная общая ширина группы.');
   });
   return errors;
  }
