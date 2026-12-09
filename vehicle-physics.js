@@ -302,6 +302,18 @@
     errors.push(uncertaintyKey+': верхняя граница наружной ширины пары превышает 1,50 м.');
    }
   });
+  // Each tridem axle must have either its own measured dual-wheel geometry
+  // or an explicitly measured common group width. A single-tire rendering
+  // fallback must never silently become the clearance width for an axle.
+  [1,2,3].forEach(index=>{
+   const spacing=params['trailerAxle'+index+'TireCenterSpacing'];
+   if(Number.isFinite(spacing)&&spacing>0)return;
+   const specificWidth=params['trailerAxle'+index+'TireGroupWidth'];
+   const commonWidth=params.trailerTireGroupWidth;
+   if((Number.isFinite(specificWidth)&&specificWidth>0)||
+      (Number.isFinite(commonWidth)&&commonWidth>0))return;
+   errors.push('trailerAxle'+index+'TireGroupWidth: для расчёта габарита требуется измеренная ширина шинной группы этой оси, измерение расстояния между центрами сдвоенных покрышек либо явно измеренная общая ширина группы.');
+  });
   return errors;
  }
 
