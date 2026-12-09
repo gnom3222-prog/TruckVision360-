@@ -248,6 +248,23 @@
     errors.push(uncertaintyKey+': нижняя граница ширины группы должна быть не меньше максимальной ширины одной шины ('+minimumGroupWidth.toFixed(3)+' м с учётом её допуска).');
    }
   });
+  const usesTrailerTireCenterSpacing=[1,2,3].some(index=>{
+   const spacing=params['trailerAxle'+index+'TireCenterSpacing'];
+   return Number.isFinite(spacing)&&spacing>0;
+  });
+  // A dual-wheel group's outer width is center spacing plus one tire width.
+  // When clearance geometry uses that construction, tire width is an independent
+  // measured input and its uncertainty must be bounded as well; the 0.44 m
+  // rendering fallback is not sufficient evidence for a clearance envelope.
+  if(usesTrailerTireCenterSpacing){
+   if(!Number.isFinite(params.tireWidth)||params.tireWidth<0.1||params.tireWidth>0.8){
+    errors.push('tireWidth: для расчёта ширины сдвоенной группы требуется отдельная измеренная ширина покрышки (0,10–0,80 м).');
+   }
+   if(!Number.isFinite(params.tireWidthUncertainty)||params.tireWidthUncertainty<=0||params.tireWidthUncertainty>0.35||
+      !Number.isFinite(params.tireWidth)||params.tireWidth-params.tireWidthUncertainty<0.1||params.tireWidth+params.tireWidthUncertainty>0.8){
+    errors.push('tireWidthUncertainty: для расчёта ширины сдвоенной группы требуется положительная ограниченная погрешность ширины покрышки; диапазон должен оставаться в пределах 0,10–0,80 м.');
+   }
+  }
   const pairSpacings=[
    ['tractorRearTireCenterSpacing','tractorRearTireCenterSpacingUncertainty','сдвоенной группы задней оси тягача'],
    ['trailerAxle1TireCenterSpacing','trailerAxle1TireCenterSpacingUncertainty','сдвоенной группы 1-й оси полуприцепа'],
