@@ -25,6 +25,18 @@ test('tire uncertainty validator rejects negative and non-finite uncertainty ins
  }
 });
 
+test('measured tire-group width requires its own positive bounded uncertainty',()=>{
+ const base={tireWidth:0.44,tireWidthUncertainty:0.02,trailerAxle1TireGroupWidth:0.90};
+ const missing=physics.validateTireGroupWidthUncertainty(base);
+ assert.ok(missing.some(error=>error.includes('trailerAxle1TireGroupWidthUncertainty')),
+  'an explicit measured group width without its own uncertainty must be rejected');
+ const bounded=physics.validateTireGroupWidthUncertainty({
+  ...base,trailerAxle1TireGroupWidthUncertainty:0.02
+ });
+ assert.ok(!bounded.some(error=>error.includes('trailerAxle1TireGroupWidthUncertainty')),
+  'a valid positive group-width uncertainty must be accepted');
+});
+
 test('trailer axle has zero lateral velocity for forward and reverse motion',()=>{
  for(const v of [4.2,-2.1]){
   const q={x:1,y:-2,psi:0.31,psiT:-0.22};
