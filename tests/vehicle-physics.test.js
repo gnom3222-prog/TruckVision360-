@@ -7,6 +7,25 @@ const params={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8};
 const near=(actual,expected,tolerance=1e-10)=>
  assert.ok(Math.abs(actual-expected)<=tolerance,`${actual} is not within ${tolerance} of ${expected}`);
 
+test('tridem axle clearance rejects an unmeasured dual-wheel group fallback',()=>{
+ const missing={tireWidth:0.44,tireWidthUncertainty:0.02};
+ const errors=physics.validateTireGroupWidthUncertainty(missing);
+ for(const axle of [1,2,3]){
+  assert.ok(errors.some(error=>error.includes('trailerAxle'+axle+'TireGroupWidth')),
+   'axle '+axle+' must not inherit a single-tire rendering fallback as its clearance width');
+ }
+ const common={...missing,trailerTireGroupWidth:0.90,trailerTireGroupWidthUncertainty:0.02};
+ assert.deepEqual(physics.validateTireGroupWidthUncertainty(common),[],
+  'an explicitly measured common group width with bounded uncertainty may serve all three axles');
+ const individual={...missing};
+ for(const axle of [1,2,3]){
+  individual['trailerAxle'+axle+'TireGroupWidth']=0.90;
+  individual['trailerAxle'+axle+'TireGroupWidthUncertainty']=0.02;
+ }
+ assert.deepEqual(physics.validateTireGroupWidthUncertainty(individual),[],
+  'individually measured group widths with bounded uncertainty may serve their respective axles');
+});
+
 test('tire uncertainty validator rejects negative and non-finite uncertainty instead of clamping it',()=>{
  for(const [key,value] of [
   ['tireWidthUncertainty',-0.01],
