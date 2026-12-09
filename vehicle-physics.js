@@ -283,9 +283,12 @@
   pairSpacings.forEach(([spacingKey,uncertaintyKey,label])=>{
    const spacing=Number.isFinite(params[spacingKey])?params[spacingKey]:0;
    const uncertainty=readUncertainty(uncertaintyKey);
-   if(uncertainty<=0)return;
    if(spacing<=0){
-    errors.push(uncertaintyKey+': сначала задайте измеренное расстояние между центрами покрышек '+label+'.');
+    if(uncertainty>0)errors.push(uncertaintyKey+': сначала задайте измеренное расстояние между центрами покрышек '+label+'.');
+    return;
+   }
+   if(uncertainty<=0){
+    errors.push(uncertaintyKey+': для расчёта габарита сдвоенной группы требуется положительная ограниченная погрешность расстояния между центрами покрышек.');
     return;
    }
    if(spacing-uncertainty<tireWidth+tireWidthUncertainty-1e-9){
