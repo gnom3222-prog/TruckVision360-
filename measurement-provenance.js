@@ -47,8 +47,8 @@
   return {valid:errors.length===0,errors};
  }
  function evaluateVehicleGeometryProvenance(records,requiredParameters=REQUIRED_GEOMETRY_PARAMETERS){
-  if(!Array.isArray(records)||!Array.isArray(requiredParameters)||requiredParameters.length===0){
-   return {verified:false,missing:[],invalid:[],duplicate:[],reason:'Нужны список записей и непустой перечень критических параметров.'};
+  if(!Array.isArray(records)||!Array.isArray(requiredParameters)||requiredParameters.length===0||requiredParameters.some(parameter=>!text(parameter))||new Set(requiredParameters).size!==requiredParameters.length){
+   return {verified:false,missing:[],invalid:[],duplicate:[],reason:'Нужны список записей и непустой перечень уникальных имён критических параметров.'};
   }
   const byParameter=new Map(),duplicate=[];
   for(const record of records){
