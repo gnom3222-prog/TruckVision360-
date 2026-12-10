@@ -15,7 +15,7 @@
  const text=value=>typeof value==='string'&&value.trim().length>0;
  const isoDate=value=>{
   if(!text(value))return false;
-  const match=/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$/.exec(value);
+  const match=/^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:[.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$/.exec(value);
   if(!match)return false;
   const [,yearText,monthText,dayText,hourText,minuteText,secondText,zone]=match;
   const year=Number(yearText),month=Number(monthText),day=Number(dayText);
