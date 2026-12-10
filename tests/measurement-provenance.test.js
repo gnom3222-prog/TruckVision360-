@@ -97,3 +97,13 @@ test('rejects empty, blank and duplicate required parameter schemas',()=>{
   assert.match(result.reason,/уникальных имён/);
  }
 });
+
+test('rejects unknown geometry parameters without declared engineering bounds',()=>{
+ const unknown=record('unlistedDimension');
+ const result=provenance.validateMeasurementRecord(unknown);
+ assert.equal(result.valid,false);
+ assert.ok(result.errors.some(error=>error.startsWith('parameter: неизвестный')));
+ const schema=provenance.evaluateVehicleGeometryProvenance([unknown],['unlistedDimension']);
+ assert.equal(schema.verified,false);
+ assert.match(schema.reason,/уникальных имён/);
+});
