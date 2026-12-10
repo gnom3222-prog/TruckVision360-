@@ -4,8 +4,10 @@ const assert=require('node:assert/strict');
 const provenance=require('../measurement-provenance.js');
 
 function record(parameter,overrides={}){
+ const limits=provenance.PARAMETER_LIMITS[parameter];
+ const defaultValue=limits?(limits.min+limits.max)/2:3.8;
  return {
-  parameter,value:3.8,unit:'m',uncertainty:0.01,method:'steel tape',
+  parameter,value:defaultValue,unit:'m',uncertainty:0.01,method:'steel tape',
   source:'workshop measurement',evidenceRef:'evidence://measurement/1',
   coordinateFrame:'vehicle-longitudinal-centreline-v1',
   measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
@@ -74,7 +76,7 @@ test('full geometry provenance rejects duplicates and invalid critical records',
 });
 
 test('complete independently reviewed parameter set is eligible for provenance gate',()=>{
- const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map((name,index)=>record(name,{value:2+index/10,evidenceRef:'evidence://measurement/'+name}));
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(name=>record(name,{evidenceRef:'evidence://measurement/'+name}));
  const result=provenance.evaluateVehicleGeometryProvenance(records);
  assert.equal(result.verified,true);
  assert.equal(result.acceptedCount,provenance.REQUIRED_GEOMETRY_PARAMETERS.length);
