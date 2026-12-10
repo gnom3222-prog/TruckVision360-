@@ -39,8 +39,9 @@
   const errors=[];
   if(!record||typeof record!=='object'||Array.isArray(record))return {valid:false,errors:['Запись измерения должна быть объектом.']};
   if(!text(record.parameter))errors.push('parameter: укажите имя геометрического параметра.');
-  if(!Number.isFinite(record.value))errors.push('value: значение должно быть конечным числом.');
   const limits=PARAMETER_LIMITS[record.parameter];
+  if(text(record.parameter)&&!limits)errors.push('parameter: неизвестный геометрический параметр; допустимые параметры должны иметь объявленные границы.');
+  if(!Number.isFinite(record.value))errors.push('value: значение должно быть конечным числом.');
   if(limits&&Number.isFinite(record.value)&&(record.value<limits.min||record.value>limits.max)){
    errors.push('value: '+record.parameter+' вне допустимого программного диапазона ['+limits.min+'; '+limits.max+'] м.');
   }
@@ -60,7 +61,7 @@
   return {valid:errors.length===0,errors};
  }
  function evaluateVehicleGeometryProvenance(records,requiredParameters=REQUIRED_GEOMETRY_PARAMETERS){
-  if(!Array.isArray(records)||!Array.isArray(requiredParameters)||requiredParameters.length===0||requiredParameters.some(parameter=>!text(parameter))||new Set(requiredParameters).size!==requiredParameters.length){
+  if(!Array.isArray(records)||!Array.isArray(requiredParameters)||requiredParameters.length===0||requiredParameters.some(parameter=>!text(parameter)||!Object.prototype.hasOwnProperty.call(PARAMETER_LIMITS,parameter))||new Set(requiredParameters).size!==requiredParameters.length){
    return {verified:false,missing:[],invalid:[],duplicate:[],reason:'Нужны список записей и непустой перечень уникальных имён критических параметров.'};
   }
   const byParameter=new Map(),duplicate=[];
