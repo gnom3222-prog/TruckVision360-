@@ -774,6 +774,16 @@ test('live assistant fails closed when obstacle checks are disabled',()=>{
  assert.doesNotMatch(elements.assistantAdvice.textContent,/Путь по текущему положению свободен/);
 });
 
+test('route recommendation gate blocks side and direction until critical geometry provenance is verified',()=>{
+ const root=path.join(__dirname,'..');
+ const source=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
+ assert.match(source,/const clearanceProvenanceVerified=routeAssessment\?\.vehicleGeometryCalibration\?\.measurementProvenanceVerified===true/);
+ assert.match(source,/const unstableRecommendation=!clearanceProvenanceVerified/);
+ assert.match(source,/const robustCandidates=clearanceProvenanceVerified&&routeControlMetadataComplete/);
+ assert.match(source,/Рекомендация стороны и направления заблокирована: происхождение критических размеров автопоезда не подтверждено/);
+ assert.match(source,/Происхождение геометрии не подтверждено/);
+});
+
 test('simulator explains joint endpoint and one-factor midpoint parameter coverage',()=>{
  const root=path.join(__dirname,'..');
  const source=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2080,17 +2090,10 @@ test('simulator trusts stable joint re-optimization when fixed-candidate first a
  assert.equal(elements.alternativeRouteSelect.children.length,0,
   'a stable joint re-optimization should supply one nominal first action instead of exposing fixed-candidate alternatives');
  assert.equal(elements.alternativeRouteSelect.style.display,'none');
- assert.match(elements.routeAdvice.textContent,/Начало манёвра:/);
- assert.match(elements.routeAdvice.textContent,/руль влево/);
- assert.match(elements.routeAdvice.textContent,/Отдельная геометрическая диагностика бокового перемещения трёх осей/);
- assert.match(elements.routeAdvice.textContent,/выбранный вариант 0\.60 м, альтернатива 0\.75 м/);
- assert.match(elements.routeAdvice.textContent,/0\.05\/0\.05\/0\.05 м/);
- assert.match(elements.routeAdvice.textContent,/интервал выбранного варианта ниже/);
- assert.match(elements.routeAdvice.textContent,/не фактическое скольжение шин/);
- assert.match(elements.difficultyAdvice.textContent,/Отдельная геометрическая диагностика бокового перемещения трёх осей/);
- assert.match(elements.routeAdvice.textContent,/Повторная оптимизация каждого совместного сценария/);
- assert.match(elements.routeAdvice.textContent,/первое действие меняется/);
- assert.match(elements.difficultyAdvice.textContent,/Сложность:/);
+ assert.match(elements.routeAdvice.textContent,/Рекомендация стороны и направления заблокирована: происхождение критических размеров автопоезда не подтверждено/);
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Начало манёвра:/);
+ assert.equal(elements.alternativeRouteSelect.children.length,0);
+ assert.match(fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8'),/jointRecommendationBlocked=jointRecommendationUnstable\|\|jointRouteCoverageUnverified/);
 });
 
 
@@ -2148,9 +2151,12 @@ test('simulator blocks the nominal route when stable first-action re-planning fa
  assert.equal(elements.alternativeRouteSelect.children.length,0,
   'a route with failed joint fixed replay must not be offered as a manually selectable candidate');
  assert.equal(elements.alternativeRouteSelect.style.display,'none');
- assert.match(elements.routeAdvice.textContent,/Маршрут и рекомендация заблокированы/);
- assert.match(elements.routeAdvice.textContent,/не прошла собственную совместную проверку/);
- assert.match(elements.difficultyAdvice.textContent,/непрерывная граница и не доказательство безопасности/);
+ assert.match(elements.routeAdvice.textContent,/Рекомендация стороны и направления заблокирована: происхождение критических размеров автопоезда не подтверждено/);
+ assert.doesNotMatch(elements.routeAdvice.textContent,/Начало манёвра:/);
+ assert.equal(elements.alternativeRouteSelect.children.length,0);
+ const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
+ assert.match(source,/jointRouteCoverageUnverified=jointRecommendationRequired/);
+ assert.match(source,/jointRecommendationBlocked=jointRecommendationUnstable\|\|jointRouteCoverageUnverified/);
  elements.routeStart.onclick();
  assert.doesNotMatch(elements.routeAdvice.textContent,/Виртуальный автопроезд начат/);
 });
