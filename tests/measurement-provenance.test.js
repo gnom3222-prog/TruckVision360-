@@ -19,6 +19,18 @@ test('accepts a traceable independently reviewed length record',()=>{
  assert.deepEqual(result,{valid:true,errors:[]});
 });
 
+test('rejects critical geometry values outside declared engineering bounds',()=>{
+ const invalid=[
+  ['wheelbase',0.5],['trailerWidth',5.5],['trailerAxleSpacing12',0],
+  ['trailerAxle2Track',4.8],['trailerAxle3TireGroupWidth',0]
+ ];
+ for(const [parameter,value] of invalid){
+  const result=provenance.validateMeasurementRecord(record(parameter,{value}));
+  assert.equal(result.valid,false,parameter);
+  assert.ok(result.errors.some(error=>error.startsWith('value:')),parameter);
+ }
+});
+
 test('rejects zero, negative and non-finite uncertainty',()=>{
  for(const uncertainty of [0,-0.01,NaN,Infinity]){
   assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{uncertainty})).valid,false);
