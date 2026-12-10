@@ -74,3 +74,12 @@ test('rejects malformed or impossible ISO timestamps',()=>{
   assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{measuredAt})).valid,false,measuredAt);
  }
 });
+
+test('rejects empty, blank and duplicate required parameter schemas',()=>{
+ const records=[record('wheelbase')];
+ for(const required of [[],['wheelbase','wheelbase'],['wheelbase','  ']]){
+  const result=provenance.evaluateVehicleGeometryProvenance(records,required);
+  assert.equal(result.verified,false);
+  assert.match(result.reason,/уникальных имён/);
+ }
+});
