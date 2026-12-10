@@ -1,0 +1,69 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const provenance=require('../measurement-provenance.js');
+
+function record(parameter,overrides={}){
+ return {
+  parameter,value:3.8,unit:'m',uncertainty:0.01,method:'steel tape',
+  source:'workshop measurement',evidenceRef:'evidence://measurement/1',
+  coordinateFrame:'vehicle-longitudinal-centreline-v1',
+  measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+  measuredBy:'operator-a',reviewedBy:'reviewer-b',
+  reviewedAt:'2026-12-01T11:00:00Z',...overrides
+ };
+}
+
+test('accepts a traceable independently reviewed length record',()=>{
+ const result=provenance.validateMeasurementRecord(record('wheelbase'));
+ assert.deepEqual(result,{valid:true,errors:[]});
+});
+
+test('rejects zero, negative and non-finite uncertainty',()=>{
+ for(const uncertainty of [0,-0.01,NaN,Infinity]){
+  assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{uncertainty})).valid,false);
+ }
+});
+
+test('rejects operator-only or camera-estimated records as verified input',()=>{
+ for(const status of ['operator-bounded-not-verified','camera-estimated-not-verified','measured-awaiting-review']){
+  assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{status})).valid,false);
+ }
+});
+
+test('requires a distinct independent reviewer and review timestamp',()=>{
+ assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{reviewedBy:'operator-a'})).valid,false);
+ assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{reviewedAt:'2026-11-30T09:00:00Z'})).valid,false);
+});
+
+test('requires explicit units, method, source, evidence and coordinate frame',()=>{
+ const result=provenance.validateMeasurementRecord(record('wheelbase',{
+  unit:'cm',method:'',source:'',evidenceRef:'',coordinateFrame:''
+ }));
+ assert.equal(result.valid,false);
+ assert.ok(result.errors.length>=5);
+});
+
+test('full geometry provenance stays false when any critical parameter is missing',()=>{
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.slice(0,-1).map(name=>record(name));
+ const result=provenance.evaluateVehicleGeometryProvenance(records);
+ assert.equal(result.verified,false);
+ assert.deepEqual(result.missing,['mirrorLength']);
+});
+
+test('full geometry provenance rejects duplicates and invalid critical records',()=>{
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(name=>record(name));
+ records.push(record('wheelbase'));
+ records.find(item=>item.parameter==='trailerAxle2Track').uncertainty=0;
+ const result=provenance.evaluateVehicleGeometryProvenance(records);
+ assert.equal(result.verified,false);
+ assert.deepEqual(result.duplicate,['wheelbase']);
+ assert.equal(result.invalid[0].parameter,'trailerAxle2Track');
+});
+
+test('complete independently reviewed parameter set is eligible for provenance gate',()=>{
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map((name,index)=>record(name,{value:2+index/10,evidenceRef:'evidence://measurement/'+name}));
+ const result=provenance.evaluateVehicleGeometryProvenance(records);
+ assert.equal(result.verified,true);
+ assert.equal(result.acceptedCount,provenance.REQUIRED_GEOMETRY_PARAMETERS.length);
+});
