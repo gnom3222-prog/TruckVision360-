@@ -69,4 +69,8 @@ test('complete independently reviewed parameter set is eligible for provenance g
 });
 
 
-test('rejects malformed or impossible ISO timestamps',()=>{\n for(const measuredAt of ['2026-02-30T10:00:00Z','2026-13-01T10:00:00Z','2026-12-01T25:00:00Z','2026-12-01T10:00:00','2026-12-01']){\n  assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{measuredAt})).valid,false,measuredAt);\n }\n});\n
+test('rejects malformed or impossible ISO timestamps',()=>{
+ for(const measuredAt of ['2026-02-30T10:00:00Z','2026-13-01T10:00:00Z','2026-12-01T25:00:00Z','2026-12-01T10:00:00','2026-12-01']){
+  assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{measuredAt})).valid,false,measuredAt);
+ }
+});
