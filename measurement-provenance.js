@@ -78,9 +78,16 @@
    const result=validateMeasurementRecord(matches[0]);
    if(!result.valid)invalid.push({parameter,errors:result.errors});
   }
-  const verified=missing.length===0&&invalid.length===0&&duplicate.length===0;
-  return {verified,requiredCount:requiredParameters.length,acceptedCount:requiredParameters.length-missing.length-invalid.length-duplicate.length,missing,invalid,duplicate,
-   reason:verified?'Все критические записи имеют независимое подтверждение происхождения.':'Калибровка не подтверждена: отсутствуют, дублируются или не прошли проверку критические измерения.'};
+  const eligibleForIndependentReview=missing.length===0&&invalid.length===0&&duplicate.length===0;
+  // Client-side metadata cannot authenticate evidence, reviewer identity, or instrument calibration.
+  // Therefore this module may establish structural eligibility only; it must never certify provenance.
+  return {verified:false,safetyApproval:false,eligibleForIndependentReview,
+   requiredCount:requiredParameters.length,
+   acceptedCount:requiredParameters.length-missing.length-invalid.length-duplicate.length,
+   missing,invalid,duplicate,
+   reason:eligibleForIndependentReview
+    ?'Структурная проверка пройдена; подлинность доказательств и независимая инженерная проверка не подтверждены этим модулем.'
+    :'Проверка не пройдена: отсутствуют, дублируются или некорректны критические измерения.'};
  }
  return Object.freeze({REQUIRED_GEOMETRY_PARAMETERS,PARAMETER_LIMITS,validateMeasurementRecord,evaluateVehicleGeometryProvenance});
 });
