@@ -75,11 +75,14 @@ test('full geometry provenance rejects duplicates and invalid critical records',
  assert.equal(result.invalid[0].parameter,'trailerAxle2Track');
 });
 
-test('complete independently reviewed parameter set is eligible for provenance gate',()=>{
+test('complete metadata set is structurally eligible but never self-certifies provenance',()=>{
  const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(name=>record(name,{evidenceRef:'evidence://measurement/'+name}));
  const result=provenance.evaluateVehicleGeometryProvenance(records);
- assert.equal(result.verified,true);
+ assert.equal(result.eligibleForIndependentReview,true);
+ assert.equal(result.verified,false);
+ assert.equal(result.safetyApproval,false);
  assert.equal(result.acceptedCount,provenance.REQUIRED_GEOMETRY_PARAMETERS.length);
+ assert.match(result.reason,/подлинность доказательств/);
 });
 
 
