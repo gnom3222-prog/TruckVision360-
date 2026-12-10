@@ -13,6 +13,15 @@
   'cabFront','cabRear','cabWidth','mirrorOutboard','mirrorLongitudinal','mirrorLength'
  ]);
  const text=value=>typeof value==='string'&&value.trim().length>0;
+ const PARAMETER_LIMITS=Object.freeze({
+  wheelbase:{min:1,max:15},hitchOffset:{min:0,max:5},kingpinAxles:{min:0.5,max:30},
+  trailerLength:{min:4,max:30},trailerWidth:{min:1.5,max:5},
+  trailerAxleSpacing12:{min:0.3,max:5},trailerAxleSpacing23:{min:0.3,max:5},
+  trailerAxle1Track:{min:1,max:4.5},trailerAxle2Track:{min:1,max:4.5},trailerAxle3Track:{min:1,max:4.5},
+  trailerAxle1TireGroupWidth:{min:0.01,max:1.5},trailerAxle2TireGroupWidth:{min:0.01,max:1.5},trailerAxle3TireGroupWidth:{min:0.01,max:1.5},
+  cabFront:{min:0.5,max:3.5},cabRear:{min:0.3,max:2.5},cabWidth:{min:1.8,max:2.55},
+  mirrorOutboard:{min:0,max:1},mirrorLongitudinal:{min:-2,max:8},mirrorLength:{min:0.2,max:2}
+ });
  const isoDate=value=>{
   if(!text(value))return false;
   const match=/^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:[.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$/.exec(value);
@@ -31,6 +40,10 @@
   if(!record||typeof record!=='object'||Array.isArray(record))return {valid:false,errors:['Запись измерения должна быть объектом.']};
   if(!text(record.parameter))errors.push('parameter: укажите имя геометрического параметра.');
   if(!Number.isFinite(record.value))errors.push('value: значение должно быть конечным числом.');
+  const limits=PARAMETER_LIMITS[record.parameter];
+  if(limits&&Number.isFinite(record.value)&&(record.value<limits.min||record.value>limits.max)){
+   errors.push('value: '+record.parameter+' вне допустимого программного диапазона ['+limits.min+'; '+limits.max+'] м.');
+  }
   if(record.unit!=='m')errors.push('unit: для геометрии автопоезда требуется единица m.');
   if(!Number.isFinite(record.uncertainty)||record.uncertainty<=0)errors.push('uncertainty: задайте конечную положительную погрешность в метрах.');
   if(!text(record.method))errors.push('method: укажите метод измерения.');
@@ -68,5 +81,5 @@
   return {verified,requiredCount:requiredParameters.length,acceptedCount:requiredParameters.length-missing.length-invalid.length-duplicate.length,missing,invalid,duplicate,
    reason:verified?'Все критические записи имеют независимое подтверждение происхождения.':'Калибровка не подтверждена: отсутствуют, дублируются или не прошли проверку критические измерения.'};
  }
- return Object.freeze({REQUIRED_GEOMETRY_PARAMETERS,validateMeasurementRecord,evaluateVehicleGeometryProvenance});
+ return Object.freeze({REQUIRED_GEOMETRY_PARAMETERS,PARAMETER_LIMITS,validateMeasurementRecord,evaluateVehicleGeometryProvenance});
 });
