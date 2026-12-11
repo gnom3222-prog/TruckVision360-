@@ -85,7 +85,6 @@ test('complete metadata set is structurally eligible but never self-certifies pr
  assert.match(result.reason,/подлинность доказательств/);
 });
 
-
 test('rejects malformed or impossible ISO timestamps',()=>{
  for(const measuredAt of ['2026-02-30T10:00:00Z','2026-13-01T10:00:00Z','2026-12-01T25:00:00Z','2026-12-01T10:00:00','2026-12-01']){
   assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{measuredAt})).valid,false,measuredAt);
@@ -111,7 +110,6 @@ test('rejects unknown geometry parameters without declared engineering bounds',(
  assert.match(schema.reason,/уникальных имён/);
 });
 
-
 test('registry required dimensions stay aligned with vehicle physics parameter bounds',()=>{
  const physics=require('../vehicle-physics.js');
  for(const parameter of provenance.REQUIRED_GEOMETRY_PARAMETERS){
@@ -121,11 +119,9 @@ test('registry required dimensions stay aligned with vehicle physics parameter b
   assert.ok(registryBounds.min>=physicsBounds.min,parameter+' registry minimum must stay inside physics bounds');
   assert.ok(registryBounds.max<=physicsBounds.max,parameter+' registry maximum must stay inside physics bounds');
  }
- // Similar names are not interchangeable without a reviewed coordinate-frame mapping.
  assert.notEqual('kingpinAxles','trailerKingpinToFront');
  assert.equal(provenance.REQUIRED_GEOMETRY_PARAMETERS.includes('trailerKingpinToFront'),false);
 });
-
 
 test('rejects uncertainty intervals that cross declared parameter limits',()=>{
  const limits=provenance.PARAMETER_LIMITS.wheelbase;
@@ -137,4 +133,26 @@ test('rejects uncertainty intervals that cross declared parameter limits',()=>{
  assert.ok(below.errors.some(error=>error.startsWith('uncertainty:')));
  assert.ok(above.errors.some(error=>error.startsWith('uncertainty:')));
  assert.equal(contained.valid,true);
+});
+
+test('blocks a complete geometry set when required records use mixed coordinate frames',()=>{
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(name=>record(name,{evidenceRef:'evidence://measurement/'+name}));
+ records.find(item=>item.parameter==='trailerWidth').coordinateFrame='trailer-local-frame-v1';
+ const result=provenance.evaluateVehicleGeometryProvenance(records);
+ assert.equal(result.eligibleForIndependentReview,false);
+ assert.equal(result.verified,false);
+ assert.deepEqual(result.frameMismatches,[{
+  parameter:'trailerWidth',
+  coordinateFrame:'trailer-local-frame-v1',
+  expectedCoordinateFrame:'vehicle-longitudinal-centreline-v1'
+ }]);
+ assert.match(result.reason,/разных системах координат/);
+});
+
+test('accepts a complete geometry set only when required records share one coordinate frame',()=>{
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(name=>record(name,{evidenceRef:'evidence://measurement/'+name}));
+ const result=provenance.evaluateVehicleGeometryProvenance(records);
+ assert.equal(result.frameMismatches.length,0);
+ assert.equal(result.eligibleForIndependentReview,true);
+ assert.equal(result.verified,false);
 });
