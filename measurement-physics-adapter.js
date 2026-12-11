@@ -3,6 +3,7 @@
 // Explicitly maps only registry fields with matching physics semantics.
 // This module is a fail-closed audit bridge, not a calibration authority.
 const provenance=require('./measurement-provenance.js');
+const physics=require('./vehicle-physics.js');
 
 const REGISTRY_TO_PHYSICS=Object.freeze({
  wheelbase:'wheelbase',
@@ -60,6 +61,25 @@ function adaptMeasurementRecords(records, options={}) {
   mappingErrors.push('В выбранном наборе есть параметры без утверждённого соответствия физической модели.');
  }
  const blockers=[...UNSUPPORTED_CLEARANCE_INPUTS];
+ const physicsDiagnostics=[];
+ const candidate=Object.freeze(mapped);
+ try {
+  const geometry=physics.vehicleGeometryCalibrationStatus(candidate);
+  const wheels=physics.wheelClearanceGeometryStatus(candidate,[]);
+  const clearance=physics.obstacleClearanceGeometryStatus(candidate,[]);
+  for(const item of (geometry.missingBounds||[])) {
+   physicsDiagnostics.push({source:'vehicleGeometryCalibrationStatus',parameter:item.parameter,message:item.label});
+  }
+  for(const message of [...(wheels.errors||[]),...(clearance.errors||[])]) {
+   physicsDiagnostics.push({source:'clearanceGeometryStatus',parameter:null,message});
+  }
+ } catch(error) {
+  physicsDiagnostics.push({
+   source:'vehicle-physics.js',
+   parameter:null,
+   message:error&&error.message?error.message:'Не удалось получить диагностику физической модели.'
+  });
+ }
  if(byName.has('kingpinAxles')) {
   mappingErrors.push('kingpinAxles не сопоставляется с trailerKingpinToFront: семантика и система координат различаются или не доказаны.');
  }
@@ -71,6 +91,7 @@ function adaptMeasurementRecords(records, options={}) {
   physicsParameters:null,
   mappedCandidate:Object.freeze(mapped),
   blockers:Object.freeze(blockers),
+  physicsDiagnostics:Object.freeze(physicsDiagnostics.map(item=>Object.freeze(item))),
   mappingErrors:Object.freeze(mappingErrors),
   provenanceVerified:false,
   safetyApproval:false,
