@@ -58,3 +58,18 @@ test('rejects non-finite point and malformed transform',()=>{
  assert.throws(()=>frames.transformPoint({x:NaN,y:0},transform),/finite/);
  assert.throws(()=>frames.transformPoint({x:0,y:0},{...transform,yawRad:Infinity}),/yawRad/);
 });
+
+test('propagates translation and yaw uncertainty into the inverse frame',()=>{
+ const source={...transform,yawUncertaintyRad:0.01};
+ const result=frames.invertTransformBounds(source,{x:0.03,y:0.04});
+ const angular=2*Math.hypot(10.03,2.04)*Math.sin(0.01/2);
+ assert.ok(Math.abs(result.translationBounds.x-(0.04+angular))<1e-12);
+ assert.ok(Math.abs(result.translationBounds.y-(0.03+angular))<1e-12);
+ assert.equal(result.transform.fromFrame,'vehicle-frame-v1');
+ assert.equal(result.transform.toFrame,'trailer-local-v1');
+ assert.equal(result.method,'inverse-frame axis-aligned worst-case interval propagation');
+});
+
+test('inverse uncertainty propagation rejects missing bounds',()=>{
+ assert.throws(()=>frames.invertTransformBounds(transform,null),/translation bounds/);
+});
