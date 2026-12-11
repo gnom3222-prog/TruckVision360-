@@ -32,7 +32,7 @@
   const leap=year%4===0&&(year%100!==0||year%400===0);
   const monthDays=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31];
   if(month<1||month>12||day<1||day>monthDays[month-1]||hour>23||minute>59||second>59)return false;
-  if(zone!=='Z'){const offsetHour=Number(zone.slice(1,3)),offsetMinute=Number(zone.slice(4,6));if(offsetHour>23||offsetMinute>59)return false;}
+  if(zone!=='Z'){const offsetHour=Number(zone.slice(1,3)),offsetMinute=Number(zone.slice(4,6));if(offsetHour>14||offsetMinute>59||(offsetHour===14&&offsetMinute!==0))return false;}
   return Number.isFinite(Date.parse(value));
  };
  function validateMeasurementRecord(record){
