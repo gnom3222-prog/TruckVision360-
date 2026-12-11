@@ -64,3 +64,11 @@ test('kingpin axle-group distance maps only to its identically named physics inp
  assert.equal(result.mappedCandidate.kingpinAxles,15.25);
  assert.equal(result.mappingErrors.some(message=>message.includes('kingpinAxles')),false);
 });
+
+test('footprint uncertainty remains an explicit blocker under the physics schema name',()=>{
+ assert.ok(adapter.UNSUPPORTED_CLEARANCE_INPUTS.includes('footprintUncertainty'));
+ assert.equal(adapter.UNSUPPORTED_CLEARANCE_INPUTS.includes('vehicleFootprintUncertainty'),false);
+ const result=adapter.adaptMeasurementRecords(provenance.REQUIRED_GEOMETRY_PARAMETERS.map(record));
+ assert.ok(result.blockers.includes('footprintUncertainty'));
+ assert.equal(result.physicsParameters,null);
+});
