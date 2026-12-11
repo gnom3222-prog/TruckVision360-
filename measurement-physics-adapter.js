@@ -35,7 +35,7 @@ const UNSUPPORTED_CLEARANCE_INPUTS=Object.freeze([
  'tractorSteeringTrack','tractorFrontTrack','tractorRearTrack',
  'tireLength','tireWidth','cabOffset',
  'tractorFrontOverhang','tractorRearOverhang','tractorBodyWidth',
- 'vehicleFootprintUncertainty','cabMountHorizontalMotion'
+ 'footprintUncertainty','cabMountHorizontalMotion'
 ]);
 
 function adaptMeasurementRecords(records, options={}) {
