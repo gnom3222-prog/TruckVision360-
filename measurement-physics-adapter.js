@@ -8,6 +8,7 @@ const physics=require('./vehicle-physics.js');
 const REGISTRY_TO_PHYSICS=Object.freeze({
  wheelbase:'wheelbase',
  hitchOffset:'hitchOffset',
+ kingpinAxles:'kingpinAxles',
  trailerLength:'trailerLength',
  trailerWidth:'trailerWidth',
  trailerAxleSpacing12:'trailerAxleSpacing12',
@@ -79,9 +80,6 @@ function adaptMeasurementRecords(records, options={}) {
    parameter:null,
    message:error&&error.message?error.message:'Не удалось получить диагностику физической модели.'
   });
- }
- if(byName.has('kingpinAxles')) {
-  mappingErrors.push('kingpinAxles не сопоставляется с trailerKingpinToFront: семантика и система координат различаются или не доказаны.');
  }
  const structurallyEligible=evaluated.eligibleForIndependentReview===true;
  return Object.freeze({
