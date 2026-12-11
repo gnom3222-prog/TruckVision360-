@@ -23,6 +23,21 @@ test('transforms trailer-local point into vehicle frame with translation and yaw
  assert.ok(Math.abs(point.y-4)<1e-12);
 });
 
+test('inverse transform round-trips points and swaps frame identity',()=>{
+ const inverse=frames.invertTransform(transform);
+ assert.equal(inverse.fromFrame,'vehicle-frame-v1');
+ assert.equal(inverse.toFrame,'trailer-local-v1');
+ const original={x:2.5,y:-1.25};
+ const roundTrip=frames.transformPoint(frames.transformPoint(original,transform),inverse);
+ assert.ok(Math.abs(roundTrip.x-original.x)<1e-12);
+ assert.ok(Math.abs(roundTrip.y-original.y)<1e-12);
+ assert.equal(inverse.yawUncertaintyRad,transform.yawUncertaintyRad);
+});
+
+test('inverse transform rejects invalid source transforms',()=>{
+ assert.throws(()=>frames.invertTransform({...transform,translation:{x:NaN,y:0}}),/translation/);
+});
+
 test('propagates point and transform translation bounds conservatively',()=>{
  const result=frames.transformPointBounds(
   {x:2,y:0},{x:0.1,y:0.2},{...transform,yawUncertaintyRad:0.01},{x:0.03,y:0.04}
