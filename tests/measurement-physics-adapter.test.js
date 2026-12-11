@@ -46,6 +46,15 @@ test('missing or invalid records never produce a physics parameter object',()=>{
  assert.equal(result.status,'blocked');
 });
 
+test('adapter reports live clearance requirements from vehicle-physics.js',()=>{
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(record);
+ const result=adapter.adaptMeasurementRecords(records);
+ assert.ok(result.physicsDiagnostics.length>0);
+ assert.ok(result.physicsDiagnostics.some(item=>item.message.includes('tractorFrontTrack')));
+ assert.ok(result.physicsDiagnostics.some(item=>item.message.includes('зеркал')));
+ assert.equal(result.physicsParameters,null);
+});
+
 test('kingpin axle-group distance is never silently renamed to kingpin-to-front distance',()=>{
  const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(record);
  const result=adapter.adaptMeasurementRecords(records);
