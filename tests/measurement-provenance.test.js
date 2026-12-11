@@ -125,3 +125,16 @@ test('registry required dimensions stay aligned with vehicle physics parameter b
  assert.notEqual('kingpinAxles','trailerKingpinToFront');
  assert.equal(provenance.REQUIRED_GEOMETRY_PARAMETERS.includes('trailerKingpinToFront'),false);
 });
+
+
+test('rejects uncertainty intervals that cross declared parameter limits',()=>{
+ const limits=provenance.PARAMETER_LIMITS.wheelbase;
+ const below=provenance.validateMeasurementRecord(record('wheelbase',{value:limits.min+0.01,uncertainty:0.02}));
+ const above=provenance.validateMeasurementRecord(record('wheelbase',{value:limits.max-0.01,uncertainty:0.02}));
+ const contained=provenance.validateMeasurementRecord(record('wheelbase',{value:limits.min+0.02,uncertainty:0.02}));
+ assert.equal(below.valid,false);
+ assert.equal(above.valid,false);
+ assert.ok(below.errors.some(error=>error.startsWith('uncertainty:')));
+ assert.ok(above.errors.some(error=>error.startsWith('uncertainty:')));
+ assert.equal(contained.valid,true);
+});
