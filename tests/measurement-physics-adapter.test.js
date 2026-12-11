@@ -36,6 +36,12 @@ test('structurally complete registry cannot unlock clearance with uncovered phys
  assert.ok(result.blockers.includes('trailerKingpinToFront'));
  assert.ok(result.blockers.includes('tractorFrontTrack'));
  assert.ok(result.blockers.includes('tireLength'));
+ assert.ok(result.blockers.includes('tractorRearTireCenterSpacing'));
+ assert.ok(result.blockers.includes('trailerAxle3TireCenterSpacing'));
+ assert.ok(result.blockers.includes('suspensionTravel'));
+ assert.ok(result.blockers.includes('cabMountVerticalTravel'));
+ assert.ok(result.blockers.includes('mirrorVerticalDeflection'));
+ assert.ok(result.blockers.includes('mirrorHorizontalDeflection'));
  assert.equal(result.provenanceVerified,false);
  assert.equal(result.safetyApproval,false);
 });
