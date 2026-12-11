@@ -110,3 +110,17 @@ test('rejects unknown geometry parameters without declared engineering bounds',(
  assert.equal(schema.verified,false);
  assert.match(schema.reason,/уникальных имён/);
 });
+
+
+test('registry required dimensions stay aligned with vehicle physics parameter bounds',()=>{
+ const physics=require('../vehicle-physics.js');
+ for(const parameter of provenance.REQUIRED_GEOMETRY_PARAMETERS){
+  const registryBounds=provenance.PARAMETER_LIMITS[parameter];
+  const physicsBounds=physics.VEHICLE_PARAMETER_LIMITS[parameter];
+  assert.ok(physicsBounds,parameter+' must exist in the vehicle physics schema');
+  assert.deepEqual(registryBounds,physicsBounds,parameter+' bounds must not drift silently');
+ }
+ // Similar names are not interchangeable without a reviewed coordinate-frame mapping.
+ assert.notEqual('kingpinAxles','trailerKingpinToFront');
+ assert.equal(provenance.REQUIRED_GEOMETRY_PARAMETERS.includes('trailerKingpinToFront'),false);
+});
