@@ -7,7 +7,7 @@ const transform={
  schemaVersion:'truckvision-planar-frame-transform-v1',
  fromFrame:'trailer-local-v1',toFrame:'vehicle-frame-v1',
  unit:'m',handedness:'right',axisConvention:'x-forward-y-left',
- translation:{x:10,y:2},yawRad:Math.PI/2
+ translation:{x:10,y:2},yawRad:Math.PI/2,yawUncertaintyRad:0
 };
 
 test('validates explicit frame identity, units and axis convention',()=>{
@@ -25,10 +25,11 @@ test('transforms trailer-local point into vehicle frame with translation and yaw
 
 test('propagates point and transform translation bounds conservatively',()=>{
  const result=frames.transformPointBounds(
-  {x:2,y:0},{x:0.1,y:0.2},transform,{x:0.03,y:0.04}
+  {x:2,y:0},{x:0.1,y:0.2},{...transform,yawUncertaintyRad:0.01},{x:0.03,y:0.04}
  );
- assert.ok(Math.abs(result.bounds.x-0.23)<1e-12);
- assert.ok(Math.abs(result.bounds.y-0.14)<1e-12);
+ const angular=2*Math.hypot(2.1,0.2)*Math.sin(0.01/2);
+ assert.ok(Math.abs(result.bounds.x-(0.23+angular))<1e-12);
+ assert.ok(Math.abs(result.bounds.y-(0.14+angular))<1e-12);
  assert.equal(result.method,'axis-aligned worst-case interval propagation');
 });
 
