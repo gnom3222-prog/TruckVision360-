@@ -60,7 +60,7 @@ function adaptMeasurementRecords(records, options={}) {
   mappingErrors.push('В выбранном наборе есть параметры без утверждённого соответствия физической модели.');
  }
  const blockers=[...UNSUPPORTED_CLEARANCE_INPUTS];
- if(Object.prototype.hasOwnProperty.call(mapped,'kingpinAxles')) {
+ if(byName.has('kingpinAxles')) {
   mappingErrors.push('kingpinAxles не сопоставляется с trailerKingpinToFront: семантика и система координат различаются или не доказаны.');
  }
  const structurallyEligible=evaluated.eligibleForIndependentReview===true;
