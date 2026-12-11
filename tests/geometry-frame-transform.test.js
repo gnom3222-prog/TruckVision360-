@@ -1,0 +1,44 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const frames=require('../geometry-frame-transform.js');
+
+const transform={
+ schemaVersion:'truckvision-planar-frame-transform-v1',
+ fromFrame:'trailer-local-v1',toFrame:'vehicle-frame-v1',
+ unit:'m',handedness:'right',axisConvention:'x-forward-y-left',
+ translation:{x:10,y:2},yawRad:Math.PI/2
+};
+
+test('validates explicit frame identity, units and axis convention',()=>{
+ assert.equal(frames.validateTransform(transform).valid,true);
+ assert.equal(frames.validateTransform({...transform,unit:'cm'}).valid,false);
+ assert.equal(frames.validateTransform({...transform,handedness:'left'}).valid,false);
+ assert.equal(frames.validateTransform({...transform,axisConvention:'x-right-y-forward'}).valid,false);
+});
+
+test('transforms trailer-local point into vehicle frame with translation and yaw',()=>{
+ const point=frames.transformPoint({x:2,y:0},transform);
+ assert.ok(Math.abs(point.x-10)<1e-12);
+ assert.ok(Math.abs(point.y-4)<1e-12);
+});
+
+test('propagates point and transform translation bounds conservatively',()=>{
+ const result=frames.transformPointBounds(
+  {x:2,y:0},{x:0.1,y:0.2},transform,{x:0.03,y:0.04}
+ );
+ assert.ok(Math.abs(result.bounds.x-0.23)<1e-12);
+ assert.ok(Math.abs(result.bounds.y-0.14)<1e-12);
+ assert.equal(result.method,'axis-aligned worst-case interval propagation');
+});
+
+test('rejects missing translation uncertainty instead of assuming zero',()=>{
+ assert.throws(()=>frames.transformPointBounds(
+  {x:0,y:0},{x:0.1,y:0.1},transform,null
+ ),/translation bounds/);
+});
+
+test('rejects non-finite point and malformed transform',()=>{
+ assert.throws(()=>frames.transformPoint({x:NaN,y:0},transform),/finite/);
+ assert.throws(()=>frames.transformPoint({x:0,y:0},{...transform,yawRad:Infinity}),/yawRad/);
+});
