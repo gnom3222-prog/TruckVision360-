@@ -35,7 +35,14 @@ const UNSUPPORTED_CLEARANCE_INPUTS=Object.freeze([
  'tractorSteeringTrack','tractorFrontTrack','tractorRearTrack',
  'tireLength','tireWidth','cabOffset',
  'tractorFrontOverhang','tractorRearOverhang','tractorBodyWidth',
- 'footprintUncertainty','cabMountHorizontalMotion'
+ 'footprintUncertainty','cabMountHorizontalMotion',
+ // Additional physics inputs documented by vehicle-physics.js. Some are
+ // mode-dependent; they remain explicit gaps until the adapter selects and
+ // validates the exact active clearance profile.
+ 'tractorRearTireCenterSpacing',
+ 'trailerAxle1TireCenterSpacing','trailerAxle2TireCenterSpacing','trailerAxle3TireCenterSpacing',
+ 'suspensionTravel','cabMountVerticalTravel',
+ 'mirrorVerticalDeflection','mirrorHorizontalDeflection'
 ]);
 
 function adaptMeasurementRecords(records, options={}) {
