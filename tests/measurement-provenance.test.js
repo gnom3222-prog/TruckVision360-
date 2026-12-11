@@ -156,3 +156,12 @@ test('accepts a complete geometry set only when required records share one coord
  assert.equal(result.eligibleForIndependentReview,true);
  assert.equal(result.verified,false);
 });
+
+test('rejects timezone offsets beyond the ISO 8601 maximum',()=>{
+ for(const measuredAt of ['2026-12-01T10:00:00+14:01','2026-12-01T10:00:00+15:00','2026-12-01T10:00:00-14:30']){
+  assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{measuredAt})).valid,false,measuredAt);
+ }
+});
+test('accepts the maximum ISO 8601 timezone offset',()=>{
+ assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{measuredAt:'2026-12-01T10:00:00+14:00'})).valid,true);
+});
