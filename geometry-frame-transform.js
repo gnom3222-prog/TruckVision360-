@@ -32,6 +32,29 @@ function transformPoint(point, transform) {
  });
 }
 
+// Returns the nominal inverse rigid transform. The same angular uncertainty
+// is retained; callers must separately propagate translation uncertainty using
+// the inverse rotation before calling transformPointBounds.
+function invertTransform(transform) {
+ const checked=validateTransform(transform);
+ if(!checked.valid) throw new TypeError(checked.errors.join('; '));
+ const c=Math.cos(transform.yawRad),s=Math.sin(transform.yawRad);
+ return Object.freeze({
+  schemaVersion:transform.schemaVersion,
+  fromFrame:transform.toFrame,
+  toFrame:transform.fromFrame,
+  unit:transform.unit,
+  handedness:transform.handedness,
+  axisConvention:transform.axisConvention,
+  translation:Object.freeze({
+   x:-c*transform.translation.x-s*transform.translation.y,
+   y:s*transform.translation.x-c*transform.translation.y
+  }),
+  yawRad:-transform.yawRad,
+  yawUncertaintyRad:transform.yawUncertaintyRad
+ });
+}
+
 // Propagates an axis-aligned absolute error bound through rotation.
 // Translation uncertainty is deliberately not assumed to be zero: caller must
 // provide a non-negative bound for each translation component.
@@ -54,4 +77,4 @@ function transformPointBounds(point, bounds, transform, translationBounds) {
  });
 }
 
-module.exports=Object.freeze({validateTransform,transformPoint,transformPointBounds});
+module.exports=Object.freeze({validateTransform,transformPoint,invertTransform,transformPointBounds});
