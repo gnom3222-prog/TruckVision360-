@@ -45,6 +45,12 @@
   if(limits&&Number.isFinite(record.value)&&(record.value<limits.min||record.value>limits.max)){
    errors.push('value: '+record.parameter+' вне допустимого программного диапазона ['+limits.min+'; '+limits.max+'] м.');
   }
+  if(limits&&Number.isFinite(record.value)&&Number.isFinite(record.uncertainty)&&record.uncertainty>0){
+   const lower=record.value-record.uncertainty,upper=record.value+record.uncertainty;
+   if(lower<limits.min||upper>limits.max){
+    errors.push('uncertainty: интервал '+record.parameter+' ['+lower+'; '+upper+'] м выходит за допустимый программный диапазон ['+limits.min+'; '+limits.max+'] м.');
+   }
+  }
   if(record.unit!=='m')errors.push('unit: для геометрии автопоезда требуется единица m.');
   if(!Number.isFinite(record.uncertainty)||record.uncertainty<=0)errors.push('uncertainty: задайте конечную положительную погрешность в метрах.');
   if(!text(record.method))errors.push('method: укажите метод измерения.');
