@@ -17,6 +17,7 @@ function validateTransform(transform) {
  const t=transform.translation;
  if(!t||!Number.isFinite(t.x)||!Number.isFinite(t.y)) errors.push('translation x/y must be finite metres');
  if(!Number.isFinite(transform.yawRad)) errors.push('yawRad must be finite radians');
+ if(!Number.isFinite(transform.yawUncertaintyRad)||transform.yawUncertaintyRad<0||transform.yawUncertaintyRad>Math.PI) errors.push('yawUncertaintyRad must be finite radians in [0, pi]');
  return {valid:errors.length===0,errors};
 }
 
@@ -41,11 +42,13 @@ function transformPointBounds(point, bounds, transform, translationBounds) {
  if(!bounds||!Number.isFinite(bounds.x)||!Number.isFinite(bounds.y)||bounds.x<0||bounds.y<0) throw new TypeError('point bounds x/y must be finite and non-negative');
  if(!translationBounds||!Number.isFinite(translationBounds.x)||!Number.isFinite(translationBounds.y)||translationBounds.x<0||translationBounds.y<0) throw new TypeError('translation bounds x/y must be finite and non-negative');
  const c=Math.abs(Math.cos(transform.yawRad)),s=Math.abs(Math.sin(transform.yawRad));
+ const radius=Math.hypot(point.x,point.y)+Math.hypot(bounds.x,bounds.y);
+ const angularBound=2*radius*Math.sin(transform.yawUncertaintyRad/2);
  return Object.freeze({
   point:transformPoint(point,transform),
   bounds:Object.freeze({
-   x:c*bounds.x+s*bounds.y+translationBounds.x,
-   y:s*bounds.x+c*bounds.y+translationBounds.y
+   x:c*bounds.x+s*bounds.y+translationBounds.x+angularBound,
+   y:s*bounds.x+c*bounds.y+translationBounds.y+angularBound
   }),
   method:'axis-aligned worst-case interval propagation'
  });
