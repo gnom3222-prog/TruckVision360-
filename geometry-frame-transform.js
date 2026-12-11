@@ -58,6 +58,25 @@ function invertTransform(transform) {
 // Propagates an axis-aligned absolute error bound through rotation.
 // Translation uncertainty is deliberately not assumed to be zero: caller must
 // provide a non-negative bound for each translation component.
+// Converts translation uncertainty into the inverse frame. The inverse
+// translation is -R^-1 t, so its interval must be rotated as well. Yaw
+// uncertainty also moves the inverse origin; include that displacement bound.
+function invertTransformBounds(transform, translationBounds) {
+ const checked=validateTransform(transform);
+ if(!checked.valid) throw new TypeError(checked.errors.join('; '));
+ if(!translationBounds||!Number.isFinite(translationBounds.x)||!Number.isFinite(translationBounds.y)||translationBounds.x<0||translationBounds.y<0) throw new TypeError('translation bounds x/y must be finite and non-negative');
+ const c=Math.abs(Math.cos(transform.yawRad)),s=Math.abs(Math.sin(transform.yawRad));
+ const angularBound=2*Math.hypot(Math.abs(transform.translation.x)+translationBounds.x,Math.abs(transform.translation.y)+translationBounds.y)*Math.sin(transform.yawUncertaintyRad/2);
+ return Object.freeze({
+  transform:invertTransform(transform),
+  translationBounds:Object.freeze({
+   x:c*translationBounds.x+s*translationBounds.y+angularBound,
+   y:s*translationBounds.x+c*translationBounds.y+angularBound
+  }),
+  method:'inverse-frame axis-aligned worst-case interval propagation'
+ });
+}
+
 function transformPointBounds(point, bounds, transform, translationBounds) {
  const checked=validateTransform(transform);
  if(!checked.valid) throw new TypeError(checked.errors.join('; '));
@@ -77,4 +96,4 @@ function transformPointBounds(point, bounds, transform, translationBounds) {
  });
 }
 
-module.exports=Object.freeze({validateTransform,transformPoint,invertTransform,transformPointBounds});
+module.exports=Object.freeze({validateTransform,transformPoint,invertTransform,invertTransformBounds,transformPointBounds});
