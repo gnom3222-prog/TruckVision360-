@@ -1,0 +1,54 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const provenance=require('../measurement-provenance.js');
+const adapter=require('../measurement-physics-adapter.js');
+
+function record(parameter) {
+ const limits=provenance.PARAMETER_LIMITS[parameter];
+ return {
+  parameter,value:(limits.min+limits.max)/2,unit:'m',uncertainty:0.01,
+  method:'independent dimensional survey',source:'survey record',
+  evidenceRef:'evidence://'+parameter,
+  coordinateFrame:'vehicle-longitudinal-centreline-v1',
+  measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+  measuredBy:'operator-a',reviewedBy:'reviewer-b',
+  reviewedAt:'2026-12-01T11:00:00Z'
+ };
+}
+
+test('adapter maps only explicitly equivalent fields and preserves uncertainty',()=>{
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(record);
+ const result=adapter.adaptMeasurementRecords(records);
+ assert.equal(result.mappedCandidate.wheelbase,8);
+ assert.equal(result.mappedCandidate.wheelbaseUncertainty,0.01);
+ assert.equal(result.mappedCandidate.trailerAxle3TrackUncertainty,0.01);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.status,'blocked');
+});
+
+test('structurally complete registry cannot unlock clearance with uncovered physics inputs',()=>{
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(record);
+ const result=adapter.adaptMeasurementRecords(records);
+ assert.equal(result.structurallyEligible,true);
+ assert.ok(result.blockers.includes('trailerKingpinToFront'));
+ assert.ok(result.blockers.includes('tractorFrontTrack'));
+ assert.ok(result.blockers.includes('tireLength'));
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+});
+
+test('missing or invalid records never produce a physics parameter object',()=>{
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.slice(0,-1).map(record);
+ const result=adapter.adaptMeasurementRecords(records);
+ assert.equal(result.structurallyEligible,false);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.status,'blocked');
+});
+
+test('kingpin axle-group distance is never silently renamed to kingpin-to-front distance',()=>{
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(record);
+ const result=adapter.adaptMeasurementRecords(records);
+ assert.equal(Object.hasOwn(result.mappedCandidate,'trailerKingpinToFront'),false);
+ assert.ok(result.mappingErrors.some(message=>message.includes('kingpinAxles')));
+});
