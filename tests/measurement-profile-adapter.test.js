@@ -11,7 +11,7 @@ function validProfile(){
   units:'m',coordinateFrame:'vehicle-longitudinal-centreline-v1',
   physicsEntryPoint:'obstacleClearanceGeometryStatus',
   envelopes:{body:true,mirrors:true,wheels:true,verticalMotion:false},
-  wheelRepresentations:{tractorRear:'group-width',trailerAxles:['group-width','tire-centres','group-width']}
+  wheelRepresentations:{tractorRear:'group-width',trailerAxles:['group-width','group-width','group-width']}
  };
 }
 
@@ -29,11 +29,24 @@ test('invalid descriptor blocks measurement adaptation before physics mapping',(
 test('valid descriptor permits diagnostics but never unlocks physics or planner',()=>{
  const result=bridge.adaptProfileMeasurementRecords(validProfile(),[]);
  assert.equal(result.descriptor.valid,true);
+ assert.equal(result.profileCompatibility.valid,true);
  assert.equal(result.measurementAdaptation.status,'blocked');
  assert.equal(result.measurementAdaptation.provenanceVerified,false);
  assert.equal(result.physicsParameters,null);
  assert.equal(result.provenanceVerified,false);
  assert.equal(result.safetyApproval,false);
+ assert.equal(result.plannerEligible,false);
+});
+
+test('tire-centres profile is explicitly marked unsupported by current provenance schema',()=>{
+ const profile=validProfile();
+ profile.wheelRepresentations.trailerAxles[1]='tire-centres';
+ const result=bridge.adaptProfileMeasurementRecords(profile,[]);
+ assert.equal(result.descriptor.valid,true);
+ assert.equal(result.profileCompatibility.valid,false);
+ assert.deepEqual(result.profileCompatibility.unsupportedWheelRepresentations,['trailerAxle2:tire-centres']);
+ assert.match(result.profileCompatibility.reason,/межцентровое расстояние/);
+ assert.equal(result.physicsParameters,null);
  assert.equal(result.plannerEligible,false);
 });
 
