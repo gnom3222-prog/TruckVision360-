@@ -105,3 +105,17 @@ test('mixed profile maps only selected tire-centres measurements with their unce
  assert.equal(result.safetyApproval,false);
  assert.equal(result.plannerEligible,false);
 });
+
+test('unknown trailer wheel representation blocks before provenance adaptation',()=>{
+ const profile=validProfile();
+ profile.wheelRepresentations.trailerAxles=['group-width','tyre-centres','group-width'];
+ const result=bridge.adaptProfileMeasurementRecords(profile,[]);
+ assert.equal(result.descriptor.valid,true);
+ assert.equal(result.profileCompatibility.valid,false);
+ assert.ok(result.profileCompatibility.unsupportedWheelRepresentations.includes('trailerAxle2:unsupported-representation'));
+ assert.equal(result.measurementAdaptation,null);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+ assert.equal(result.plannerEligible,false);
+});
