@@ -38,18 +38,21 @@ test('valid descriptor permits diagnostics but never unlocks physics or planner'
  assert.equal(result.plannerEligible,false);
 });
 
-test('tire-centres profile is explicitly blocked before provenance adaptation',()=>{
+test('tire-centres profile selects independent provenance fields but remains planner-blocked',()=>{
  const profile=validProfile();
  profile.wheelRepresentations.trailerAxles[1]='tire-centres';
  const result=bridge.adaptProfileMeasurementRecords(profile,[]);
+ const required=bridge.requiredProvenanceParameters(profile);
  assert.equal(result.descriptor.valid,true);
- assert.equal(result.profileCompatibility.valid,false);
- assert.deepEqual(result.profileCompatibility.unsupportedWheelRepresentations,['trailerAxle2:tire-centres']);
- assert.match(result.profileCompatibility.reason,/межцентровое расстояние/);
- assert.equal(result.measurementAdaptation,null);
+ assert.equal(result.profileCompatibility.valid,true);
+ assert.ok(required.includes('trailerAxle2TireCenterSpacing'));
+ assert.ok(required.includes('tireWidth'));
+ assert.ok(!required.includes('trailerAxle2TireGroupWidth'));
+ assert.equal(result.measurementAdaptation.status,'blocked');
  assert.equal(result.physicsParameters,null);
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
  assert.equal(result.plannerEligible,false);
- assert.match(result.reason,/Адаптация измерений не запускалась/);
 });
 
 test('profile bridge preserves adapter diagnostics for incomplete records',()=>{
@@ -57,4 +60,16 @@ test('profile bridge preserves adapter diagnostics for incomplete records',()=>{
  assert.ok(result.measurementAdaptation.blockers.length>0);
  assert.ok(result.measurementAdaptation.physicsDiagnostics.length>0, 'empty measurements must produce at least one physical-geometry diagnostic');
  assert.match(result.reason,/планировщик остаётся заблокированным/);
+});
+
+test('mixed trailer wheel representations require per-axle fields independently',()=>{
+ const profile=validProfile();
+ profile.wheelRepresentations.trailerAxles=['group-width','tire-centres','tire-centres'];
+ const required=bridge.requiredProvenanceParameters(profile);
+ assert.ok(required.includes('trailerAxle1TireGroupWidth'));
+ assert.ok(!required.includes('trailerAxle2TireGroupWidth'));
+ assert.ok(!required.includes('trailerAxle3TireGroupWidth'));
+ assert.ok(required.includes('trailerAxle2TireCenterSpacing'));
+ assert.ok(required.includes('trailerAxle3TireCenterSpacing'));
+ assert.equal(required.filter(key=>key==='tireWidth').length,1);
 });
