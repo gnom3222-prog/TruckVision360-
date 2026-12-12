@@ -19,6 +19,10 @@ const REGISTRY_TO_PHYSICS=Object.freeze({
  trailerAxle1TireGroupWidth:'trailerAxle1TireGroupWidth',
  trailerAxle2TireGroupWidth:'trailerAxle2TireGroupWidth',
  trailerAxle3TireGroupWidth:'trailerAxle3TireGroupWidth',
+ trailerAxle1TireCenterSpacing:'trailerAxle1TireCenterSpacing',
+ trailerAxle2TireCenterSpacing:'trailerAxle2TireCenterSpacing',
+ trailerAxle3TireCenterSpacing:'trailerAxle3TireCenterSpacing',
+ tireWidth:'tireWidth',
  cabFront:'cabFront',
  cabRear:'cabRear',
  cabWidth:'cabWidth',
@@ -33,14 +37,13 @@ const REGISTRY_TO_PHYSICS=Object.freeze({
 const UNSUPPORTED_CLEARANCE_INPUTS=Object.freeze([
  'trailerKingpinToFront',
  'tractorSteeringTrack','tractorFrontTrack','tractorRearTrack',
- 'tireLength','tireWidth','cabOffset',
+ 'tireLength','cabOffset',
  'tractorFrontOverhang','tractorRearOverhang','tractorBodyWidth',
  'footprintUncertainty','cabMountHorizontalMotion',
  // Additional physics inputs documented by vehicle-physics.js. Some are
  // mode-dependent; they remain explicit gaps until the adapter selects and
  // validates the exact active clearance profile.
  'tractorRearTireCenterSpacing',
- 'trailerAxle1TireCenterSpacing','trailerAxle2TireCenterSpacing','trailerAxle3TireCenterSpacing',
  'suspensionTravel','cabMountVerticalTravel',
  'mirrorVerticalDeflection','mirrorHorizontalDeflection'
 ]);
