@@ -26,36 +26,45 @@ function inspectProfileCompatibility(profile) {
  });
 }
 
-function adaptProfileMeasurementRecords(profile, records, options={}) {
- const descriptor=profileApi.validateClearanceProfile(profile);
- if(!descriptor.valid) return Object.freeze({
-  schemaVersion:'truckvision-profile-measurement-bridge-v1',
-  status:'blocked',
-  descriptor,
-  profileCompatibility:Object.freeze({valid:false,unsupportedWheelRepresentations:Object.freeze([]),reason:'Сначала исправьте профиль конфигурации.'}),
-  measurementAdaptation:null,
-  physicsParameters:null,
-  provenanceVerified:false,
-  safetyApproval:false,
-  plannerEligible:false,
-  reason:'Профиль конфигурации не прошёл проверку; адаптация измерений не запускалась.'
- });
- const profileCompatibility=inspectProfileCompatibility(profile);
- const adaptation=adapterApi.adaptMeasurementRecords(records,options);
+function blockedResult(descriptor,profileCompatibility,measurementAdaptation,reason) {
  return Object.freeze({
   schemaVersion:'truckvision-profile-measurement-bridge-v1',
   status:'blocked',
   descriptor,
   profileCompatibility,
-  measurementAdaptation:adaptation,
+  measurementAdaptation,
   physicsParameters:null,
   provenanceVerified:false,
   safetyApproval:false,
   plannerEligible:false,
-  reason:!profileCompatibility.valid
-   ?profileCompatibility.reason+' Планировщик остаётся заблокированным.'
-   :'Описание профиля проверено, но происхождение измерений и полнота активной геометрии не подтверждены; планировщик остаётся заблокированным.'
+  reason
  });
+}
+
+function adaptProfileMeasurementRecords(profile, records, options={}) {
+ const descriptor=profileApi.validateClearanceProfile(profile);
+ if(!descriptor.valid) return blockedResult(
+  descriptor,
+  Object.freeze({valid:false,unsupportedWheelRepresentations:Object.freeze([]),reason:'Сначала исправьте профиль конфигурации.'}),
+  null,
+  'Профиль конфигурации не прошёл проверку; адаптация измерений не запускалась.'
+ );
+ const profileCompatibility=inspectProfileCompatibility(profile);
+ // Do not run provenance or physics adaptation against a profile whose selected
+ // measurement semantics are not represented by the registry schema.
+ if(!profileCompatibility.valid) return blockedResult(
+  descriptor,
+  profileCompatibility,
+  null,
+  profileCompatibility.reason+' Адаптация измерений не запускалась; планировщик остаётся заблокированным.'
+ );
+ const adaptation=adapterApi.adaptMeasurementRecords(records,options);
+ return blockedResult(
+  descriptor,
+  profileCompatibility,
+  adaptation,
+  'Описание профиля проверено, но происхождение измерений и полнота активной геометрии не подтверждены; планировщик остаётся заблокированным.'
+ );
 }
 
 module.exports=Object.freeze({adaptProfileMeasurementRecords,inspectProfileCompatibility});
