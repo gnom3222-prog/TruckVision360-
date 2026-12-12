@@ -73,3 +73,35 @@ test('mixed trailer wheel representations require per-axle fields independently'
  assert.ok(required.includes('trailerAxle3TireCenterSpacing'));
  assert.equal(required.filter(key=>key==='tireWidth').length,1);
 });
+
+test('mixed profile maps only selected tire-centres measurements with their uncertainty',()=>{
+ const profile=validProfile();
+ profile.wheelRepresentations.trailerAxles=['group-width','tire-centres','tire-centres'];
+ const required=bridge.requiredProvenanceParameters(profile);
+ const records=required.map(parameter=>{
+  const limits=require('../measurement-provenance.js').PARAMETER_LIMITS[parameter];
+  return {
+   parameter,value:(limits.min+limits.max)/2,unit:'m',uncertainty:0.01,
+   method:'independent dimensional survey',source:'survey record',
+   evidenceRef:'evidence://'+parameter,
+   coordinateFrame:'vehicle-longitudinal-centreline-v1',
+   measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+   measuredBy:'operator-a',reviewedBy:'reviewer-b',
+   reviewedAt:'2026-12-01T11:00:00Z'
+  };
+ });
+ const result=bridge.adaptProfileMeasurementRecords(profile,records);
+ const mapped=result.measurementAdaptation.mappedCandidate;
+ assert.equal(mapped.trailerAxle2TireCenterSpacing,0.755);
+ assert.equal(mapped.trailerAxle2TireCenterSpacingUncertainty,0.01);
+ assert.equal(mapped.trailerAxle3TireCenterSpacing,0.755);
+ assert.equal(mapped.trailerAxle3TireCenterSpacingUncertainty,0.01);
+ assert.equal(mapped.tireWidth,0.45);
+ assert.equal(mapped.tireWidthUncertainty,0.01);
+ assert.equal(Object.hasOwn(mapped,'trailerAxle2TireGroupWidth'),false);
+ assert.equal(Object.hasOwn(mapped,'trailerAxle3TireGroupWidth'),false);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+ assert.equal(result.plannerEligible,false);
+});
