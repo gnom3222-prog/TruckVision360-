@@ -21,6 +21,8 @@ function composeTransforms(first, firstBounds, second, secondBounds) {
   unit:'m',handedness:'right',axisConvention:'x-forward-y-left',
   translation:Object.freeze({x:second.translation.x+rotated.x,y:second.translation.y+rotated.y}),
   yawRad:first.yawRad+second.yawRad,
+  // Independent angular bounds add; cap at pi because larger uncertainty
+  // cannot be represented usefully by this planar transform contract.
   yawUncertaintyRad:Math.min(Math.PI,first.yawUncertaintyRad+second.yawUncertaintyRad)
  });
  const bounds=Object.freeze({
