@@ -29,12 +29,9 @@ function inspectProfileCompatibility(profile) {
   if(profile.wheelRepresentations.tractorRear==='tire-centres') {
    unsupportedWheelRepresentations.push('tractorRear:tire-centres');
   }
-  if(Array.isArray(profile.wheelRepresentations.trailerAxles)) {
-   profile.wheelRepresentations.trailerAxles.forEach((value,index)=>{
-    if(value==='tire-centres') unsupportedWheelRepresentations.push('trailerAxle'+(index+1)+':tire-centres');
-   });
-  }
- }
+  if(!Array.isArray(profile.wheelRepresentations.trailerAxles)||profile.wheelRepresentations.trailerAxles.length!==3) {
+   unsupportedWheelRepresentations.push('trailerAxles:expected-three-representations');
+  } }
  return Object.freeze({
   valid:unsupportedWheelRepresentations.length===0,
   unsupportedWheelRepresentations:Object.freeze(unsupportedWheelRepresentations),
