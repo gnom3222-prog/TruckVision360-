@@ -53,6 +53,15 @@ test('unknown feature flags and hidden implicit fields are rejected',()=>{
  assert.ok(result.errors.some(x=>x.includes('unreviewed')));
 });
 
+test('unknown nested vehicle fields are rejected rather than silently ignored',()=>{
+ const profile=validProfile();
+ profile.vehicle.trailerAxleTrackAssumed=true;
+ const result=profileApi.validateClearanceProfile(profile);
+ assert.equal(result.valid,false);
+ assert.ok(result.errors.some(x=>x.includes('vehicle: trailerAxleTrackAssumed')));
+ assert.equal(result.plannerEligible,false);
+});
+
 test('mirrors and vertical motion cannot be enabled without the body envelope',()=>{
  const profile=validProfile();
  profile.envelopes.body=false;
