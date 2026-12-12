@@ -106,13 +106,13 @@ test('mixed profile maps only selected tire-centres measurements with their unce
  assert.equal(result.plannerEligible,false);
 });
 
-test('unknown trailer wheel representation blocks before provenance adaptation',()=>{
+test('unknown trailer wheel representation is rejected by descriptor before provenance adaptation',()=>{
  const profile=validProfile();
  profile.wheelRepresentations.trailerAxles=['group-width','tyre-centres','group-width'];
  const result=bridge.adaptProfileMeasurementRecords(profile,[]);
- assert.equal(result.descriptor.valid,true);
- assert.equal(result.profileCompatibility.valid,false);
- assert.ok(result.profileCompatibility.unsupportedWheelRepresentations.includes('trailerAxle2:unsupported-representation'));
+ // The descriptor schema is the first gate and rejects unknown enum values.
+ // Compatibility diagnostics are intentionally not run for invalid descriptors.
+ assert.equal(result.descriptor.valid,false);
  assert.equal(result.measurementAdaptation,null);
  assert.equal(result.physicsParameters,null);
  assert.equal(result.provenanceVerified,false);
