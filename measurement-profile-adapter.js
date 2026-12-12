@@ -31,6 +31,12 @@ function inspectProfileCompatibility(profile) {
   }
   if(!Array.isArray(profile.wheelRepresentations.trailerAxles)||profile.wheelRepresentations.trailerAxles.length!==3) {
    unsupportedWheelRepresentations.push('trailerAxles:expected-three-representations');
+  } else {
+   profile.wheelRepresentations.trailerAxles.forEach((representation,index)=>{
+    if(representation!=='group-width'&&representation!=='tire-centres') {
+     unsupportedWheelRepresentations.push('trailerAxle'+(index+1)+':unsupported-representation');
+    }
+   });
   } }
  return Object.freeze({
   valid:unsupportedWheelRepresentations.length===0,
