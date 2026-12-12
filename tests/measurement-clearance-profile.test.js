@@ -40,7 +40,7 @@ test('each trailer axle requires its own supported wheel representation',()=>{
  profile.wheelRepresentations.trailerAxles=['group-width','guess','group-width'];
  const result=profileApi.validateClearanceProfile(profile);
  assert.equal(result.valid,false);
- assert.ok(result.errors.some(x=>x.includes('ось 2')));
+ assert.ok(result.errors.some(x=>x.includes('оси 2')));
 });
 
 test('unknown feature flags and hidden implicit fields are rejected',()=>{
@@ -56,6 +56,7 @@ test('unknown feature flags and hidden implicit fields are rejected',()=>{
 test('mirrors and vertical motion cannot be enabled without the body envelope',()=>{
  const profile=validProfile();
  profile.envelopes.body=false;
+ profile.envelopes.verticalMotion=true;
  const result=profileApi.validateClearanceProfile(profile);
  assert.equal(result.valid,false);
  assert.ok(result.errors.some(x=>x.includes('зеркал')));
