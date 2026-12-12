@@ -5,6 +5,24 @@
 const profileApi=require('./measurement-clearance-profile.js');
 const adapterApi=require('./measurement-physics-adapter.js');
 
+function requiredProvenanceParameters(profile) {
+ const required=[...require('./measurement-provenance.js').REQUIRED_GEOMETRY_PARAMETERS];
+ const representations=profile&&profile.wheelRepresentations&&profile.wheelRepresentations.trailerAxles;
+ if(!Array.isArray(representations)||representations.length!==3) return required;
+ let needsTireWidth=false;
+ representations.forEach((representation,index)=>{
+  if(representation!=='tire-centres') return;
+  const groupKey='trailerAxle'+(index+1)+'TireGroupWidth';
+  const spacingKey='trailerAxle'+(index+1)+'TireCenterSpacing';
+  const groupIndex=required.indexOf(groupKey);
+  if(groupIndex>=0) required.splice(groupIndex,1);
+  if(!required.includes(spacingKey)) required.push(spacingKey);
+  needsTireWidth=true;
+ });
+ if(needsTireWidth&&!required.includes('tireWidth')) required.push('tireWidth');
+ return required;
+}
+
 function inspectProfileCompatibility(profile) {
  const unsupportedWheelRepresentations=[];
  if(profile&&profile.wheelRepresentations&&typeof profile.wheelRepresentations==='object') {
@@ -21,7 +39,7 @@ function inspectProfileCompatibility(profile) {
   valid:unsupportedWheelRepresentations.length===0,
   unsupportedWheelRepresentations:Object.freeze(unsupportedWheelRepresentations),
   reason:unsupportedWheelRepresentations.length
-   ?'Выбранное представление tire-centres пока не имеет полного набора provenance-параметров (межцентровое расстояние и измеренная ширина шины) в текущем реестре.'
+   ?'Выбранное представление колёс несовместимо с текущей схемой профиля.'
    :'Представления колёсных групп совместимы с текущими типами записей реестра.'
  });
 }
@@ -58,7 +76,8 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
   null,
   profileCompatibility.reason+' Адаптация измерений не запускалась; планировщик остаётся заблокированным.'
  );
- const adaptation=adapterApi.adaptMeasurementRecords(records,options);
+ const requiredParameters=requiredProvenanceParameters(profile);
+ const adaptation=adapterApi.adaptMeasurementRecords(records,{...options,requiredParameters});
  return blockedResult(
   descriptor,
   profileCompatibility,
@@ -67,4 +86,4 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
  );
 }
 
-module.exports=Object.freeze({adaptProfileMeasurementRecords,inspectProfileCompatibility});
+module.exports=Object.freeze({adaptProfileMeasurementRecords,inspectProfileCompatibility,requiredProvenanceParameters});
