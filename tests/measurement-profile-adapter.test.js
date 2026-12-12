@@ -40,6 +40,6 @@ test('valid descriptor permits diagnostics but never unlocks physics or planner'
 test('profile bridge preserves adapter diagnostics for incomplete records',()=>{
  const result=bridge.adaptProfileMeasurementRecords(validProfile(),[]);
  assert.ok(result.measurementAdaptation.blockers.length>0);
- assert.ok(result.measurementAdaptation.physicsDiagnostics.length>=0);
+ assert.ok(result.measurementAdaptation.physicsDiagnostics.length>0, 'empty measurements must produce at least one physical-geometry diagnostic');
  assert.match(result.reason,/планировщик остаётся заблокированным/);
 });
