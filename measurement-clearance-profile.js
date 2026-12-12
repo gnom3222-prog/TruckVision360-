@@ -4,6 +4,7 @@
 const VERSION='truckvision-clearance-profile-v1';
 const ENTRY_POINTS=Object.freeze(['obstacleClearanceGeometryStatus']);
 const ENVELOPE_KEYS=Object.freeze(['body','mirrors','wheels','verticalMotion']);
+const VEHICLE_KEYS=Object.freeze(['tractor','tractorAxles','driveAxles','trailerAxles','trailerId']);
 const WHEEL_REPRESENTATIONS=Object.freeze(['group-width','tire-centres']);
 
 function isRecord(value){
@@ -22,6 +23,9 @@ function validateClearanceProfile(profile){
  if(!nonEmpty(profile.profileId)) errors.push('profileId обязателен.');
  if(!isRecord(profile.vehicle)) errors.push('vehicle должен содержать идентификатор конфигурации.');
  else {
+  for(const key of Object.keys(profile.vehicle)) {
+   if(!VEHICLE_KEYS.includes(key)) errors.push('Неизвестное поле vehicle: '+key+'.');
+  }
   if(profile.vehicle.tractor!=='Volvo FH') errors.push('Поддерживается только явно указанная конфигурация Volvo FH.');
   if(profile.vehicle.tractorAxles!==2||profile.vehicle.driveAxles!==1) errors.push('Конфигурация тягача должна быть 4×2.');
   if(profile.vehicle.trailerAxles!==3) errors.push('Для этого профиля требуется трёхосный полуприцеп.');
@@ -68,4 +72,4 @@ function validateClearanceProfile(profile){
  });
 }
 
-module.exports=Object.freeze({VERSION,ENTRY_POINTS,ENVELOPE_KEYS,WHEEL_REPRESENTATIONS,validateClearanceProfile});
+module.exports=Object.freeze({VERSION,ENTRY_POINTS,ENVELOPE_KEYS,VEHICLE_KEYS,WHEEL_REPRESENTATIONS,validateClearanceProfile});
