@@ -19,6 +19,8 @@
   trailerAxleSpacing12:{min:0.3,max:5},trailerAxleSpacing23:{min:0.3,max:5},
   trailerAxle1Track:{min:1,max:4.5},trailerAxle2Track:{min:1,max:4.5},trailerAxle3Track:{min:1,max:4.5},
   trailerAxle1TireGroupWidth:{min:0.01,max:1.5},trailerAxle2TireGroupWidth:{min:0.01,max:1.5},trailerAxle3TireGroupWidth:{min:0.01,max:1.5},
+  trailerAxle1TireCenterSpacing:{min:0.01,max:1.5},trailerAxle2TireCenterSpacing:{min:0.01,max:1.5},trailerAxle3TireCenterSpacing:{min:0.01,max:1.5},
+  tireWidth:{min:0.1,max:0.8},
   cabFront:{min:0.5,max:3.5},cabRear:{min:0.3,max:2.5},cabWidth:{min:1.8,max:2.55},
   mirrorOutboard:{min:0,max:1},mirrorLongitudinal:{min:-2,max:8},mirrorLength:{min:0.2,max:2}
  });
