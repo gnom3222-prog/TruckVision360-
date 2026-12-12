@@ -37,7 +37,10 @@ test('structurally complete registry cannot unlock clearance with uncovered phys
  assert.ok(result.blockers.includes('tractorFrontTrack'));
  assert.ok(result.blockers.includes('tireLength'));
  assert.ok(result.blockers.includes('tractorRearTireCenterSpacing'));
- assert.ok(result.blockers.includes('trailerAxle3TireCenterSpacing'));
+ // Trailer axle center spacings are now explicitly mapped registry inputs.
+ // They are not blanket blockers; an active tire-centres profile requires them.
+ assert.equal(adapter.REGISTRY_TO_PHYSICS.trailerAxle3TireCenterSpacing,'trailerAxle3TireCenterSpacing');
+ assert.ok(!result.blockers.includes('trailerAxle3TireCenterSpacing'));
  assert.ok(result.blockers.includes('suspensionTravel'));
  assert.ok(result.blockers.includes('cabMountVerticalTravel'));
  assert.ok(result.blockers.includes('mirrorVerticalDeflection'));
