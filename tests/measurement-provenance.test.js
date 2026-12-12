@@ -123,6 +123,18 @@ test('registry required dimensions stay aligned with vehicle physics parameter b
  assert.equal(provenance.REQUIRED_GEOMETRY_PARAMETERS.includes('trailerKingpinToFront'),false);
 });
 
+test('validates independent dual-tire centre spacing and single-tire width records against physics bounds',()=>{
+ const physics=require('../vehicle-physics.js');
+ for(const parameter of ['trailerAxle1TireCenterSpacing','trailerAxle2TireCenterSpacing','trailerAxle3TireCenterSpacing','tireWidth']){
+  const registryBounds=provenance.PARAMETER_LIMITS[parameter];
+  const physicsBounds=physics.VEHICLE_PARAMETER_LIMITS[parameter];
+  assert.ok(physicsBounds,parameter+' must exist in the vehicle physics schema');
+  assert.ok(registryBounds.min>=physicsBounds.min,parameter+' registry minimum must stay inside physics bounds');
+  assert.ok(registryBounds.max<=physicsBounds.max,parameter+' registry maximum must stay inside physics bounds');
+  assert.equal(provenance.validateMeasurementRecord(record(parameter)).valid,true,parameter);
+ }
+});
+
 test('rejects uncertainty intervals that cross declared parameter limits',()=>{
  const limits=provenance.PARAMETER_LIMITS.wheelbase;
  const below=provenance.validateMeasurementRecord(record('wheelbase',{value:limits.min+0.01,uncertainty:0.02}));
