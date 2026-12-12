@@ -38,7 +38,7 @@ test('valid descriptor permits diagnostics but never unlocks physics or planner'
  assert.equal(result.plannerEligible,false);
 });
 
-test('tire-centres profile is explicitly marked unsupported by current provenance schema',()=>{
+test('tire-centres profile is explicitly blocked before provenance adaptation',()=>{
  const profile=validProfile();
  profile.wheelRepresentations.trailerAxles[1]='tire-centres';
  const result=bridge.adaptProfileMeasurementRecords(profile,[]);
@@ -46,8 +46,10 @@ test('tire-centres profile is explicitly marked unsupported by current provenanc
  assert.equal(result.profileCompatibility.valid,false);
  assert.deepEqual(result.profileCompatibility.unsupportedWheelRepresentations,['trailerAxle2:tire-centres']);
  assert.match(result.profileCompatibility.reason,/межцентровое расстояние/);
+ assert.equal(result.measurementAdaptation,null);
  assert.equal(result.physicsParameters,null);
  assert.equal(result.plannerEligible,false);
+ assert.match(result.reason,/Адаптация измерений не запускалась/);
 });
 
 test('profile bridge preserves adapter diagnostics for incomplete records',()=>{
