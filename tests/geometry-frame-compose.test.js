@@ -24,3 +24,11 @@ test('propagates interval and angular uncertainty conservatively',()=>{
  assert.ok(r.translationBounds.y>=0.04+0.1);
  assert.equal(r.transform.yawUncertaintyRad,0.03);
 });
+test('caps accumulated angular uncertainty at the transform contract maximum',()=>{
+ const a={...ab,yawUncertaintyRad:2.1};
+ const b={...bc,yawUncertaintyRad:2.0};
+ const r=composeTransforms(a,{x:0.01,y:0.01},b,{x:0.01,y:0.01});
+ assert.equal(r.transform.yawUncertaintyRad,Math.PI);
+ const validator=require('../geometry-frame-transform.js');
+ assert.equal(validator.validateTransform(r.transform).valid,true);
+});
