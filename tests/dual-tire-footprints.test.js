@@ -134,3 +134,15 @@ test('swept displacement bounds use the derived outer width of explicit tire pai
  assert.ok(paired.trailer>single.trailer);
  assert.ok(physics.trailerAxleTireGroupWidths(pairParams).every(width=>Math.abs(width-0.68)<1e-12));
 });
+
+test('visual single-tire fallback never satisfies measured tire-width calibration',()=>{
+ const displayOnly={...base};
+ delete displayOnly.tireWidth;
+ const displayWidths=physics.trailerAxleTireGroupWidths(displayOnly);
+ assert.deepEqual(displayWidths,[0.44,0.44,0.44]);
+ const calibration=physics.vehicleGeometryCalibrationStatus(displayOnly);
+ assert.ok(calibration.missingBounds.some(item=>item.parameter==='tireWidth'));
+ assert.ok(calibration.missingBounds.some(item=>item.parameter==='tireWidth'&&item.uncertainty==='tireWidthUncertainty'));
+ assert.equal(calibration.measurementProvenanceVerified,false);
+});
+
