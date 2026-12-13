@@ -9,6 +9,7 @@ const REGISTRY_TO_PHYSICS=Object.freeze({
  wheelbase:'wheelbase',
  hitchOffset:'hitchOffset',
  kingpinAxles:'kingpinAxles',
+ trailerKingpinToFront:'trailerKingpinToFront',
  trailerLength:'trailerLength',
  trailerWidth:'trailerWidth',
  trailerAxleSpacing12:'trailerAxleSpacing12',
@@ -32,10 +33,9 @@ const REGISTRY_TO_PHYSICS=Object.freeze({
 });
 
 // These clearance inputs have no unambiguous, complete record in the current
-// 19-key registry. Keep this list aligned with vehicleGeometryCalibrationStatus
+// 20-key registry. Keep this list aligned with vehicleGeometryCalibrationStatus
 // and obstacleClearanceGeometryStatus; do not fill it from visual defaults.
 const UNSUPPORTED_CLEARANCE_INPUTS=Object.freeze([
- 'trailerKingpinToFront',
  'tractorSteeringTrack','tractorFrontTrack','tractorRearTrack',
  'tireLength','cabOffset',
  'tractorFrontOverhang','tractorRearOverhang','tractorBodyWidth',
