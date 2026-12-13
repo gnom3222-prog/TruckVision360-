@@ -110,9 +110,9 @@ test('unknown trailer wheel representation blocks before provenance adaptation',
  const profile=validProfile();
  profile.wheelRepresentations.trailerAxles=['group-width','tyre-centres','group-width'];
  const result=bridge.adaptProfileMeasurementRecords(profile,[]);
- assert.equal(result.descriptor.valid,true);
+ assert.equal(result.descriptor.valid,false);
+ assert.ok(result.descriptor.errors.some(message=>message.includes('Неизвестное представление колёсной группы оси 2')));
  assert.equal(result.profileCompatibility.valid,false);
- assert.ok(result.profileCompatibility.unsupportedWheelRepresentations.includes('trailerAxle2:unsupported-representation'));
  assert.equal(result.measurementAdaptation,null);
  assert.equal(result.physicsParameters,null);
  assert.equal(result.provenanceVerified,false);
