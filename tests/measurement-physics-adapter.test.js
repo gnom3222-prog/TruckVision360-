@@ -81,3 +81,15 @@ test('footprint uncertainty remains an explicit blocker under the physics schema
  assert.ok(result.blockers.includes('footprintUncertainty'));
  assert.equal(result.physicsParameters,null);
 });
+
+test('an unmapped active physics requirement is diagnosed and remains fail-closed',()=>{
+ const required=[...provenance.REQUIRED_GEOMETRY_PARAMETERS,'unmappedClearanceInput'];
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(record);
+ const result=adapter.adaptMeasurementRecords(records,{requiredParameters:required});
+ assert.equal(result.structurallyEligible,false);
+ assert.ok(result.mappingErrors.some(message=>message.includes('без утверждённого соответствия')));
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.status,'blocked');
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+});
