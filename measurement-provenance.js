@@ -6,7 +6,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const REQUIRED_GEOMETRY_PARAMETERS=Object.freeze([
-  'wheelbase','hitchOffset','kingpinAxles','trailerLength','trailerWidth',
+  'wheelbase','hitchOffset','kingpinAxles','trailerKingpinToFront','trailerLength','trailerWidth',
   'trailerAxleSpacing12','trailerAxleSpacing23',
   'trailerAxle1Track','trailerAxle2Track','trailerAxle3Track',
   'trailerAxle1TireGroupWidth','trailerAxle2TireGroupWidth','trailerAxle3TireGroupWidth',
@@ -15,6 +15,7 @@
  const text=value=>typeof value==='string'&&value.trim().length>0;
  const PARAMETER_LIMITS=Object.freeze({
   wheelbase:{min:1,max:15},hitchOffset:{min:0,max:5},kingpinAxles:{min:0.5,max:30},
+  trailerKingpinToFront:{min:0.2,max:5},
   trailerLength:{min:4,max:30},trailerWidth:{min:1.5,max:5},
   trailerAxleSpacing12:{min:0.3,max:5},trailerAxleSpacing23:{min:0.3,max:5},
   trailerAxle1Track:{min:1,max:4.5},trailerAxle2Track:{min:1,max:4.5},trailerAxle3Track:{min:1,max:4.5},
@@ -68,6 +69,22 @@
   if(isoDate(record.measuredAt)&&isoDate(record.reviewedAt)&&Date.parse(record.reviewedAt)<Date.parse(record.measuredAt))errors.push('reviewedAt: проверка не может предшествовать измерению.');
   return {valid:errors.length===0,errors};
  }
+ function requiredGeometryParametersForProfile(wheelRepresentations){
+  if(!wheelRepresentations||typeof wheelRepresentations!=='object'||Array.isArray(wheelRepresentations)||
+     !Array.isArray(wheelRepresentations.trailerAxles)||wheelRepresentations.trailerAxles.length!==3){
+   return {valid:false,requiredParameters:[],errors:['Для каждой из трёх осей требуется явное представление колёсной группы.']};
+  }
+  const required=REQUIRED_GEOMETRY_PARAMETERS.filter(name=>!/^trailerAxle[123]TireGroupWidth$/.test(name));
+  const errors=[];
+  wheelRepresentations.trailerAxles.forEach((mode,index)=>{
+   const axle=index+1;
+   if(mode==='group-width') required.push('trailerAxle'+axle+'TireGroupWidth');
+   else if(mode==='tire-centres') required.push('trailerAxle'+axle+'TireCenterSpacing');
+   else errors.push('Неизвестное представление колёсной группы оси '+axle+'.');
+  });
+  if(wheelRepresentations.trailerAxles.includes('tire-centres')) required.push('tireWidth');
+  return {valid:errors.length===0,requiredParameters:errors.length?[]:Object.freeze(required),errors:Object.freeze(errors)};
+ }
  function evaluateVehicleGeometryProvenance(records,requiredParameters=REQUIRED_GEOMETRY_PARAMETERS){
   if(!Array.isArray(records)||!Array.isArray(requiredParameters)||requiredParameters.length===0||requiredParameters.some(parameter=>!text(parameter)||!Object.prototype.hasOwnProperty.call(PARAMETER_LIMITS,parameter))||new Set(requiredParameters).size!==requiredParameters.length){
    return {verified:false,missing:[],invalid:[],duplicate:[],frameMismatches:[],reason:'Нужны список записей и непустой перечень уникальных имён критических параметров.'};
@@ -104,5 +121,5 @@
       ?'Структурная проверка пройдена; подлинность доказательств и независимая инженерная проверка не подтверждены этим модулем.'
       :'Проверка не пройдена: отсутствуют, дублируются или некорректны критические измерения.')};
  }
- return Object.freeze({REQUIRED_GEOMETRY_PARAMETERS,PARAMETER_LIMITS,validateMeasurementRecord,evaluateVehicleGeometryProvenance});
+ return Object.freeze({REQUIRED_GEOMETRY_PARAMETERS,PARAMETER_LIMITS,validateMeasurementRecord,evaluateVehicleGeometryProvenance,requiredGeometryParametersForProfile});
 });

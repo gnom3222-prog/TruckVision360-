@@ -23,6 +23,8 @@ test('adapter maps only explicitly equivalent fields and preserves uncertainty',
  assert.equal(result.mappedCandidate.wheelbase,8);
  assert.equal(result.mappedCandidate.wheelbaseUncertainty,0.01);
  assert.equal(result.mappedCandidate.kingpinAxles,15.25);
+ assert.equal(result.mappedCandidate.trailerKingpinToFront,2.6);
+ assert.equal(result.mappedCandidate.trailerKingpinToFrontUncertainty,0.01);
  assert.equal(result.mappedCandidate.kingpinAxlesUncertainty,0.01);
  assert.equal(result.mappedCandidate.trailerAxle3TrackUncertainty,0.01);
  assert.equal(result.physicsParameters,null);
@@ -33,7 +35,7 @@ test('structurally complete registry cannot unlock clearance with uncovered phys
  const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(record);
  const result=adapter.adaptMeasurementRecords(records);
  assert.equal(result.structurallyEligible,true);
- assert.ok(result.blockers.includes('trailerKingpinToFront'));
+ assert.ok(!result.blockers.includes('trailerKingpinToFront'));
  assert.ok(result.blockers.includes('tractorFrontTrack'));
  assert.ok(result.blockers.includes('tireLength'));
  assert.ok(result.blockers.includes('tractorRearTireCenterSpacing'));
@@ -69,8 +71,9 @@ test('adapter reports live clearance requirements from vehicle-physics.js',()=>{
 test('kingpin axle-group distance maps only to its identically named physics input',()=>{
  const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(record);
  const result=adapter.adaptMeasurementRecords(records);
- assert.equal(Object.hasOwn(result.mappedCandidate,'trailerKingpinToFront'),false);
+ assert.equal(result.mappedCandidate.trailerKingpinToFront,2.6);
  assert.equal(result.mappedCandidate.kingpinAxles,15.25);
+ assert.notEqual(result.mappedCandidate.trailerKingpinToFront,result.mappedCandidate.kingpinAxles);
  assert.equal(result.mappingErrors.some(message=>message.includes('kingpinAxles')),false);
 });
 
