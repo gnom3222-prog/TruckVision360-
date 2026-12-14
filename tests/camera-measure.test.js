@@ -532,3 +532,27 @@ test('ScreenOrientation change event invalidates calibration without using legac
  assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/i);
  assert.equal(app.registrationCalls,0);
 });
+
+
+test('a pending permission request is cancelled when the page becomes hidden',async()=>{
+ let resolvePermission;
+ const app=makeHarness({getUserMedia:()=>new Promise(resolve=>{resolvePermission=resolve;})});
+ const pending=app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,1);
+ app.setVisibility('hidden');
+ const lateStream=(()=>{
+  let track;
+  const listeners={};
+  track={kind:'video',label:'Back Camera',readyState:'live',muted:false,
+   getSettings(){return {facingMode:'environment',width:640,height:480};},
+   addEventListener(type,fn){(listeners[type]||(listeners[type]=[])).push(fn);},
+   stop(){if(this.readyState==='ended')return;app.tracks.push(this);this.readyState='ended';for(const fn of listeners.ended||[])fn();}};
+  return {getTracks(){return [track];},getVideoTracks(){return [track];}};
+ })();
+ resolvePermission(lateStream);
+ await pending;
+ assert.equal(app.video.srcObject,null);
+ assert.equal(app.video.paused,true);
+ assert.equal(lateStream.getTracks()[0].readyState,'ended');
+ assert.match(app.elements.cameraStatus.textContent,/перешла в фон/);
+});
