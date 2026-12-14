@@ -120,7 +120,8 @@ test('registry required dimensions stay aligned with vehicle physics parameter b
   assert.ok(registryBounds.max<=physicsBounds.max,parameter+' registry maximum must stay inside physics bounds');
  }
  assert.notEqual('kingpinAxles','trailerKingpinToFront');
- assert.equal(provenance.REQUIRED_GEOMETRY_PARAMETERS.includes('trailerKingpinToFront'),false);
+ assert.equal(provenance.REQUIRED_GEOMETRY_PARAMETERS.includes('trailerKingpinToFront'),true);
+ assert.equal(provenance.validateMeasurementRecord(record('trailerKingpinToFront')).valid,true);
 });
 
 test('validates independent dual-tire centre spacing and single-tire width records against physics bounds',()=>{
