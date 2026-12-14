@@ -6,7 +6,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const REQUIRED_GEOMETRY_PARAMETERS=Object.freeze([
-  'wheelbase','hitchOffset','kingpinAxles','trailerLength','trailerWidth',
+  'wheelbase','hitchOffset','kingpinAxles','trailerKingpinToFront','trailerLength','trailerWidth',
   'trailerAxleSpacing12','trailerAxleSpacing23',
   'trailerAxle1Track','trailerAxle2Track','trailerAxle3Track',
   'trailerAxle1TireGroupWidth','trailerAxle2TireGroupWidth','trailerAxle3TireGroupWidth',
@@ -15,6 +15,7 @@
  const text=value=>typeof value==='string'&&value.trim().length>0;
  const PARAMETER_LIMITS=Object.freeze({
   wheelbase:{min:1,max:15},hitchOffset:{min:0,max:5},kingpinAxles:{min:0.5,max:30},
+  trailerKingpinToFront:{min:0.2,max:5},
   trailerLength:{min:4,max:30},trailerWidth:{min:1.5,max:5},
   trailerAxleSpacing12:{min:0.3,max:5},trailerAxleSpacing23:{min:0.3,max:5},
   trailerAxle1Track:{min:1,max:4.5},trailerAxle2Track:{min:1,max:4.5},trailerAxle3Track:{min:1,max:4.5},
