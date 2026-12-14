@@ -100,9 +100,10 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
   profileCompatibility.reason+' Адаптация измерений не запускалась; планировщик остаётся заблокированным.'
  );
  const coordinateFrameCompatibility=inspectProfileCoordinateFrames(profile,records);
+ const compatibleProfile=Object.freeze({...profileCompatibility,coordinateFrameCompatibility});
  if(!coordinateFrameCompatibility.valid) return blockedResult(
   descriptor,
-  Object.freeze({...profileCompatibility,coordinateFrameCompatibility}),
+  compatibleProfile,
   null,
   coordinateFrameCompatibility.reason+' Адаптация измерений не запускалась; планировщик остаётся заблокированным.'
  );
@@ -110,7 +111,7 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
  const adaptation=adapterApi.adaptMeasurementRecords(records,{...options,requiredParameters});
  return blockedResult(
   descriptor,
-  profileCompatibility,
+  compatibleProfile,
   adaptation,
   'Описание профиля проверено, но происхождение измерений и полнота активной геометрии не подтверждены; планировщик остаётся заблокированным.'
  );
