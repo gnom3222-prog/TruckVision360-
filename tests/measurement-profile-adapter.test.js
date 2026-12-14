@@ -30,6 +30,9 @@ test('valid descriptor permits diagnostics but never unlocks physics or planner'
  const result=bridge.adaptProfileMeasurementRecords(validProfile(),[]);
  assert.equal(result.descriptor.valid,true);
  assert.equal(result.profileCompatibility.valid,true);
+ assert.equal(result.profileCompatibility.coordinateFrameCompatibility.valid,true);
+ assert.equal(result.profileCompatibility.coordinateFrameCompatibility.expectedCoordinateFrame,'vehicle-longitudinal-centreline-v1');
+ assert.deepEqual(result.profileCompatibility.coordinateFrameCompatibility.mismatches,[]);
  assert.equal(result.measurementAdaptation.status,'blocked');
  assert.equal(result.measurementAdaptation.provenanceVerified,false);
  assert.equal(result.physicsParameters,null);
