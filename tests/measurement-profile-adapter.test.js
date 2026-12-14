@@ -119,3 +119,18 @@ test('unknown trailer wheel representation is rejected by descriptor before prov
  assert.equal(result.safetyApproval,false);
  assert.equal(result.plannerEligible,false);
 });
+
+test('adapter delegates per-axle requirements to the provenance profile helper',()=>{
+ const provenance=require('../measurement-provenance.js');
+ for(const trailerAxles of [
+  ['group-width','group-width','group-width'],
+  ['group-width','tire-centres','tire-centres'],
+  ['tire-centres','group-width','tire-centres']
+ ]) {
+  const profile=validProfile();
+  profile.wheelRepresentations.trailerAxles=trailerAxles;
+  const expected=provenance.requiredGeometryParametersForProfile({trailerAxles});
+  assert.equal(expected.valid,true);
+  assert.deepEqual(bridge.requiredProvenanceParameters(profile),[...expected.requiredParameters]);
+ }
+});
