@@ -177,3 +177,24 @@ test('rejects timezone offsets beyond the ISO 8601 maximum',()=>{
 test('accepts the maximum ISO 8601 timezone offset',()=>{
  assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{measuredAt:'2026-12-01T10:00:00+14:00'})).valid,true);
 });
+
+test('builds conditional required tire measurements for each trailer axle profile',()=>{
+ const group=provenance.requiredGeometryParametersForProfile({trailerAxles:['group-width','group-width','group-width']});
+ assert.equal(group.valid,true);
+ for(const name of ['trailerAxle1TireGroupWidth','trailerAxle2TireGroupWidth','trailerAxle3TireGroupWidth']) assert.ok(group.requiredParameters.includes(name));
+ assert.ok(!group.requiredParameters.includes('tireWidth'));
+ const mixed=provenance.requiredGeometryParametersForProfile({trailerAxles:['group-width','tire-centres','tire-centres']});
+ assert.equal(mixed.valid,true);
+ assert.ok(mixed.requiredParameters.includes('trailerAxle1TireGroupWidth'));
+ assert.ok(!mixed.requiredParameters.includes('trailerAxle2TireGroupWidth'));
+ assert.ok(mixed.requiredParameters.includes('trailerAxle2TireCenterSpacing'));
+ assert.ok(mixed.requiredParameters.includes('trailerAxle3TireCenterSpacing'));
+ assert.ok(mixed.requiredParameters.includes('tireWidth'));
+});
+test('rejects missing or unknown per-axle wheel representation profiles',()=>{
+ for(const profile of [null,{}, {trailerAxles:['group-width','unknown','tire-centres']},{trailerAxles:['group-width','tire-centres']}]) {
+  const result=provenance.requiredGeometryParametersForProfile(profile);
+  assert.equal(result.valid,false);
+  assert.deepEqual(result.requiredParameters,[]);
+ }
+});
