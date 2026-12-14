@@ -47,6 +47,26 @@ function inspectProfileCompatibility(profile) {
  });
 }
 
+function inspectProfileCoordinateFrames(profile, records) {
+ const expected=profile&&typeof profile.coordinateFrame==='string'?profile.coordinateFrame.trim():'';
+ const mismatches=[];
+ if(!expected) return Object.freeze({valid:false,expectedCoordinateFrame:null,mismatches:Object.freeze([]),reason:'В профиле не задана система координат.'});
+ if(!Array.isArray(records)) return Object.freeze({valid:false,expectedCoordinateFrame:expected,mismatches:Object.freeze([]),reason:'Записи измерений должны быть массивом.'});
+ records.forEach((record,index)=>{
+  if(!record||typeof record!=='object') return;
+  const actual=typeof record.coordinateFrame==='string'?record.coordinateFrame.trim():'';
+  if(actual!==expected) mismatches.push(Object.freeze({
+   index,parameter:typeof record.parameter==='string'?record.parameter:null,
+   actualCoordinateFrame:actual||null,expectedCoordinateFrame:expected
+  }));
+ });
+ return Object.freeze({
+  valid:mismatches.length===0,expectedCoordinateFrame:expected,
+  mismatches:Object.freeze(mismatches),
+  reason:mismatches.length?'Система координат одной или нескольких записей не совпадает с системой координат профиля.':'Системы координат записей совпадают с профилем.'
+ });
+}
+
 function blockedResult(descriptor,profileCompatibility,measurementAdaptation,reason) {
  return Object.freeze({
   schemaVersion:'truckvision-profile-measurement-bridge-v1',
@@ -78,6 +98,13 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
   profileCompatibility,
   null,
   profileCompatibility.reason+' Адаптация измерений не запускалась; планировщик остаётся заблокированным.'
+ );
+ const coordinateFrameCompatibility=inspectProfileCoordinateFrames(profile,records);
+ if(!coordinateFrameCompatibility.valid) return blockedResult(
+  descriptor,
+  Object.freeze({...profileCompatibility,coordinateFrameCompatibility}),
+  null,
+  coordinateFrameCompatibility.reason+' Адаптация измерений не запускалась; планировщик остаётся заблокированным.'
  );
  const requiredParameters=requiredProvenanceParameters(profile);
  const adaptation=adapterApi.adaptMeasurementRecords(records,{...options,requiredParameters});

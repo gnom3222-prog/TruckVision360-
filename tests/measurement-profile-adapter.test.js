@@ -119,3 +119,26 @@ test('unknown trailer wheel representation is rejected by descriptor before prov
  assert.equal(result.safetyApproval,false);
  assert.equal(result.plannerEligible,false);
 });
+
+test('profile bridge blocks records whose coordinate frame differs from the selected profile',()=>{
+ const profile=validProfile();
+ const records=[{
+  parameter:'wheelbase',value:6,unit:'m',uncertainty:0.01,
+  method:'independent dimensional survey',source:'survey record',
+  evidenceRef:'evidence://wheelbase',
+  coordinateFrame:'trailer-longitudinal-centreline-v1',
+  measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+  measuredBy:'operator-a',reviewedBy:'reviewer-b',
+  reviewedAt:'2026-12-01T11:00:00Z'
+ }];
+ const result=bridge.adaptProfileMeasurementRecords(profile,records);
+ assert.equal(result.status,'blocked');
+ assert.equal(result.measurementAdaptation,null);
+ assert.equal(result.profileCompatibility.coordinateFrameCompatibility.valid,false);
+ assert.equal(result.profileCompatibility.coordinateFrameCompatibility.mismatches.length,1);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+ assert.equal(result.plannerEligible,false);
+ assert.match(result.reason,/система координат/i);
+});
