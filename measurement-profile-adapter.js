@@ -53,7 +53,13 @@ function inspectProfileCoordinateFrames(profile, records) {
  if(!expected) return Object.freeze({valid:false,expectedCoordinateFrame:null,mismatches:Object.freeze([]),reason:'В профиле не задана система координат.'});
  if(!Array.isArray(records)) return Object.freeze({valid:false,expectedCoordinateFrame:expected,mismatches:Object.freeze([]),reason:'Записи измерений должны быть массивом.'});
  records.forEach((record,index)=>{
-  if(!record||typeof record!=='object') return;
+  if(!record||typeof record!=='object'||Array.isArray(record)) {
+   mismatches.push(Object.freeze({
+    index,parameter:null,actualCoordinateFrame:null,expectedCoordinateFrame:expected,
+    reason:'Некорректная запись измерения не содержит проверяемую систему координат.'
+   }));
+   return;
+  }
   const actual=typeof record.coordinateFrame==='string'?record.coordinateFrame.trim():'';
   if(actual!==expected) mismatches.push(Object.freeze({
    index,parameter:typeof record.parameter==='string'?record.parameter:null,
