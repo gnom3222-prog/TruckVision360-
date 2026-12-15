@@ -220,3 +220,29 @@ test('profile bridge rejects blank coordinate-frame metadata before adaptation',
  assert.equal(result.safetyApproval,false);
  assert.equal(result.plannerEligible,false);
 });
+
+
+test('profile bridge rejects non-string coordinate-frame metadata before adaptation',()=>{
+ for(const coordinateFrame of [null,42,{},['vehicle-longitudinal-centreline-v1']]){
+  const records=[{
+   parameter:'wheelbase',value:6,unit:'m',uncertainty:0.01,
+   method:'independent dimensional survey',source:'survey record',
+   evidenceRef:'evidence://wheelbase',
+   coordinateFrame,
+   measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+   measuredBy:'operator-a',reviewedBy:'reviewer-b',
+   reviewedAt:'2026-12-01T11:00:00Z'
+  }];
+  const result=bridge.adaptProfileMeasurementRecords(validProfile(),records);
+  const compatibility=result.profileCompatibility.coordinateFrameCompatibility;
+  assert.equal(result.status,'blocked');
+  assert.equal(compatibility.valid,false);
+  assert.equal(compatibility.mismatches.length,1);
+  assert.equal(compatibility.mismatches[0].actualCoordinateFrame,null);
+  assert.equal(result.measurementAdaptation,null);
+  assert.equal(result.physicsParameters,null);
+  assert.equal(result.provenanceVerified,false);
+  assert.equal(result.safetyApproval,false);
+  assert.equal(result.plannerEligible,false);
+ }
+});
