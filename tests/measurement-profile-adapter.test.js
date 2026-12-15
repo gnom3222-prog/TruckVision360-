@@ -246,3 +246,20 @@ test('profile bridge rejects non-string coordinate-frame metadata before adaptat
   assert.equal(result.plannerEligible,false);
  }
 });
+
+
+test('profile bridge rejects sparse measurement record arrays before adaptation',()=>{
+ const records=new Array(1);
+ const result=bridge.adaptProfileMeasurementRecords(validProfile(),records);
+ const compatibility=result.profileCompatibility.coordinateFrameCompatibility;
+ assert.equal(result.status,'blocked');
+ assert.equal(compatibility.valid,false);
+ assert.equal(compatibility.mismatches.length,1);
+ assert.equal(compatibility.mismatches[0].index,0);
+ assert.equal(compatibility.mismatches[0].actualCoordinateFrame,null);
+ assert.equal(result.measurementAdaptation,null);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+ assert.equal(result.plannerEligible,false);
+});
