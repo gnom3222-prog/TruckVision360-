@@ -177,3 +177,27 @@ test('rejects timezone offsets beyond the ISO 8601 maximum',()=>{
 test('accepts the maximum ISO 8601 timezone offset',()=>{
  assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{measuredAt:'2026-12-01T10:00:00+14:00'})).valid,true);
 });
+
+
+test('rejects malformed, sparse and unknown extra records in an otherwise complete geometry set',()=>{
+ const complete=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(name=>record(name,{evidenceRef:'evidence://measurement/'+name}));
+ const unknown=provenance.evaluateVehicleGeometryProvenance([...complete,record('unlistedDimension')]);
+ assert.equal(unknown.eligibleForIndependentReview,false);
+ assert.equal(unknown.recordErrors.length,1);
+ assert.equal(unknown.recordErrors[0].index,complete.length);
+ assert.ok(unknown.recordErrors[0].errors.some(error=>error.startsWith('parameter: неизвестный')));
+
+ const malformed=provenance.evaluateVehicleGeometryProvenance([...complete,{value:1,unit:'m'}]);
+ assert.equal(malformed.eligibleForIndependentReview,false);
+ assert.equal(malformed.recordErrors.length,1);
+ assert.equal(malformed.recordErrors[0].index,complete.length);
+ assert.ok(malformed.recordErrors[0].errors.some(error=>error.startsWith('parameter:')));
+
+ const sparse=complete.slice();
+ sparse.push();
+ sparse.length+=1;
+ const sparseResult=provenance.evaluateVehicleGeometryProvenance(sparse);
+ assert.equal(sparseResult.eligibleForIndependentReview,false);
+ assert.equal(sparseResult.recordErrors.length,1);
+ assert.equal(sparseResult.recordErrors[0].index,complete.length);
+});
