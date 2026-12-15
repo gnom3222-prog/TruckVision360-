@@ -119,3 +119,35 @@ test('unknown trailer wheel representation is rejected by descriptor before prov
  assert.equal(result.safetyApproval,false);
  assert.equal(result.plannerEligible,false);
 });
+
+
+test('bridge exposes structural provenance assessment without certifying or unlocking the planner',()=>{
+ const provenance=require('../measurement-provenance.js');
+ const profile=validProfile();
+ const records=bridge.requiredProvenanceParameters(profile).map(parameter=>{
+  const limits=provenance.PARAMETER_LIMITS[parameter];
+  return {
+   parameter,value:(limits.min+limits.max)/2,unit:'m',uncertainty:0.01,
+   method:'independent dimensional survey',source:'survey record',
+   evidenceRef:'evidence://'+parameter,
+   coordinateFrame:profile.coordinateFrame,
+   measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+   measuredBy:'operator-a',reviewedBy:'reviewer-b',
+   reviewedAt:'2026-12-01T11:00:00Z'
+  };
+ });
+ const result=bridge.adaptProfileMeasurementRecords(profile,records);
+ assert.equal(result.geometryProvenanceAssessment.eligibleForIndependentReview,true);
+ assert.equal(result.geometryProvenanceAssessment.verified,false);
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+ assert.equal(result.plannerEligible,false);
+ assert.equal(result.physicsParameters,null);
+
+ const withUnknown=[...records,{...records[0],parameter:'unlistedDimension'}];
+ const rejected=bridge.adaptProfileMeasurementRecords(profile,withUnknown);
+ assert.equal(rejected.geometryProvenanceAssessment.eligibleForIndependentReview,false);
+ assert.equal(rejected.geometryProvenanceAssessment.recordErrors.length,1);
+ assert.equal(rejected.plannerEligible,false);
+ assert.equal(rejected.physicsParameters,null);
+});
