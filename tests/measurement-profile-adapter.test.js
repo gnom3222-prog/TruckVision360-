@@ -162,3 +162,19 @@ test('profile bridge blocks records whose coordinate frame differs from the sele
  assert.equal(result.plannerEligible,false);
  assert.match(result.reason,/система координат/i);
 });
+
+
+test('profile bridge rejects non-array measurement records before adaptation',()=>{
+ const result=bridge.adaptProfileMeasurementRecords(validProfile(),{parameter:'wheelbase'});
+ const compatibility=result.profileCompatibility.coordinateFrameCompatibility;
+ assert.equal(result.status,'blocked');
+ assert.equal(compatibility.valid,false);
+ assert.equal(compatibility.expectedCoordinateFrame,'vehicle-longitudinal-centreline-v1');
+ assert.deepEqual(compatibility.mismatches,[]);
+ assert.equal(result.measurementAdaptation,null);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+ assert.equal(result.plannerEligible,false);
+ assert.match(result.reason,/массив/i);
+});
