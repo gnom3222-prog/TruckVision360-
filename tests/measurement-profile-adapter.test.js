@@ -123,6 +123,23 @@ test('unknown trailer wheel representation is rejected by descriptor before prov
  assert.equal(result.plannerEligible,false);
 });
 
+
+test('profile bridge rejects malformed records before coordinate-frame adaptation',()=>{
+ const profile=validProfile();
+ const result=bridge.adaptProfileMeasurementRecords(profile,[null,42]);
+ const compatibility=result.profileCompatibility.coordinateFrameCompatibility;
+ assert.equal(result.status,'blocked');
+ assert.equal(compatibility.valid,false);
+ assert.equal(compatibility.mismatches.length,2);
+ assert.deepEqual(compatibility.mismatches.map(item=>item.index),[0,1]);
+ assert.ok(compatibility.mismatches.every(item=>item.actualCoordinateFrame===null));
+ assert.equal(result.measurementAdaptation,null);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+ assert.equal(result.plannerEligible,false);
+});
+
 test('profile bridge blocks records whose coordinate frame differs from the selected profile',()=>{
  const profile=validProfile();
  const records=[{
