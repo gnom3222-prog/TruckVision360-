@@ -4,6 +4,7 @@
 // A valid profile is metadata only: this bridge never unlocks the planner.
 const profileApi=require('./measurement-clearance-profile.js');
 const adapterApi=require('./measurement-physics-adapter.js');
+const provenanceApi=require('./measurement-provenance.js');
 
 function requiredProvenanceParameters(profile) {
  const required=[...require('./measurement-provenance.js').REQUIRED_GEOMETRY_PARAMETERS];
@@ -47,13 +48,14 @@ function inspectProfileCompatibility(profile) {
  });
 }
 
-function blockedResult(descriptor,profileCompatibility,measurementAdaptation,reason) {
+function blockedResult(descriptor,profileCompatibility,measurementAdaptation,reason,geometryProvenanceAssessment=null) {
  return Object.freeze({
   schemaVersion:'truckvision-profile-measurement-bridge-v1',
   status:'blocked',
   descriptor,
   profileCompatibility,
   measurementAdaptation,
+  geometryProvenanceAssessment,
   physicsParameters:null,
   provenanceVerified:false,
   safetyApproval:false,
@@ -80,12 +82,14 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
   profileCompatibility.reason+' Адаптация измерений не запускалась; планировщик остаётся заблокированным.'
  );
  const requiredParameters=requiredProvenanceParameters(profile);
+ const geometryProvenanceAssessment=provenanceApi.evaluateVehicleGeometryProvenance(records,requiredParameters);
  const adaptation=adapterApi.adaptMeasurementRecords(records,{...options,requiredParameters});
  return blockedResult(
   descriptor,
   profileCompatibility,
   adaptation,
-  'Описание профиля проверено, но происхождение измерений и полнота активной геометрии не подтверждены; планировщик остаётся заблокированным.'
+  'Структурная оценка реестра: '+geometryProvenanceAssessment.reason+' Происхождение измерений и безопасность не сертифицированы; планировщик остаётся заблокированным.',
+  geometryProvenanceAssessment
  );
 }
 
