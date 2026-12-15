@@ -59,7 +59,7 @@ function inspectProfileCoordinateFrames(profile, records) {
     index,parameter:null,actualCoordinateFrame:null,expectedCoordinateFrame:expected,
     reason:'Некорректная запись измерения не содержит проверяемую систему координат.'
    }));
-   return;
+   continue;
   }
   const actual=typeof record.coordinateFrame==='string'?record.coordinateFrame.trim():'';
   if(actual!==expected) mismatches.push(Object.freeze({
