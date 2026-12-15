@@ -169,6 +169,8 @@ test('profile bridge rejects non-array measurement records before adaptation',()
  const compatibility=result.profileCompatibility.coordinateFrameCompatibility;
  assert.equal(result.status,'blocked');
  assert.equal(compatibility.valid,false);
+ assert.equal(result.profileCompatibility.valid,false);
+ assert.match(compatibility.reason,/массив/i);
  assert.equal(compatibility.expectedCoordinateFrame,'vehicle-longitudinal-centreline-v1');
  assert.deepEqual(compatibility.mismatches,[]);
  assert.equal(result.measurementAdaptation,null);
