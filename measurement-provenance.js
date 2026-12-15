@@ -72,9 +72,18 @@
   if(!Array.isArray(records)||!Array.isArray(requiredParameters)||requiredParameters.length===0||requiredParameters.some(parameter=>!text(parameter)||!Object.prototype.hasOwnProperty.call(PARAMETER_LIMITS,parameter))||new Set(requiredParameters).size!==requiredParameters.length){
    return {verified:false,missing:[],invalid:[],duplicate:[],frameMismatches:[],reason:'Нужны список записей и непустой перечень уникальных имён критических параметров.'};
   }
-  const byParameter=new Map(),duplicate=[];
-  for(const record of records){
-   if(!record||!text(record.parameter))continue;
+  const byParameter=new Map(),duplicate=[],recordErrors=[];
+  for(let index=0;index<records.length;index++){
+   const record=records[index];
+   if(!record||typeof record!=='object'||Array.isArray(record)){
+    recordErrors.push({index,parameter:null,errors:['Запись измерения должна быть объектом.']});
+    continue;
+   }
+   if(!text(record.parameter)||!Object.prototype.hasOwnProperty.call(PARAMETER_LIMITS,record.parameter)){
+    const validation=validateMeasurementRecord(record);
+    recordErrors.push({index,parameter:text(record.parameter)?record.parameter:null,errors:validation.errors});
+   }
+   if(!text(record.parameter))continue;
    const list=byParameter.get(record.parameter)||[];
    list.push(record);byParameter.set(record.parameter,list);
   }
@@ -91,18 +100,20 @@
   const frameMismatches=distinctFrames.size>1
    ?[...acceptedFrames].filter(([,frame])=>frame!==[...distinctFrames][0]).map(([parameter,coordinateFrame])=>({parameter,coordinateFrame,expectedCoordinateFrame:[...distinctFrames][0]}))
    :[];
-  const eligibleForIndependentReview=missing.length===0&&invalid.length===0&&duplicate.length===0&&frameMismatches.length===0;
+  const eligibleForIndependentReview=missing.length===0&&invalid.length===0&&duplicate.length===0&&recordErrors.length===0&&frameMismatches.length===0;
   // Client-side metadata cannot authenticate evidence, reviewer identity, or instrument calibration.
   // Therefore this module may establish structural eligibility only; it must never certify provenance.
   return {verified:false,safetyApproval:false,eligibleForIndependentReview,
    requiredCount:requiredParameters.length,
    acceptedCount:requiredParameters.length-missing.length-invalid.length-duplicate.length,
-   missing,invalid,duplicate,frameMismatches,
-   reason:frameMismatches.length
+   missing,invalid,duplicate,recordErrors,frameMismatches,
+   reason:recordErrors.length
+    ?'Проверка не пройдена: набор содержит разреженные, некорректные или неизвестные записи измерений.'
+    :(frameMismatches.length
     ?'Проверка не пройдена: критические измерения заданы в разных системах координат.'
     :(eligibleForIndependentReview
       ?'Структурная проверка пройдена; подлинность доказательств и независимая инженерная проверка не подтверждены этим модулем.'
-      :'Проверка не пройдена: отсутствуют, дублируются или некорректны критические измерения.')};
+      :'Проверка не пройдена: отсутствуют, дублируются или некорректны критические измерения.'))};
  }
  return Object.freeze({REQUIRED_GEOMETRY_PARAMETERS,PARAMETER_LIMITS,validateMeasurementRecord,evaluateVehicleGeometryProvenance});
 });
