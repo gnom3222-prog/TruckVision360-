@@ -106,7 +106,11 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
   profileCompatibility.reason+' Адаптация измерений не запускалась; планировщик остаётся заблокированным.'
  );
  const coordinateFrameCompatibility=inspectProfileCoordinateFrames(profile,records);
- const compatibleProfile=Object.freeze({...profileCompatibility,coordinateFrameCompatibility});
+ const compatibleProfile=Object.freeze({
+  ...profileCompatibility,
+  valid:profileCompatibility.valid&&coordinateFrameCompatibility.valid,
+  coordinateFrameCompatibility
+ });
  if(!coordinateFrameCompatibility.valid) return blockedResult(
   descriptor,
   compatibleProfile,
