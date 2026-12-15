@@ -52,14 +52,21 @@ function inspectProfileCoordinateFrames(profile, records) {
  const mismatches=[];
  if(!expected) return Object.freeze({valid:false,expectedCoordinateFrame:null,mismatches:Object.freeze([]),reason:'В профиле не задана система координат.'});
  if(!Array.isArray(records)) return Object.freeze({valid:false,expectedCoordinateFrame:expected,mismatches:Object.freeze([]),reason:'Записи измерений должны быть массивом.'});
- records.forEach((record,index)=>{
-  if(!record||typeof record!=='object') return;
+ for(let index=0;index<records.length;index++) {
+  const record=records[index];
+  if(!record||typeof record!=='object'||Array.isArray(record)) {
+   mismatches.push(Object.freeze({
+    index,parameter:null,actualCoordinateFrame:null,expectedCoordinateFrame:expected,
+    reason:'Некорректная запись измерения не содержит проверяемую систему координат.'
+   }));
+   continue;
+  }
   const actual=typeof record.coordinateFrame==='string'?record.coordinateFrame.trim():'';
   if(actual!==expected) mismatches.push(Object.freeze({
    index,parameter:typeof record.parameter==='string'?record.parameter:null,
    actualCoordinateFrame:actual||null,expectedCoordinateFrame:expected
   }));
- });
+ }
  return Object.freeze({
   valid:mismatches.length===0,expectedCoordinateFrame:expected,
   mismatches:Object.freeze(mismatches),
@@ -100,9 +107,14 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
   profileCompatibility.reason+' Адаптация измерений не запускалась; планировщик остаётся заблокированным.'
  );
  const coordinateFrameCompatibility=inspectProfileCoordinateFrames(profile,records);
+ const compatibleProfile=Object.freeze({
+  ...profileCompatibility,
+  valid:profileCompatibility.valid&&coordinateFrameCompatibility.valid,
+  coordinateFrameCompatibility
+ });
  if(!coordinateFrameCompatibility.valid) return blockedResult(
   descriptor,
-  Object.freeze({...profileCompatibility,coordinateFrameCompatibility}),
+  compatibleProfile,
   null,
   coordinateFrameCompatibility.reason+' Адаптация измерений не запускалась; планировщик остаётся заблокированным.'
  );
@@ -110,7 +122,7 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
  const adaptation=adapterApi.adaptMeasurementRecords(records,{...options,requiredParameters});
  return blockedResult(
   descriptor,
-  profileCompatibility,
+  compatibleProfile,
   adaptation,
   'Описание профиля проверено, но происхождение измерений и полнота активной геометрии не подтверждены; планировщик остаётся заблокированным.'
  );
