@@ -52,7 +52,8 @@ function inspectProfileCoordinateFrames(profile, records) {
  const mismatches=[];
  if(!expected) return Object.freeze({valid:false,expectedCoordinateFrame:null,mismatches:Object.freeze([]),reason:'В профиле не задана система координат.'});
  if(!Array.isArray(records)) return Object.freeze({valid:false,expectedCoordinateFrame:expected,mismatches:Object.freeze([]),reason:'Записи измерений должны быть массивом.'});
- records.forEach((record,index)=>{
+ for(let index=0;index<records.length;index++) {
+  const record=records[index];
   if(!record||typeof record!=='object'||Array.isArray(record)) {
    mismatches.push(Object.freeze({
     index,parameter:null,actualCoordinateFrame:null,expectedCoordinateFrame:expected,
@@ -65,7 +66,7 @@ function inspectProfileCoordinateFrames(profile, records) {
    index,parameter:typeof record.parameter==='string'?record.parameter:null,
    actualCoordinateFrame:actual||null,expectedCoordinateFrame:expected
   }));
- });
+ }
  return Object.freeze({
   valid:mismatches.length===0,expectedCoordinateFrame:expected,
   mismatches:Object.freeze(mismatches),
