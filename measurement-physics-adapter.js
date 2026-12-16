@@ -42,7 +42,6 @@ const REGISTRY_TO_PHYSICS=Object.freeze({
 // and obstacleClearanceGeometryStatus; do not fill it from visual defaults.
 const UNSUPPORTED_CLEARANCE_INPUTS=Object.freeze([
  'trailerKingpinToFront',
- 'tractorSteeringTrack',
  'tireLength','cabOffset',
  
  'footprintUncertainty','cabMountHorizontalMotion',
