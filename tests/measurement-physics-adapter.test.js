@@ -81,3 +81,21 @@ test('footprint uncertainty remains an explicit blocker under the physics schema
  assert.ok(result.blockers.includes('footprintUncertainty'));
  assert.equal(result.physicsParameters,null);
 });
+
+test('maps independently measured tractor tracks and body envelope with uncertainty',()=>{
+ const keys=['tractorSteeringTrack','tractorFrontTrack','tractorRearTrack','tractorFrontOverhang','tractorRearOverhang','tractorBodyWidth'];
+ const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(record);
+ const result=adapter.adaptMeasurementRecords(records);
+ for(const key of keys){
+  assert.equal(result.mappedCandidate[key],(provenance.PARAMETER_LIMITS[key].min+provenance.PARAMETER_LIMITS[key].max)/2);
+  assert.equal(result.mappedCandidate[key+'Uncertainty'],0.01);
+ }
+ assert.equal(result.blockers.includes('tractorSteeringTrack'),false);
+ assert.equal(result.blockers.includes('tractorFrontTrack'),false);
+ assert.equal(result.blockers.includes('tractorRearTrack'),false);
+ assert.equal(result.blockers.includes('tractorFrontOverhang'),false);
+ assert.equal(result.blockers.includes('tractorRearOverhang'),false);
+ assert.equal(result.blockers.includes('tractorBodyWidth'),false);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.safetyApproval,false);
+});
