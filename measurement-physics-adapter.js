@@ -6,6 +6,12 @@ const provenance=require('./measurement-provenance.js');
 const physics=require('./vehicle-physics.js');
 
 const REGISTRY_TO_PHYSICS=Object.freeze({
+ tractorSteeringTrack:
+ tractorFrontTrack:'tractorFrontTrack',
+ tractorRearTrack:'tractorRearTrack',
+ tractorFrontOverhang:'tractorFrontOverhang',
+ tractorRearOverhang:'tractorRearOverhang',
+ tractorBodyWidth:'tractorBodyWidth',
  wheelbase:'wheelbase',
  hitchOffset:'hitchOffset',
  kingpinAxles:'kingpinAxles',
@@ -36,9 +42,9 @@ const REGISTRY_TO_PHYSICS=Object.freeze({
 // and obstacleClearanceGeometryStatus; do not fill it from visual defaults.
 const UNSUPPORTED_CLEARANCE_INPUTS=Object.freeze([
  'trailerKingpinToFront',
- 'tractorSteeringTrack','tractorFrontTrack','tractorRearTrack',
+ 'tractorSteeringTrack',
  'tireLength','cabOffset',
- 'tractorFrontOverhang','tractorRearOverhang','tractorBodyWidth',
+ 
  'footprintUncertainty','cabMountHorizontalMotion',
  // Additional physics inputs documented by vehicle-physics.js. Some are
  // mode-dependent; they remain explicit gaps until the adapter selects and
