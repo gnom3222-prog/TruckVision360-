@@ -151,3 +151,52 @@ test('bridge exposes structural provenance assessment without certifying or unlo
  assert.equal(rejected.plannerEligible,false);
  assert.equal(rejected.physicsParameters,null);
 });
+
+test('profile bridge rejects records expressed in a different coordinate frame',()=>{
+ const profile=validProfile();
+ const required=bridge.requiredProvenanceParameters(profile);
+ const records=required.map(parameter=>{
+  const limits=require('../measurement-provenance.js').PARAMETER_LIMITS[parameter];
+  return {
+   parameter,value:(limits.min+limits.max)/2,unit:'m',uncertainty:0.01,
+   method:'independent dimensional survey',source:'survey record',
+   evidenceRef:'evidence://'+parameter,
+   coordinateFrame:'trailer-local-frame-v1',
+   measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+   measuredBy:'operator-a',reviewedBy:'reviewer-b',
+   reviewedAt:'2026-12-01T11:00:00Z'
+  };
+ });
+ const result=bridge.adaptProfileMeasurementRecords(profile,records);
+ assert.equal(result.coordinateFrameCompatibility.valid,false);
+ assert.equal(result.coordinateFrameCompatibility.expectedCoordinateFrame,profile.coordinateFrame);
+ assert.equal(result.coordinateFrameCompatibility.mismatches.length,required.length);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+ assert.equal(result.plannerEligible,false);
+});
+
+test('profile bridge accepts matching coordinate-frame labels without certifying measurements',()=>{
+ const profile=validProfile();
+ const required=bridge.requiredProvenanceParameters(profile);
+ const records=required.map(parameter=>{
+  const limits=require('../measurement-provenance.js').PARAMETER_LIMITS[parameter];
+  return {
+   parameter,value:(limits.min+limits.max)/2,unit:'m',uncertainty:0.01,
+   method:'independent dimensional survey',source:'survey record',
+   evidenceRef:'evidence://'+parameter,
+   coordinateFrame:profile.coordinateFrame,
+   measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+   measuredBy:'operator-a',reviewedBy:'reviewer-b',
+   reviewedAt:'2026-12-01T11:00:00Z'
+  };
+ });
+ const result=bridge.adaptProfileMeasurementRecords(profile,records);
+ assert.equal(result.coordinateFrameCompatibility.valid,true);
+ assert.equal(result.coordinateFrameCompatibility.mismatches.length,0);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+ assert.equal(result.plannerEligible,false);
+});
