@@ -6,7 +6,7 @@ const provenance=require('./measurement-provenance.js');
 const physics=require('./vehicle-physics.js');
 
 const REGISTRY_TO_PHYSICS=Object.freeze({
- tractorSteeringTrack:
+ tractorSteeringTrack:'tractorSteeringTrack',
  tractorFrontTrack:'tractorFrontTrack',
  tractorRearTrack:'tractorRearTrack',
  tractorFrontOverhang:'tractorFrontOverhang',
