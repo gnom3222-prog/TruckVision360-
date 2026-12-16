@@ -34,7 +34,7 @@ test('structurally complete registry cannot unlock clearance with uncovered phys
  const result=adapter.adaptMeasurementRecords(records);
  assert.equal(result.structurallyEligible,true);
  assert.ok(result.blockers.includes('trailerKingpinToFront'));
- assert.ok(result.blockers.includes('tractorFrontTrack'));
+ assert.equal(result.blockers.includes('tractorFrontTrack'),false);
  assert.ok(result.blockers.includes('tireLength'));
  assert.ok(result.blockers.includes('tractorRearTireCenterSpacing'));
  // Trailer axle center spacings are now explicitly mapped registry inputs.
@@ -61,7 +61,7 @@ test('adapter reports live clearance requirements from vehicle-physics.js',()=>{
  const records=provenance.REQUIRED_GEOMETRY_PARAMETERS.map(record);
  const result=adapter.adaptMeasurementRecords(records);
  assert.ok(result.physicsDiagnostics.length>0);
- assert.ok(result.physicsDiagnostics.some(item=>item.message.includes('tractorFrontTrack')));
+ assert.ok(result.physicsDiagnostics.some(item=>item.message.includes('cabOffset')));
  assert.ok(result.physicsDiagnostics.some(item=>item.message.includes('зеркал')));
  assert.equal(result.physicsParameters,null);
 });
