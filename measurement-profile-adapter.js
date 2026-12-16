@@ -48,7 +48,7 @@ function inspectProfileCompatibility(profile) {
  });
 }
 
-function blockedResult(descriptor,profileCompatibility,measurementAdaptation,reason,geometryProvenanceAssessment=null) {
+function blockedResult(descriptor,profileCompatibility,measurementAdaptation,reason,geometryProvenanceAssessment=null,coordinateFrameCompatibility=null) {
  return Object.freeze({
   schemaVersion:'truckvision-profile-measurement-bridge-v1',
   status:'blocked',
@@ -56,11 +56,33 @@ function blockedResult(descriptor,profileCompatibility,measurementAdaptation,rea
   profileCompatibility,
   measurementAdaptation,
   geometryProvenanceAssessment,
+  coordinateFrameCompatibility,
   physicsParameters:null,
   provenanceVerified:false,
   safetyApproval:false,
   plannerEligible:false,
   reason
+ });
+}
+
+function evaluateProfileCoordinateFrameCompatibility(profile,records,requiredParameters) {
+ const expected=profile.coordinateFrame.trim();
+ const mismatches=[];
+ if(Array.isArray(records)) {
+  for(const parameter of requiredParameters) {
+   const matches=records.filter(record=>record&&typeof record==='object'&&!Array.isArray(record)&&record.parameter===parameter);
+   if(matches.length!==1||!text(matches[0].coordinateFrame)) continue;
+   const actual=matches[0].coordinateFrame.trim();
+   if(actual!==expected) mismatches.push({parameter,actualCoordinateFrame:actual,expectedCoordinateFrame:expected});
+  }
+ }
+ return Object.freeze({
+  valid:mismatches.length===0,
+  expectedCoordinateFrame:expected,
+  mismatches:Object.freeze(mismatches.map(item=>Object.freeze(item))),
+  reason:mismatches.length
+   ?'Критические измерения не совпадают с системой координат выбранного профиля.'
+   :'Метки систем координат присутствующих однозначных записей совпадают с профилем.'
  });
 }
 
@@ -83,14 +105,16 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
  );
  const requiredParameters=requiredProvenanceParameters(profile);
  const geometryProvenanceAssessment=provenanceApi.evaluateVehicleGeometryProvenance(records,requiredParameters);
+ const coordinateFrameCompatibility=evaluateProfileCoordinateFrameCompatibility(profile,records,requiredParameters);
  const adaptation=adapterApi.adaptMeasurementRecords(records,{...options,requiredParameters});
  return blockedResult(
   descriptor,
   profileCompatibility,
   adaptation,
   'Структурная оценка реестра: '+geometryProvenanceAssessment.reason+' Происхождение измерений и безопасность не сертифицированы; планировщик остаётся заблокированным.',
-  geometryProvenanceAssessment
+  geometryProvenanceAssessment,
+  coordinateFrameCompatibility
  );
 }
 
-module.exports=Object.freeze({adaptProfileMeasurementRecords,inspectProfileCompatibility,requiredProvenanceParameters});
+module.exports=Object.freeze({adaptProfileMeasurementRecords,inspectProfileCompatibility,requiredProvenanceParameters,evaluateProfileCoordinateFrameCompatibility});
