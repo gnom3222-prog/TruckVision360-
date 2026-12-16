@@ -115,5 +115,25 @@
       ?'Структурная проверка пройдена; подлинность доказательств и независимая инженерная проверка не подтверждены этим модулем.'
       :'Проверка не пройдена: отсутствуют, дублируются или некорректны критические измерения.'))};
  }
- return Object.freeze({REQUIRED_GEOMETRY_PARAMETERS,PARAMETER_LIMITS,validateMeasurementRecord,evaluateVehicleGeometryProvenance});
+ function requiredGeometryParametersForProfile(profile){
+  const representations=profile&&profile.trailerAxles;
+  if(!Array.isArray(representations)||representations.length!==3||
+     representations.some(value=>value!=='group-width'&&value!=='tire-centres')){
+   return {valid:false,requiredParameters:[],reason:'Для трёх осей требуется ровно три поддерживаемых представления колёс.'};
+  }
+  const required=[...REQUIRED_GEOMETRY_PARAMETERS];
+  let needsTireWidth=false;
+  representations.forEach((representation,index)=>{
+   if(representation!=='tire-centres')return;
+   const groupKey='trailerAxle'+(index+1)+'TireGroupWidth';
+   const spacingKey='trailerAxle'+(index+1)+'TireCenterSpacing';
+   const groupIndex=required.indexOf(groupKey);
+   if(groupIndex>=0)required.splice(groupIndex,1);
+   if(!required.includes(spacingKey))required.push(spacingKey);
+   needsTireWidth=true;
+  });
+  if(needsTireWidth&&!required.includes('tireWidth'))required.push('tireWidth');
+  return {valid:true,requiredParameters:Object.freeze(required),reason:'Требования сформированы по независимому представлению каждой оси.'};
+ }
+ return Object.freeze({REQUIRED_GEOMETRY_PARAMETERS,requiredGeometryParametersForProfile,PARAMETER_LIMITS,validateMeasurementRecord,evaluateVehicleGeometryProvenance});
 });
