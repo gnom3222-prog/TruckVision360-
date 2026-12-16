@@ -144,7 +144,7 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
  const coordinateFrameCompatibility=evaluateProfileCoordinateFrameCompatibility(profile,records,requiredParameters);
  // A frame label mismatch is not a transform. Stop before the physics adapter
  // so no mapped candidate can be produced from coordinates in another frame.
- if(coordinateFrameCompatibility.mismatches.length>0) return blockedResult(
+ if(!coordinateFrameCompatibility.valid) return blockedResult(
   descriptor,
   profileCompatibility,
   null,
