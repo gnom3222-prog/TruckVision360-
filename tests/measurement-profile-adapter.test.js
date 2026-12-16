@@ -200,3 +200,45 @@ test('profile bridge accepts matching coordinate-frame labels without certifying
  assert.equal(result.safetyApproval,false);
  assert.equal(result.plannerEligible,false);
 });
+
+
+test('coordinate compatibility reports missing required records instead of treating them as compatible',()=>{
+ const profile=validProfile();
+ const required=bridge.requiredProvenanceParameters(profile);
+ const result=bridge.adaptProfileMeasurementRecords(profile,[]);
+ assert.equal(result.coordinateFrameCompatibility.valid,false);
+ assert.deepEqual(result.coordinateFrameCompatibility.missing,required);
+ assert.deepEqual(result.coordinateFrameCompatibility.duplicates,[]);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.plannerEligible,false);
+});
+
+test('coordinate compatibility rejects malformed and sparse extra records',()=>{
+ const profile=validProfile();
+ for(const records of [[null,42],[[]],new Array(1)]) {
+  const result=bridge.adaptProfileMeasurementRecords(profile,records);
+  assert.equal(result.coordinateFrameCompatibility.valid,false);
+  assert.ok(result.coordinateFrameCompatibility.invalidRecords.length>0);
+  assert.equal(result.physicsParameters,null);
+  assert.equal(result.safetyApproval,false);
+  assert.equal(result.plannerEligible,false);
+ }
+});
+
+test('coordinate compatibility reports duplicate required measurement records',()=>{
+ const profile=validProfile();
+ const record={
+  parameter:'wheelbase',value:6,unit:'m',uncertainty:0.01,
+  method:'independent dimensional survey',source:'survey record',
+  evidenceRef:'evidence://wheelbase',
+  coordinateFrame:profile.coordinateFrame,
+  measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+  measuredBy:'operator-a',reviewedBy:'reviewer-b',
+  reviewedAt:'2026-12-01T11:00:00Z'
+ };
+ const result=bridge.adaptProfileMeasurementRecords(profile,[record,{...record}]);
+ assert.equal(result.coordinateFrameCompatibility.valid,false);
+ assert.ok(result.coordinateFrameCompatibility.duplicates.includes('wheelbase'));
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.plannerEligible,false);
+});
