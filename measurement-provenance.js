@@ -6,6 +6,8 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const REQUIRED_GEOMETRY_PARAMETERS=Object.freeze([
+  'tractorSteeringTrack','tractorFrontTrack','tractorRearTrack',
+  'tractorFrontOverhang','tractorRearOverhang','tractorBodyWidth',
   'wheelbase','hitchOffset','kingpinAxles','trailerLength','trailerWidth',
   'trailerAxleSpacing12','trailerAxleSpacing23',
   'trailerAxle1Track','trailerAxle2Track','trailerAxle3Track',
@@ -14,6 +16,8 @@
  ]);
  const text=value=>typeof value==='string'&&value.trim().length>0;
  const PARAMETER_LIMITS=Object.freeze({
+  tractorSteeringTrack:{min:1,max:3.5},tractorFrontTrack:{min:1,max:3.5},tractorRearTrack:{min:1,max:3.5},
+  tractorFrontOverhang:{min:1,max:10},tractorRearOverhang:{min:0.2,max:5},tractorBodyWidth:{min:1.8,max:3.2},
   wheelbase:{min:1,max:15},hitchOffset:{min:0,max:5},kingpinAxles:{min:0.5,max:30},
   trailerLength:{min:4,max:30},trailerWidth:{min:1.5,max:5},
   trailerAxleSpacing12:{min:0.3,max:5},trailerAxleSpacing23:{min:0.3,max:5},
