@@ -7,21 +7,10 @@ const adapterApi=require('./measurement-physics-adapter.js');
 const provenanceApi=require('./measurement-provenance.js');
 
 function requiredProvenanceParameters(profile) {
- const required=[...require('./measurement-provenance.js').REQUIRED_GEOMETRY_PARAMETERS];
- const representations=profile&&profile.wheelRepresentations&&profile.wheelRepresentations.trailerAxles;
- if(!Array.isArray(representations)||representations.length!==3) return required;
- let needsTireWidth=false;
- representations.forEach((representation,index)=>{
-  if(representation!=='tire-centres') return;
-  const groupKey='trailerAxle'+(index+1)+'TireGroupWidth';
-  const spacingKey='trailerAxle'+(index+1)+'TireCenterSpacing';
-  const groupIndex=required.indexOf(groupKey);
-  if(groupIndex>=0) required.splice(groupIndex,1);
-  if(!required.includes(spacingKey)) required.push(spacingKey);
-  needsTireWidth=true;
+ const result=provenanceApi.requiredGeometryParametersForProfile({
+  trailerAxles:profile&&profile.wheelRepresentations&&profile.wheelRepresentations.trailerAxles
  });
- if(needsTireWidth&&!required.includes('tireWidth')) required.push('tireWidth');
- return required;
+ return result.valid?[...result.requiredParameters]:[];
 }
 
 function inspectProfileCompatibility(profile) {
@@ -104,6 +93,12 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
   profileCompatibility.reason+' Адаптация измерений не запускалась; планировщик остаётся заблокированным.'
  );
  const requiredParameters=requiredProvenanceParameters(profile);
+ if(requiredParameters.length===0) return blockedResult(
+  descriptor,
+  profileCompatibility,
+  null,
+  'Реестр не смог сформировать полный набор обязательных измерений для трёх осей; планировщик остаётся заблокированным.'
+ );
  const geometryProvenanceAssessment=provenanceApi.evaluateVehicleGeometryProvenance(records,requiredParameters);
  const coordinateFrameCompatibility=evaluateProfileCoordinateFrameCompatibility(profile,records,requiredParameters);
  const adaptation=adapterApi.adaptMeasurementRecords(records,{...options,requiredParameters});
