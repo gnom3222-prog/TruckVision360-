@@ -71,7 +71,7 @@ function evaluateProfileCoordinateFrameCompatibility(profile,records,requiredPar
  if(Array.isArray(records)) {
   for(const parameter of requiredParameters) {
    const matches=records.filter(record=>record&&typeof record==='object'&&!Array.isArray(record)&&record.parameter===parameter);
-   if(matches.length!==1||!text(matches[0].coordinateFrame)) continue;
+   if(matches.length!==1||typeof matches[0].coordinateFrame!=='string'||matches[0].coordinateFrame.trim().length===0) continue;
    const actual=matches[0].coordinateFrame.trim();
    if(actual!==expected) mismatches.push({parameter,actualCoordinateFrame:actual,expectedCoordinateFrame:expected});
   }
