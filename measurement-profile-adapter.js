@@ -1,7 +1,7 @@
 'use strict';
 
-// Orchestrates descriptor validation before provenance/physics adaptation.
-// A valid profile is metadata only: this bridge never unlocks the planner.
+ // Orchestrates descriptor validation before provenance/physics adaptation.
+ // A valid profile is metadata only: this bridge never unlocks the planner.
 const profileApi=require('./measurement-clearance-profile.js');
 const adapterApi=require('./measurement-physics-adapter.js');
 const provenanceApi=require('./measurement-provenance.js');
@@ -142,13 +142,13 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
  );
  const geometryProvenanceAssessment=provenanceApi.evaluateVehicleGeometryProvenance(records,requiredParameters);
  const coordinateFrameCompatibility=evaluateProfileCoordinateFrameCompatibility(profile,records,requiredParameters);
- // A frame label mismatch is not a transform. Stop before the physics adapter
- // so no mapped candidate can be produced from coordinates in another frame.
- if(coordinateFrameCompatibility.mismatches.length>0) return blockedResult(
+ // Any invalid frame assessment (missing/duplicate/malformed records or a label
+ // mismatch) must stop before physics mapping. A frame label is not a transform.
+ if(!coordinateFrameCompatibility.valid) return blockedResult(
   descriptor,
   profileCompatibility,
   null,
-  'Обнаружено несовпадение систем координат. Преобразование не выполнялось; адаптация физических параметров остановлена, планировщик остаётся заблокированным.',
+  'Проверка записей и систем координат не пройдена. Преобразование не выполнялось; адаптация физических параметров остановлена, планировщик остаётся заблокированным.',
   geometryProvenanceAssessment,
   coordinateFrameCompatibility
  );
