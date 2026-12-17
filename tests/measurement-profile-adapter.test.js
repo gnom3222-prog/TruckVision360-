@@ -32,8 +32,7 @@ test('valid descriptor permits diagnostics but never unlocks physics or planner'
  assert.equal(result.profileCompatibility.valid,true);
  assert.equal(result.measurementAdaptation,null);
  assert.equal(result.coordinateFrameCompatibility.valid,false);
- assert.equal(result.coordinateFrameCompatibility.missing.length>0,true);
- assert.equal(result.provenanceVerified,false);
+ assert.ok(result.coordinateFrameCompatibility.missing.length>0);
  assert.equal(result.physicsParameters,null);
  assert.equal(result.provenanceVerified,false);
  assert.equal(result.safetyApproval,false);
@@ -52,7 +51,7 @@ test('tire-centres profile selects independent provenance fields but remains pla
  assert.ok(!required.includes('trailerAxle2TireGroupWidth'));
  assert.equal(result.measurementAdaptation,null);
  assert.equal(result.coordinateFrameCompatibility.valid,false);
- assert.equal(result.coordinateFrameCompatibility.missing.length>0,true);
+ assert.ok(result.coordinateFrameCompatibility.missing.length>0);
  assert.equal(result.physicsParameters,null);
  assert.equal(result.provenanceVerified,false);
  assert.equal(result.safetyApproval,false);
@@ -61,8 +60,8 @@ test('tire-centres profile selects independent provenance fields but remains pla
 
 test('profile bridge preserves adapter diagnostics for incomplete records',()=>{
  const result=bridge.adaptProfileMeasurementRecords(validProfile(),[]);
- assert.ok(result.coordinateFrameCompatibility.missing.length>0);
  assert.equal(result.measurementAdaptation,null);
+ assert.ok(result.coordinateFrameCompatibility.missing.length>0);
  assert.equal(result.geometryProvenanceAssessment.verified,false);
  assert.match(result.reason,/планировщик остаётся заблокированным/);
 });
