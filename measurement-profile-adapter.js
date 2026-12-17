@@ -142,6 +142,16 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
  );
  const geometryProvenanceAssessment=provenanceApi.evaluateVehicleGeometryProvenance(records,requiredParameters);
  const coordinateFrameCompatibility=evaluateProfileCoordinateFrameCompatibility(profile,records,requiredParameters);
+ // A frame label mismatch is not a transform. Stop before the physics adapter
+ // so no mapped candidate can be produced from coordinates in another frame.
+ if(!coordinateFrameCompatibility.valid) return blockedResult(
+  descriptor,
+  profileCompatibility,
+  null,
+  'Обнаружено несовпадение систем координат. Преобразование не выполнялось; адаптация физических параметров остановлена, планировщик остаётся заблокированным.',
+  geometryProvenanceAssessment,
+  coordinateFrameCompatibility
+ );
  const adaptation=adapterApi.adaptMeasurementRecords(records,{...options,requiredParameters});
  return blockedResult(
   descriptor,
