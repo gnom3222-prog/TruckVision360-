@@ -4,7 +4,7 @@ Status: audit note for PR #172. This document does not connect the registry to t
 
 ## Why integration is not yet safe
 
-`measurement-provenance.js` currently validates a 19-key registry. `vehicle-physics.js` consumes a wider parameter surface for bounded clearance and swept-envelope calculations. A structurally complete registry therefore does **not** mean that all clearance-relevant physics inputs have provenance.
+`measurement-provenance.js` currently defines 25 baseline geometry parameter keys. A profile using the `tire-centres` representation replaces the corresponding per-axle group-width keys with axle-specific tire-centre-spacing keys and requires `tireWidth`. `vehicle-physics.js` consumes a wider parameter surface for bounded clearance and swept-envelope calculations. A structurally complete registry therefore does **not** mean that all clearance-relevant physics inputs have provenance.
 
 The current registry must remain advisory/structural only. In particular, its `verified` and `safetyApproval` outputs must remain false until evidence authenticity, instrument calibration, reviewer authority, and engineering sign-off are established outside the browser.
 
@@ -14,7 +14,7 @@ The following behaviors were confirmed in the current `vehicle-physics.js` sourc
 
 - `vehicleGeometryCalibrationStatus()` requires positive uncertainty for the core tractor/trailer dimensions, the two adjacent axle spacings, steering/track geometry, tire dimensions, cab and outer-body dimensions, and the overall footprint uncertainty.
 - `obstacleClearanceGeometryStatus()` combines geometry and wheel checks, but explicitly filters track entries from the geometry list because `wheelClearanceGeometryStatus()` checks those tracks separately. The adapter must preserve this two-part contract; checking only `missingGeometryBounds` is insufficient.
-- For each trailer axle, wheel clearance accepts a measured axle-specific tire-center spacing or a measured axle-specific group width; a common trailer group width can serve as a fallback where the per-axle geometry is not supplied. The current 19-key registry instead requires all three axle-specific group widths. This is stricter than one supported physics representation and does not represent the tire-center-spacing alternative. The mapping must be conditional on the selected footprint representation, not a blind one-to-one list.
+- For each trailer axle, wheel clearance accepts a measured axle-specific tire-center spacing or a measured axle-specific group width; a common trailer group width can serve as a fallback where the per-axle geometry is not supplied. The 25-key baseline registry requires three axle-specific group-width records by default. A `tire-centres` profile replaces the selected axle's group-width key with its tire-center-spacing key and adds the shared `tireWidth` requirement. The mapping must remain conditional on the selected footprint representation, not a blind one-to-one list.
 - `validateVehicleParams()` contains legacy illustration defaults for some tractor/cab dimensions and for `trailerKingpinToFront`. A successful generic parameter validation must never be treated as proof that these values were measured. Bounded-clearance status has separate uncertainty requirements.
 - `obstacleClearanceGeometryStatus()` currently requires a positive mirror outboard value. Therefore mirror geometry is not merely optional for that clearance entry point, even if a future UI mode might hide mirrors. Any mode-specific adapter must be reconciled with the actual obstacle-clearance contract before it can relax this requirement.
 - The physics API reports `measurementProvenanceVerified:false`; the registry's structural eligibility must not overwrite that value or be promoted into a safety approval.
@@ -24,7 +24,7 @@ The following behaviors were confirmed in the current `vehicle-physics.js` sourc
 The following physics inputs are not represented as distinct required registry records today:
 
 - Tractor geometry used by clearance: `tractorFrontTrack`, `tractorSteeringTrack`, `tractorRearTrack`, `tractorFrontOverhang`, `tractorRearOverhang`, `tractorBodyWidth`, and `cabOffset`.
-- Wheel envelopes: `tractorRearTireCenterSpacing`, `trailerAxle1TireCenterSpacing`, `trailerAxle2TireCenterSpacing`, `trailerAxle3TireCenterSpacing`, `tireLength`, and `tireWidth`.
+- Wheel envelopes: `tractorRearTireCenterSpacing`, `trailerAxle1TireCenterSpacing`, `trailerAxle2TireCenterSpacing`, `trailerAxle3TireCenterSpacing`, `tireLength`, and `tireWidth` (the latter is required by the selected tire-centres representation).
 - Vertical and body-motion envelopes: `suspensionTravel`, `cabMountVerticalTravel`, `mirrorVerticalDeflection`, `cabMountHorizontalMotion`, and `mirrorHorizontalDeflection`.
 - Physics exposes `trailerKingpinToFront` separately. The registry key `kingpinAxles` is not proven to have identical semantics or a compatible reference frame; do not map these names by assumption.
 
