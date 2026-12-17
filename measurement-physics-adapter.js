@@ -37,9 +37,10 @@ const REGISTRY_TO_PHYSICS=Object.freeze({
  mirrorLength:'mirrorLength'
 });
 
-// These clearance inputs have no unambiguous, complete record in the current
-// 19-key registry. Keep this list aligned with vehicleGeometryCalibrationStatus
-// and obstacleClearanceGeometryStatus; do not fill it from visual defaults.
+// The baseline registry defines 25 required geometry keys. A tire-centres
+// profile swaps selected axle group-width keys for centre-spacing keys and
+// requires tireWidth. Keep this blocker list aligned with the active physics
+// clearance contract; never fill uncovered inputs from visual defaults.
 const UNSUPPORTED_CLEARANCE_INPUTS=Object.freeze([
  'trailerKingpinToFront',
  'tireLength','cabOffset',
