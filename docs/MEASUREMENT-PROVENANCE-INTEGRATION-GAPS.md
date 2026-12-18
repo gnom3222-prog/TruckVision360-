@@ -46,3 +46,59 @@ Some listed physics inputs are conditional: whether they are required depends on
 Passing registry unit tests proves only the validator's deterministic behavior for supplied records. It does not prove that the measurements are genuine, that the parameter mapping is correct for a specific Volvo FH/trailer, that the swept-volume analysis is continuous, or that a real manoeuvre is collision-free.
 
 No measured VIN-specific dimensions are available in this repository audit. Do not populate production calibration with synthetic fixture values. Keep PR #172 in Draft until the adapter, independent evidence workflow, physical measurements, and closed-site validation are reviewed.
+
+
+## Exact runtime requirement audit (main `vehicle-physics.js`)
+
+This table is derived from the current implementations of
+`vehicleGeometryCalibrationStatus()`, `wheelClearanceGeometryStatus()`,
+and `obstacleClearanceGeometryStatus()` on `main` (physics source blob
+`728852e96bae752b6861234c403726e593d1c772`). It is a code contract, not a
+claim that any value has been measured.
+
+| Runtime input / condition | Exact requirement in the clearance entry point | Registry / adapter implication |
+|---|---|---|
+| Tractor and trailer dimensions, axle spacings, cab/body bounds, tire length and footprint bound | Nominal values plus finite positive uncertainty; adjacent trailer spacings are checked independently or through the documented common-spacing fallback | Keep the mapping explicit and preserve the matching uncertainty key; do not infer one spacing from another |
+| Front/rear tractor tracks and all three trailer axle tracks | Positive measured track and positive uncertainty; individual trailer track may fall back to common `trailerTrack` | Preserve the separate wheel-status check; do not filter track diagnostics out of the overall result |
+| Tractor rear dual-wheel envelope | Either `tractorRearTireCenterSpacing` with its uncertainty or `tractorRearTireGroupWidth` with its uncertainty | The selected representation must be explicit; a display fallback is not evidence |
+| Each trailer dual-wheel envelope | For each axle, axle-specific tire-centre spacing or group width with its uncertainty; a common trailer group width can be used only when the physics helper says that representation is active | Requirements are conditional per axle and must be generated from the profile; test mixed three-axle representations |
+| Mirrors | `obstacleClearanceGeometryStatus()` unconditionally requires `mirrorOutboard > 0`; if positive, the calibration function also requires uncertainty for outboard, longitudinal position and length, and horizontal deflection | Registry currently permits `mirrorOutboard = 0` at its lower bound. That record may pass structural validation but cannot satisfy this clearance entry point. Do not equate structural validity with clearance eligibility |
+| Cab horizontal motion | `cabMountHorizontalMotion` is checked unconditionally by `vehicleGeometryCalibrationStatus()` | It is a current unconditional gap for this entry point, not merely an optional future feature |
+| Mirror horizontal deflection | Required when `mirrorOutboard > 0` | Conditional requirement must follow the active mirror envelope |
+| Suspension travel | Required when a vertical tractor-body, trailer-body, cab, mirror, or axle-attached auxiliary envelope is enabled | Derive from the selected vertical profiles and auxiliary-envelope configuration |
+| Cab mount vertical travel | Required when cab or mirror vertical profiles are active | Validate its structured displacement and uncertainty contract, not just truthiness |
+| Mirror vertical deflection | Required when mirror vertical profile is active and mirrors are present | Validate left and right bounds independently |
+| Auxiliary envelopes | If supplied, each entry needs explicit longitudinal/lateral/heading offsets and positive uncertainty; entries with vertical bounds also need both z bounds and positive vertical uncertainty | Treat every supplied auxiliary envelope as active data that must be validated; never silently ignore malformed entries |
+
+### Immediate schema mismatch to resolve
+
+`PARAMETER_LIMITS.mirrorOutboard` currently permits a zero nominal value
+(`min: 0`), while `obstacleClearanceGeometryStatus()` rejects zero because
+it requires a strictly positive mirror outboard value. This is a mismatch
+between structural record validation and this clearance entry point. Before
+any integration can be considered complete, choose and encode an explicit
+policy:
+
+- either this entry point always models physical mirrors and the registry
+  must reject zero for its active mirror requirement; or
+- a future, explicitly versioned no-mirror clearance profile must be added
+  to the physics API and its tests, rather than treating zero as an implicit
+  way to disable mirrors.
+
+The second option requires changing and testing the physics contract; it must
+not be simulated by omitting the mirror record while calling the current
+`obstacleClearanceGeometryStatus()`.
+
+### Adapter acceptance tests still required
+
+- Assert that the generated required set covers every unconditional input
+  above for the exact `obstacleClearanceGeometryStatus` entry point.
+- Assert conditional activation/deactivation for each vertical profile and
+  for mirrors, including malformed-but-truthy motion objects.
+- Assert that a zero `mirrorOutboard` cannot be described as clearance-ready.
+- Assert that every required parameter maps to exactly one physics field and
+  its uncertainty field; unknown or unmapped active inputs block adaptation.
+- Assert that the combined result includes both geometry and wheel diagnostics.
+- Keep `physicsParameters: null`, `provenanceVerified: false`,
+  `safetyApproval: false`, and `plannerEligible: false` until a separate
+  trusted evidence/authentication and engineering approval path exists.
