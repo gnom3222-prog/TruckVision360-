@@ -33,6 +33,17 @@ test('rejects critical geometry values outside declared engineering bounds',()=>
  }
 });
 
+test('requires a strictly positive bounded mirror projection for clearance',()=>{
+ const zero=provenance.validateMeasurementRecord(record('mirrorOutboard',{value:0,uncertainty:0.01}));
+ const touchesZero=provenance.validateMeasurementRecord(record('mirrorOutboard',{value:0.01,uncertainty:0.01}));
+ const positive=provenance.validateMeasurementRecord(record('mirrorOutboard',{value:0.02,uncertainty:0.01}));
+ assert.equal(zero.valid,false);
+ assert.ok(zero.errors.some(error=>error.startsWith('value:')));
+ assert.equal(touchesZero.valid,false);
+ assert.ok(touchesZero.errors.some(error=>error.startsWith('uncertainty:')));
+ assert.equal(positive.valid,true);
+});
+
 test('rejects zero, negative and non-finite uncertainty',()=>{
  for(const uncertainty of [0,-0.01,NaN,Infinity]){
   assert.equal(provenance.validateMeasurementRecord(record('wheelbase',{uncertainty})).valid,false);
