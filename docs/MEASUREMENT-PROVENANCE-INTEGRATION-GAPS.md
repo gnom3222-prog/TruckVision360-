@@ -97,3 +97,52 @@ must not silently disable mirror geometry.
 - Keep `physicsParameters: null`, `provenanceVerified: false`,
   `safetyApproval: false`, and `plannerEligible: false` until a separate
   trusted evidence/authentication and engineering approval path exists.
+
+## Coordinate-frame semantics — required before any geometry adaptation
+
+The current profile bridge compares the trimmed `coordinateFrame` strings on
+required records with the profile's `coordinateFrame` string. This is only
+label equality. It is not a transform, does not establish a common origin,
+and does not prove that the axes are aligned. A shared label such as
+`vehicle-longitudinal-centreline-v1` is insufficient evidence on its own.
+
+Before implementing a transform-capable adapter, each frame definition must
+be versioned and carry an independently reviewed physical definition:
+
+- stable frame identifier and schema version;
+- physical origin/datum definition (for example, a surveyed tractor datum,
+  fifth-wheel pivot, or trailer kingpin datum), including its location on the
+  actual vehicle;
+- axis directions, handedness, and units;
+- an explicit rigid transform to the selected vehicle reference frame, with
+  a declared transform convention and source frame / target frame identifiers;
+- calibration/evidence reference, instrument and method metadata, uncertainty
+  for translation and orientation, measurement date, and independent review.
+
+For a rigid homogeneous transform, validation must reject non-finite entries,
+a malformed last row, non-orthonormal rotation, and a rotation determinant
+other than +1 within a documented numeric tolerance. Transform composition
+must verify frame identifiers and direction at every edge. Do not silently
+reinterpret a transform as its inverse.
+
+A valid mathematical transform still does not authenticate the survey or
+prove its physical datum. Keep evidence authentication, instrument
+calibration, reviewer authority, and engineering sign-off outside
+browser-supplied metadata. Until those trusted checks exist, frame assessment
+may report structural consistency only and must not set provenance verified,
+safety approval, or planner eligibility.
+
+Required tests before adding transform support:
+
+1. Same frame label with absent descriptor remains blocked.
+2. Same label but conflicting descriptor versions or datum definitions is
+   rejected.
+3. Non-finite, reflected, non-orthonormal, singular, and malformed transforms
+   are rejected.
+4. Transform direction and composition are tested with non-commuting
+   translation/rotation fixtures and explicit source/target identifiers.
+5. Missing uncertainty on translation or orientation blocks bounded
+   clearance.
+6. A structurally valid synthetic transform never authenticates evidence or
+   enables the planner.
+
