@@ -254,6 +254,9 @@ test('a denied camera permission leaves no active stream and explains how to ret
  await app.elements.cameraStart.fire('click');
  assert.equal(app.video.srcObject,null);
  assert.match(app.elements.cameraStatus.textContent,/Доступ к камере запрещён/);
+ assert.match(app.elements.cameraStatus.textContent,/Home Screen PWA/);
+ assert.match(app.elements.cameraStatus.textContent,/полностью закройте PWA/);
+ assert.match(app.elements.cameraStatus.textContent,/Автоматический повтор запроса не выполняется/);
 });
 
 test('an unexpectedly ended camera track clears stale state and allows a fresh permission request',async()=>{
