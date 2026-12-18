@@ -40,3 +40,16 @@ Record the device/OS/browser versions, launch mode (Safari tab or Home Screen ap
 ## Safety boundary
 
 Passing this checklist validates only the tested browser-camera workflow on the recorded device/software combination. It does not validate camera optics, 3D reconstruction, gate dimensions, vehicle calibration, obstacle detection, articulated swept-volume clearance, or real-world manoeuvre safety. No physical iPhone test is claimed by this document.
+
+
+## Exact WebKit 332895 reproduction sequence
+
+The reported trigger is more specific than a generic external-link round trip. On a physical iPhone Home Screen web app, the reporter's sequence is:
+
+1. Force-quit and relaunch the installed web app.
+2. Request microphone access from a separate minimal test control and grant it.
+3. Open and dismiss an ordinary `target="_blank" rel="noopener"` link using the in-app sheet.
+4. From an explicit user tap, request camera access with `getUserMedia({video:true})` and record the rejection name and elapsed time.
+5. Repeat as a control without opening the link, and compare with a normal Safari tab on the same origin.
+
+This microphone step belongs only to a separate platform-reproduction fixture. **TruckVision 360 must not request microphone access merely to reproduce or work around this camera issue.** Its production camera flow remains video-only and user-initiated. Do not add a microphone permission dependency, automatic retries, permission bypass, or silent fallback. The reporter's 3/3 reproduction on iPhone 15 Pro Max / iOS 27.2.1 is not an independent TruckVision test.
