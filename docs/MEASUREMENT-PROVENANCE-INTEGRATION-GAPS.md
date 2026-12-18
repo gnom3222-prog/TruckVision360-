@@ -172,3 +172,41 @@ control history for every route segment, obstacle and gate uncertainty, and
 independent validation against surveyed manoeuvres. A recommendation must
 compare both sides and both travel directions using the same validated inputs;
 otherwise it must report insufficient evidence rather than rank a side.
+
+
+## Planar transform implementation status — checked 2026-12-18
+
+The feature branch now contains `geometry-frame-transform.js` and
+`geometry-frame-compose.js`, with corresponding Node tests:
+`tests/geometry-frame-transform.test.js` and
+`tests/geometry-frame-compose.test.js`. This supersedes the earlier wording
+above that listed transform tests only as future work: the planar transform
+utilities and their unit tests have since been added.
+
+Verified file blob SHAs at this check:
+- `geometry-frame-transform.js`: `51d0b39f98c2bb05210dd7eab3075eb07ddd1553`
+- `geometry-frame-compose.js`: `796993527a6d3cb394fb3450a0a9f82ba674277c`
+- `tests/geometry-frame-transform.test.js`: `aa350aeae843f2387d5b65a777e767cdd5b0f6e1`
+- `tests/geometry-frame-compose.test.js`: `3abb8b3b66d52a3f4f2255114ea84c75f30de846`
+
+The utilities are planar XY transforms (metres, right-handed, +X forward,
++Y left), not a 3D rigid-body frame graph. They are present on
+`feat/measurement-provenance-registry-v1`, but are absent from `main` and
+are not called by `measurement-physics-adapter.js`. The adapter still compares
+frame labels, keeps `physicsParameters: null`, and returns
+`provenanceVerified: false`, `safetyApproval: false`, and
+`plannerEligible: false`.
+
+Accordingly, passing transform unit tests demonstrates only the correctness
+of synthetic planar transform operations. It does not show that the real
+tractor, fifth-wheel, kingpin, trailer, camera, or gate datums have been
+surveyed or transformed into a common frame. Do not remove the adapter's
+blockers or treat transform tests as calibration evidence. Full XYZ pose,
+roll/pitch, physical datum validation, and trusted evidence authentication
+remain separate work.
+
+CI was checked for commit
+`70b65fbcf977f09aa141f896a39f2bc4651225fd`: both the general TruckVision
+checks (run 50352599924) and Vehicle physics tests (run 50352599965) completed
+successfully on the PR event. These checks do not validate physical vehicle
+handling or real-device camera behavior.
