@@ -26,7 +26,7 @@
   trailerAxle1TireCenterSpacing:{min:0.01,max:1.5},trailerAxle2TireCenterSpacing:{min:0.01,max:1.5},trailerAxle3TireCenterSpacing:{min:0.01,max:1.5},
   tireWidth:{min:0.1,max:0.8},
   cabFront:{min:0.5,max:3.5},cabRear:{min:0.3,max:2.5},cabWidth:{min:1.8,max:2.55},
-  mirrorOutboard:{min:0,max:1},mirrorLongitudinal:{min:-2,max:8},mirrorLength:{min:0.2,max:2}
+  mirrorOutboard:{min:0,max:1,minExclusive:true},mirrorLongitudinal:{min:-2,max:8},mirrorLength:{min:0.2,max:2}
  });
  const isoDate=value=>{
   if(!text(value))return false;
@@ -48,13 +48,13 @@
   const limits=PARAMETER_LIMITS[record.parameter];
   if(text(record.parameter)&&!limits)errors.push('parameter: неизвестный геометрический параметр; допустимые параметры должны иметь объявленные границы.');
   if(!Number.isFinite(record.value))errors.push('value: значение должно быть конечным числом.');
-  if(limits&&Number.isFinite(record.value)&&(record.value<limits.min||record.value>limits.max)){
-   errors.push('value: '+record.parameter+' вне допустимого программного диапазона ['+limits.min+'; '+limits.max+'] м.');
+  if(limits&&Number.isFinite(record.value)&&(record.value<limits.min||(limits.minExclusive&&record.value===limits.min)||record.value>limits.max)){
+   errors.push('value: '+record.parameter+' вне допустимого программного диапазона '+(limits.minExclusive?'('+limits.min+'; ':'['+limits.min+'; ')+limits.max+'] м.');
   }
   if(limits&&Number.isFinite(record.value)&&Number.isFinite(record.uncertainty)&&record.uncertainty>0){
    const lower=record.value-record.uncertainty,upper=record.value+record.uncertainty;
-   if(lower<limits.min||upper>limits.max){
-    errors.push('uncertainty: интервал '+record.parameter+' ['+lower+'; '+upper+'] м выходит за допустимый программный диапазон ['+limits.min+'; '+limits.max+'] м.');
+   if(lower<limits.min||(limits.minExclusive&&lower<=limits.min)||upper>limits.max){
+    errors.push('uncertainty: интервал '+record.parameter+' ['+lower+'; '+upper+'] м выходит за допустимый программный диапазон '+(limits.minExclusive?'('+limits.min+'; ':'['+limits.min+'; ')+limits.max+'] м.');
    }
   }
   if(record.unit!=='m')errors.push('unit: для геометрии автопоезда требуется единица m.');
