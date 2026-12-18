@@ -146,3 +146,29 @@ Required tests before adding transform support:
 6. A structurally valid synthetic transform never authenticates evidence or
    enables the planner.
 
+
+
+## Planner trajectory model boundary — rechecked 2026-12-18
+
+The current `wheelTireTrajectoryDiagnostics()` implementation reports
+`model: 'rigid-body tire-center kinematic proxy'` and its trailer diagnostics
+report `model: 'single-equivalent-trailer-axle-group'`. The shared vehicle
+geometry resolves three longitudinal trailer-axle offsets and can report
+individual axle/tire tracks, but the trailer heading remains one rigid-body
+heading for the whole semitrailer.
+
+The implementation explicitly does not model independent axle steering,
+suspension compliance, tire deformation, lateral slip, load transfer, or
+contact forces. The composite Simpson refinement indicator is not a certified
+integration-error bound. Sampled chord travel can under-estimate curved path
+length. These outputs are useful diagnostics for the declared kinematic model,
+not a validated swept-volume guarantee for a loaded real tridem combination.
+
+Before using these diagnostics for a side/direction recommendation, retain
+fail-closed behavior unless all of the following are available: calibrated
+tractor and trailer datums, measured kingpin/fifth-wheel geometry, individual
+axle spacing and track data, tire/dual-wheel envelopes, steering and gear
+control history for every route segment, obstacle and gate uncertainty, and
+independent validation against surveyed manoeuvres. A recommendation must
+compare both sides and both travel directions using the same validated inputs;
+otherwise it must report insufficient evidence rather than rank a side.
