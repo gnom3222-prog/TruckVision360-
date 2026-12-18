@@ -42,3 +42,18 @@ The same page states that the dimensions refer to an unladen vehicle, liftable a
 The low-speed kinematic articulated-vehicle model is useful for computationally inexpensive path prediction, but it does not by itself model tyre slip, suspension compliance, load transfer, or all three trailer axle contact effects. Published work on tractor–semitrailer kinematics explicitly calls for validation before confident controller use: https://pure.tue.nl/ws/portalfiles/portal/212919196/1361880_KinematicVehicleModel.pdf
 
 This document records source applicability and calibration requirements. It does not certify the physical model, collision avoidance, or real-world manoeuvre safety.
+
+
+## Cross-document guard: do not mix FH 42T 3A and FH 42T LA201
+
+A separate official Volvo model-range sheet was rechecked on 2026-12-18:
+
+- **FH 42T LA201**, rear air suspension, document reference **FH 42T LA201 GBR 2026-09-25 ENG**: https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fh42tla2_gbr_eng.pdf
+- Its first-page table lists WB 3700 / 3800 mm, chassis length 6080 / 6180 mm, rear-axle-to-cab-rear dimension D 2643 / 2743 mm, and **F = 575 mm**.
+- The document labels F as the fifth-wheel position under EC Directive 96/53. It also specifies CHH-MED for the shown chassis dimensions and gives tyre assumptions and theoretical turning diameters.
+
+This is **not** the FH 42T 3A source identified above (FH 42T 3A01 DEU 2026-09-25 GER), whose table lists **F = 375 mm**. The different model-code/document identity and different F value are a concrete reason not to merge values from similarly named FH 4x2 sheets into one generic profile. Do not select either F value from axle configuration alone. Require a matching model code, market/build specification, chassis drawing and datum definition for the actual tractor.
+
+The 575 mm and 375 mm figures are source-labelled fifth-wheel dimensions, not automatically interchangeable with TruckVision's `hitchOffset`, `kingpinAxles`, or rear-axle-to-kingpin parameter. Keep all those mappings unverified until the drawing's reference points, sign convention and measurement datum have been matched to the code's coordinate frame.
+
+This comparison is a document-applicability check only. It does not identify the user's VIN/configuration, validate a trailer, or authorize planner geometry.
