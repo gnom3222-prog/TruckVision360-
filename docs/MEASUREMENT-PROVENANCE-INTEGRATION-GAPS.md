@@ -70,24 +70,19 @@ claim that any value has been measured.
 | Mirror vertical deflection | Required when mirror vertical profile is active and mirrors are present | Validate left and right bounds independently |
 | Auxiliary envelopes | If supplied, each entry needs explicit longitudinal/lateral/heading offsets and positive uncertainty; entries with vertical bounds also need both z bounds and positive vertical uncertainty | Treat every supplied auxiliary envelope as active data that must be validated; never silently ignore malformed entries |
 
-### Immediate schema mismatch to resolve
+### Mirror projection mismatch — addressed on this branch
 
-`PARAMETER_LIMITS.mirrorOutboard` currently permits a zero nominal value
-(`min: 0`), while `obstacleClearanceGeometryStatus()` rejects zero because
-it requires a strictly positive mirror outboard value. This is a mismatch
-between structural record validation and this clearance entry point. Before
-any integration can be considered complete, choose and encode an explicit
-policy:
+The registry now marks `mirrorOutboard` with an exclusive lower bound at 0 m.
+Its complete uncertainty interval must also remain strictly above 0 m. This
+matches the current `obstacleClearanceGeometryStatus()` contract without
+inventing a positive engineering minimum. The implementation and regression
+coverage are in commits `07e18f0d54615bd83fe4e8f7f4ea3e86e0e11750` and
+`3ccb1ff8cf1daec48698c7dabe22007558594a5f`.
 
-- either this entry point always models physical mirrors and the registry
-  must reject zero for its active mirror requirement; or
-- a future, explicitly versioned no-mirror clearance profile must be added
-  to the physics API and its tests, rather than treating zero as an implicit
-  way to disable mirrors.
-
-The second option requires changing and testing the physics contract; it must
-not be simulated by omitting the mirror record while calling the current
-`obstacleClearanceGeometryStatus()`.
+This policy is appropriate only for the current entry point, which always
+models physical mirrors. A no-mirror clearance profile would require a
+separately versioned physics API and tests; omission of the mirror record
+must not silently disable mirror geometry.
 
 ### Adapter acceptance tests still required
 
@@ -95,7 +90,7 @@ not be simulated by omitting the mirror record while calling the current
   above for the exact `obstacleClearanceGeometryStatus` entry point.
 - Assert conditional activation/deactivation for each vertical profile and
   for mirrors, including malformed-but-truthy motion objects.
-- Assert that a zero `mirrorOutboard` cannot be described as clearance-ready.
+- Regression now asserts that zero `mirrorOutboard` and an uncertainty interval touching zero are rejected; retain this coverage.
 - Assert that every required parameter maps to exactly one physics field and
   its uncertainty field; unknown or unmapped active inputs block adaptation.
 - Assert that the combined result includes both geometry and wheel diagnostics.
