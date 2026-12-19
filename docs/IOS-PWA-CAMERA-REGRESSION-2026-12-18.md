@@ -71,3 +71,14 @@ Sources checked 2026-12-19:
 - https://bugs.webkit.org/show_bug.cgi?id=327237
 
 This release-note review is not a physical-device test and does not establish whether either WebKit issue reproduces or is fixed on a particular iPhone.
+
+
+## Safari 27.4 beta watch — 2026-12-19
+
+Apple's release index lists Safari 27.4 beta (20626.2.3), released 2026-12-15. This is a beta build, not a production baseline. Do not treat beta behavior as evidence about the shipping iOS Safari version.
+
+- If a supported test device is deliberately enrolled in the relevant beta program, run the same permission matrix separately and label every result **Safari 27.4 beta** with the exact OS/build. Do not mix beta results with Safari 27.3 production results.
+- Recheck WebKit 332895 and 327237 status before each device test. As of this documentation update, the public reports remain the basis for regression coverage; no fix is inferred from the existence of a new beta release.
+- Keep production acceptance anchored to the released Safari/iOS build actually deployed on the test device. A passing beta run is exploratory only; a failing beta run does not establish a production regression.
+
+Source checked 2026-12-19: https://developer.apple.com/documentation/safari-release-notes
