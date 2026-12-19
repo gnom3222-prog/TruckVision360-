@@ -54,3 +54,20 @@ The reported trigger is more specific than a generic external-link round trip. O
 5. Repeat as a control without opening the link, and compare with a normal Safari tab on the same origin.
 
 This microphone step belongs only to a separate platform-reproduction fixture. **TruckVision 360 must not request microphone access merely to reproduce or work around this camera issue.** Its production camera flow remains video-only and user-initiated. Do not add a microphone permission dependency, automatic retries, permission bypass, or silent fallback. The reporter's 3/3 reproduction on iPhone 15 Pro Max / iOS 27.2.1 is not an independent TruckVision test.
+
+
+## Safari 27.3 release check — 2026-12-19
+
+Apple's Safari 27.3 release notes state that Safari 27.3 was released on 2026-12-14 for iOS 27.3 and other Apple platforms. The published resolved-issues list includes several media/WebRTC changes, but does not identify WebKit reports 332895 or 327237 as fixed. Do not infer either permission issue is resolved from the Safari version alone.
+
+- Repeat the full Home Screen PWA permission matrix on iOS 27.3, recording the exact build and whether the site is a standalone web app or a Safari bookmark.
+- For bug 332895, keep the microphone-grant + in-app `target="_blank"` sheet + subsequent video-only request sequence in a separate platform fixture. Production TruckVision remains video-only.
+- For bug 327237, test cold relaunch separately and record whether a permission prompt recurs. A prompt recurrence is a platform behavior to report, not a reason to bypass explicit user activation.
+- Compare both results with a normal Safari tab on the same origin and permission settings.
+
+Sources checked 2026-12-19:
+- https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes
+- https://bugs.webkit.org/show_bug.cgi?id=332895
+- https://bugs.webkit.org/show_bug.cgi?id=327237
+
+This release-note review is not a physical-device test and does not establish whether either WebKit issue reproduces or is fixed on a particular iPhone.
