@@ -55,26 +55,67 @@ function blockedResult(descriptor,profileCompatibility,measurementAdaptation,rea
 }
 
 function evaluateProfileCoordinateFrameCompatibility(profile,records,requiredParameters) {
- const expected=profile.coordinateFrame.trim();
+ const expected=profile&&typeof profile.coordinateFrame==='string'?profile.coordinateFrame.trim():'';
  const mismatches=[];
- if(Array.isArray(records)) {
-  for(const parameter of requiredParameters) {
-   const matches=records.filter(record=>record&&typeof record==='object'&&!Array.isArray(record)&&record.parameter===parameter);
-   if(matches.length!==1||typeof matches[0].coordinateFrame!=='string'||matches[0].coordinateFrame.trim().length===0) continue;
-   const actual=matches[0].coordinateFrame.trim();
-   if(actual!==expected) mismatches.push({parameter,actualCoordinateFrame:actual,expectedCoordinateFrame:expected});
+ const missing=[];
+ const duplicates=[];
+ const invalidRecords=[];
+ if(!expected) return Object.freeze({
+  valid:false,expectedCoordinateFrame:null,mismatches:Object.freeze([]),
+  missing:Object.freeze([...requiredParameters]),duplicates:Object.freeze([]),
+  invalidRecords:Object.freeze([]),
+  reason:'В профиле не задана система координат.'
+ });
+ if(!Array.isArray(records)) return Object.freeze({
+  valid:false,expectedCoordinateFrame:expected,mismatches:Object.freeze([]),
+  missing:Object.freeze([...requiredParameters]),duplicates:Object.freeze([]),
+  invalidRecords:Object.freeze([]),
+  reason:'Записи измерений должны быть массивом.'
+ });
+ const validRecords=[];
+ for(let index=0;index<records.length;index++) {
+  if(!Object.prototype.hasOwnProperty.call(records,index)) {
+   invalidRecords.push(Object.freeze({index,parameter:null,reason:'Пустой элемент массива измерений.'}));
+   continue;
   }
+  const record=records[index];
+  if(!record||typeof record!=='object'||Array.isArray(record)) {
+   invalidRecords.push(Object.freeze({index,parameter:null,reason:'Некорректная запись измерения.'}));
+   continue;
+  }
+  if(typeof record.parameter!=='string'||record.parameter.trim().length===0||
+     typeof record.coordinateFrame!=='string'||record.coordinateFrame.trim().length===0) {
+   invalidRecords.push(Object.freeze({
+    index,parameter:typeof record.parameter==='string'?record.parameter:null,
+    reason:'Запись должна содержать имя параметра и непустую систему координат.'
+   }));
+   continue;
+  }
+  validRecords.push({index,record,parameter:record.parameter.trim(),frame:record.coordinateFrame.trim()});
  }
+ for(const parameter of requiredParameters) {
+  const matches=validRecords.filter(item=>item.parameter===parameter);
+  if(matches.length===0) missing.push(parameter);
+  else if(matches.length>1) duplicates.push(parameter);
+ }
+ for(const item of validRecords) {
+  if(item.frame!==expected) mismatches.push(Object.freeze({
+   index:item.index,parameter:item.parameter,
+   actualCoordinateFrame:item.frame,expectedCoordinateFrame:expected
+  }));
+ }
+ const valid=missing.length===0&&duplicates.length===0&&invalidRecords.length===0&&mismatches.length===0;
  return Object.freeze({
-  valid:mismatches.length===0,
-  expectedCoordinateFrame:expected,
-  mismatches:Object.freeze(mismatches.map(item=>Object.freeze(item))),
-  reason:mismatches.length
-   ?'Критические измерения не совпадают с системой координат выбранного профиля.'
-   :'Метки систем координат присутствующих однозначных записей совпадают с профилем.'
+  valid,expectedCoordinateFrame:expected,
+  mismatches:Object.freeze(mismatches),
+  missing:Object.freeze(missing),
+  duplicates:Object.freeze(duplicates),
+  invalidRecords:Object.freeze(invalidRecords),
+  reason:valid
+   ?'Системы координат всех корректных записей совпадают с профилем; структурные пропуски не обнаружены.'
+   :'Обнаружены отсутствующие, повторные или некорректные записи либо несовпадение систем координат.'
  });
 }
-
 function adaptProfileMeasurementRecords(profile, records, options={}) {
  const descriptor=profileApi.validateClearanceProfile(profile);
  if(!descriptor.valid) return blockedResult(
