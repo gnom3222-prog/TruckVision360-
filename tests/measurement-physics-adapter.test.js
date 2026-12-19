@@ -99,3 +99,21 @@ test('maps independently measured tractor tracks and body envelope with uncertai
  assert.equal(result.physicsParameters,null);
  assert.equal(result.safetyApproval,false);
 });
+
+
+test('maps selected tractor rear dual-wheel representation and preserves uncertainty',()=>{
+ const groupKey='tractorRearTireGroupWidth';
+ const group=adapter.adaptMeasurementRecords([record(groupKey)],{requiredParameters:[groupKey]});
+ assert.equal(group.mappedCandidate.tractorRearTireGroupWidth,0.755);
+ assert.equal(group.mappedCandidate.tractorRearTireGroupWidthUncertainty,0.01);
+ const spacingKey='tractorRearTireCenterSpacing';
+ const spacing=adapter.adaptMeasurementRecords([record(spacingKey),record('tireWidth')],{requiredParameters:[spacingKey,'tireWidth']});
+ assert.equal(spacing.mappedCandidate.tractorRearTireCenterSpacing,0.755);
+ assert.equal(spacing.mappedCandidate.tractorRearTireCenterSpacingUncertainty,0.01);
+ assert.equal(spacing.mappedCandidate.tireWidth,0.45);
+ assert.equal(spacing.mappedCandidate.tireWidthUncertainty,0.01);
+ assert.equal(spacing.blockers.includes('tractorRearTireCenterSpacing'),false);
+ assert.equal(spacing.physicsParameters,null);
+ assert.equal(spacing.provenanceVerified,false);
+ assert.equal(spacing.safetyApproval,false);
+});
