@@ -63,3 +63,12 @@ Keep both scenarios in the physical-device acceptance matrix. Record the exact i
 Apple's Safari release-notes index lists Safari 27.4 Beta as released on 2026-12-15 (build 20626.2.3). This is a beta release, not evidence that the production iOS 27.3 behavior has changed. The published 27.4 beta notes were checked on 2026-12-20; they do not identify WebKit Bugzilla #332895 or #327237 as fixed. Keep both permission scenarios open and repeat them on the exact target iOS build. Do not treat beta release notes as device validation or as a workaround.
 
 Source: https://developer.apple.com/documentation/safari-release-notes/ (Safari 27.4 Beta Release Notes, released 2026-12-15).
+
+
+## Speech synthesis / media-capture regression to include in device tests (2026-12-21)
+
+WebKit Bugzilla [#218815](https://bugs.webkit.org/show_bug.cgi?id=218815) is currently marked RESOLVED FIXED. However, comments added in September–November 2026 report renewed reproduction on iOS 27.0/27.0.1/27.2: invoking `speechSynthesis.speak()` while a getUserMedia capture is active may mute microphone and video tracks, with no subsequent `unmute` event. Comment 30 records WebKit commit `326042@main` (2026-11-07); comment 31 (2026-11-17) says Safari 27.3 beta 2 did not contain that change at the time. This history does not establish which later shipping iOS builds include the fix.
+
+For TruckVision, add a separate device regression scenario: start video-only gate capture, record track `mute`/`unmute`/`ended`, invoke the existing voice assistant's speech output without changing its implementation, and verify whether the video track continues delivering fresh frames. If the track mutes or frame freshness stops, stop capture, invalidate calibration and pending measurements, and require an explicit user-driven camera restart. Do not silently retry or infer recovery from permission state. Keep this scenario separate from the #332895 permission-dialog test.
+
+This is a compatibility test requirement, not a request to modify `voice.js`; no voice implementation change is authorized by this finding alone. Sources: WebKit Bugzilla #218815 comments 24–31, especially the 2026-11-06 device reports and 2026-11-17 release-branch note.
