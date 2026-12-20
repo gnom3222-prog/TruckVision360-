@@ -47,3 +47,12 @@ A live video stream is not a calibrated measuring instrument. Perspective, lens 
 ## Release gate
 
 Do not mark iPhone/PWA camera acceptance complete until the matrix has been run on the target iPhone in both Safari tab and installed Home Screen PWA modes, with exact OS build and repeatable results recorded. Automated JavaScript tests cannot replace this device test.
+
+
+## Safari 27.3 release-note check (2026-12-20)
+
+Apple lists Safari 27.3 as released on 2026-12-14 for iOS 27.3 and other platforms: https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes.
+
+The published Safari 27.3 release notes were reviewed on 2026-12-20. They do not mention WebKit Bugzilla #332895 or #327237, nor a fix for the specific Home Screen PWA camera-permission behaviors described in those reports. This is only a release-note check; it is not evidence that the bugs affect every iOS 27.3 device, nor proof that no related implementation change exists outside the published notes.
+
+Keep both scenarios in the physical-device acceptance matrix. Record the exact iOS build and test Safari tab and installed Home Screen PWA separately. Do not mark the permission regression closed based on the Safari version alone.
