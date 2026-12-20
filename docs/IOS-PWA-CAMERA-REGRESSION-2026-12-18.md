@@ -82,3 +82,21 @@ Apple's release index lists Safari 27.4 beta (20626.2.3), released 2026-12-15. T
 - Keep production acceptance anchored to the released Safari/iOS build actually deployed on the test device. A passing beta run is exploratory only; a failing beta run does not establish a production regression.
 
 Source checked 2026-12-19: https://developer.apple.com/documentation/safari-release-notes
+
+
+## Public platform recheck — 2026-12-20
+
+A fresh public-source check on 2026-12-20 still lists both reports as **NEW**:
+
+- [WebKit 332895](https://bugs.webkit.org/show_bug.cgi?id=332895): the report remains open. Its description records a 3/3 reproduction on iPhone 15 Pro Max / iOS 27.2.1 for the sequence involving microphone permission, dismissing an in-app link sheet, and then requesting camera access. The reported camera request rejects with `NotAllowedError` without showing a prompt; force-quitting the web app clears the condition in the reporter's tests. The report's proposed internal Safari-shell explanation is explicitly unverified static analysis, not an established root cause.
+- [WebKit 327237](https://bugs.webkit.org/show_bug.cgi?id=327237): the report remains open and describes camera/microphone permission being requested again after each cold launch of a Home Screen web app. It is separate from the in-session link-sheet failure in 332895.
+- [Safari 27.3 release notes](https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes): released 2026-12-14 (20626.1.17). The published resolved-issues list reviewed on 2026-12-20 does not name either report as fixed. The release includes other Web Apps and media changes, which must not be interpreted as a fix for these permission cases.
+
+No change to the acceptance gate follows from this recheck: production camera access stays video-only and requires a direct user action; no automatic retry or microphone dependency is permitted. A failure remains measurement-blocking. The only claimed recovery is the documented user action of force-quitting and relaunching the PWA, or using a normal Safari tab as a control.
+
+Sources checked 2026-12-20:
+- https://bugs.webkit.org/show_bug.cgi?id=332895
+- https://bugs.webkit.org/show_bug.cgi?id=327237
+- https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes
+
+This is a documentation refresh only. It is not a physical-device reproduction, does not identify the browser's internal root cause, and does not establish that TruckVision 360 has been tested on iPhone.
