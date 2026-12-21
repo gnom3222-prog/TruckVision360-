@@ -55,21 +55,31 @@ function blockedResult(descriptor,profileCompatibility,measurementAdaptation,rea
 function evaluateProfileCoordinateFrameCompatibility(profile,records,requiredParameters) {
  const expected=profile.coordinateFrame.trim();
  const mismatches=[];
- if(Array.isArray(records)) {
-  for(const parameter of requiredParameters) {
-   const matches=records.filter(record=>record&&typeof record==='object'&&!Array.isArray(record)&&record.parameter===parameter);
-   if(matches.length!==1||typeof matches[0].coordinateFrame!=='string'||matches[0].coordinateFrame.trim().length===0) continue;
-   const actual=matches[0].coordinateFrame.trim();
-   if(actual!==expected) mismatches.push({parameter,actualCoordinateFrame:actual,expectedCoordinateFrame:expected});
+ const missing=[];
+ for(const parameter of requiredParameters) {
+  const matches=Array.isArray(records)
+   ?records.filter(record=>record&&typeof record==='object'&&!Array.isArray(record)&&record.parameter===parameter)
+   :[];
+  if(matches.length!==1) {
+   missing.push({parameter,reason:matches.length===0?'missing-or-invalid-record':'ambiguous-duplicate-record'});
+   continue;
   }
+  const frame=matches[0].coordinateFrame;
+  if(typeof frame!=='string'||frame.trim().length===0) {
+   missing.push({parameter,reason:'coordinate-frame-not-declared'});
+   continue;
+  }
+  const actual=frame.trim();
+  if(actual!==expected) mismatches.push({parameter,actualCoordinateFrame:actual,expectedCoordinateFrame:expected});
  }
  return Object.freeze({
-  valid:mismatches.length===0,
+  valid:mismatches.length===0&&missing.length===0,
   expectedCoordinateFrame:expected,
   mismatches:Object.freeze(mismatches.map(item=>Object.freeze(item))),
-  reason:mismatches.length
-   ?'Критические измерения не совпадают с системой координат выбранного профиля.'
-   :'Метки систем координат присутствующих однозначных записей совпадают с профилем.'
+  missing:Object.freeze(missing.map(item=>Object.freeze(item))),
+  reason:mismatches.length||missing.length
+   ?'Для части критических измерений система координат отсутствует, неоднозначна или не совпадает с профилем.'
+   :'Для всех обязательных измерений однозначно указаны совпадающие метки систем координат.'
  });
 }
 
