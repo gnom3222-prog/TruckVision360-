@@ -242,11 +242,11 @@ test('mixed tractor and tridem profile maps only selected wheel fields with inde
  profile.wheelRepresentations.tractorRear='tire-centres';
  profile.wheelRepresentations.trailerAxles=['group-width','tire-centres','group-width'];
  const required=bridge.requiredProvenanceParameters(profile);
- const records=required.map(parameter=>{
+ const records=required.map((parameter,index)=>{
   const limits=provenance.PARAMETER_LIMITS[parameter];
   const value=(limits.min+limits.max)/2;
   return {
-   parameter,value,unit:'m',uncertainty:0.012,
+   parameter,value,unit:'m',uncertainty:0.005+index*0.001,
    method:'independent dimensional survey',source:'survey record',
    evidenceRef:'evidence://mixed-wheel-profile/'+parameter,
    coordinateFrame:profile.coordinateFrame,
@@ -258,15 +258,15 @@ test('mixed tractor and tridem profile maps only selected wheel fields with inde
  const result=bridge.adaptProfileMeasurementRecords(profile,records);
  const mapped=result.measurementAdaptation.mappedCandidate;
  assert.equal(mapped.tractorRearTireCenterSpacing,0.755);
- assert.equal(mapped.tractorRearTireCenterSpacingUncertainty,0.012);
+ assert.equal(mapped.tractorRearTireCenterSpacingUncertainty,0.005+required.indexOf('tractorRearTireCenterSpacing')*0.001);
  assert.equal(mapped.trailerAxle1TireGroupWidth,0.755);
- assert.equal(mapped.trailerAxle1TireGroupWidthUncertainty,0.012);
+ assert.equal(mapped.trailerAxle1TireGroupWidthUncertainty,0.005+required.indexOf('trailerAxle1TireGroupWidth')*0.001);
  assert.equal(mapped.trailerAxle2TireCenterSpacing,0.755);
- assert.equal(mapped.trailerAxle2TireCenterSpacingUncertainty,0.012);
+ assert.equal(mapped.trailerAxle2TireCenterSpacingUncertainty,0.005+required.indexOf('trailerAxle2TireCenterSpacing')*0.001);
  assert.equal(mapped.trailerAxle3TireGroupWidth,0.755);
- assert.equal(mapped.trailerAxle3TireGroupWidthUncertainty,0.012);
+ assert.equal(mapped.trailerAxle3TireGroupWidthUncertainty,0.005+required.indexOf('trailerAxle3TireGroupWidth')*0.001);
  assert.equal(mapped.tireWidth,0.45);
- assert.equal(mapped.tireWidthUncertainty,0.012);
+ assert.equal(mapped.tireWidthUncertainty,0.005+required.indexOf('tireWidth')*0.001);
  assert.equal(Object.hasOwn(mapped,'tractorRearTireGroupWidth'),false);
  assert.equal(Object.hasOwn(mapped,'trailerAxle2TireGroupWidth'),false);
  assert.equal(result.physicsParameters,null);
