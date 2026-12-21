@@ -234,3 +234,43 @@ test('mixed tractor and tridem wheel representations preserve independent proven
  assert.ok(required.includes('trailerAxle1TireGroupWidth'));
  assert.ok(required.includes('trailerAxle3TireGroupWidth'));
 });
+
+
+test('mixed tractor and tridem profile maps only selected wheel fields with independent uncertainty',()=>{
+ const provenance=require('../measurement-provenance.js');
+ const profile=validProfile();
+ profile.wheelRepresentations.tractorRear='tire-centres';
+ profile.wheelRepresentations.trailerAxles=['group-width','tire-centres','group-width'];
+ const required=bridge.requiredProvenanceParameters(profile);
+ const records=required.map(parameter=>{
+  const limits=provenance.PARAMETER_LIMITS[parameter];
+  const value=(limits.min+limits.max)/2;
+  return {
+   parameter,value,unit:'m',uncertainty:0.012,
+   method:'independent dimensional survey',source:'survey record',
+   evidenceRef:'evidence://mixed-wheel-profile/'+parameter,
+   coordinateFrame:profile.coordinateFrame,
+   measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+   measuredBy:'operator-a',reviewedBy:'reviewer-b',
+   reviewedAt:'2026-12-01T11:00:00Z'
+  };
+ });
+ const result=bridge.adaptProfileMeasurementRecords(profile,records);
+ const mapped=result.measurementAdaptation.mappedCandidate;
+ assert.equal(mapped.tractorRearTireCenterSpacing,0.755);
+ assert.equal(mapped.tractorRearTireCenterSpacingUncertainty,0.012);
+ assert.equal(mapped.trailerAxle1TireGroupWidth,0.755);
+ assert.equal(mapped.trailerAxle1TireGroupWidthUncertainty,0.012);
+ assert.equal(mapped.trailerAxle2TireCenterSpacing,0.755);
+ assert.equal(mapped.trailerAxle2TireCenterSpacingUncertainty,0.012);
+ assert.equal(mapped.trailerAxle3TireGroupWidth,0.755);
+ assert.equal(mapped.trailerAxle3TireGroupWidthUncertainty,0.012);
+ assert.equal(mapped.tireWidth,0.45);
+ assert.equal(mapped.tireWidthUncertainty,0.012);
+ assert.equal(Object.hasOwn(mapped,'tractorRearTireGroupWidth'),false);
+ assert.equal(Object.hasOwn(mapped,'trailerAxle2TireGroupWidth'),false);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+ assert.equal(result.plannerEligible,false);
+});
