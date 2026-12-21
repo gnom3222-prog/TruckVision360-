@@ -81,3 +81,14 @@ The Safari 27.4 beta notes (released 2026-12-15, build 20626.2.3) list a WebRTC 
 WebKit's #218815 history records commit 326042@main on 2026-11-07. The commit changes speech synthesis to use an auxiliary audio session so speech can mix with an active PlayAndRecord capture session. Later reports on iOS 27.0–27.2 still describe track muting, and the 2026-11-17 comment says Safari 27.3 beta 2 did not contain the change at that time. The exact shipping iOS build containing this commit is not established by the public release notes reviewed here. Keep the device regression test until verified on the target build.
 
 Sources: https://developer.apple.com/documentation/safari-release-notes/safari-27_4-release-notes.md ; https://bugs.webkit.org/show_bug.cgi?id=218815 ; https://chromium.googlesource.com/external/github.com/WebKit/webkit/+/561aa7408385d87cc4b59ea8874783d1964f8118
+
+
+## WebKit permission issue status recheck (2026-12-21)
+
+The public Bugzilla pages were re-opened on 2026-12-21. WebKit #332895 still shows status NEW; its page retains the 2026-11-23 report and the iPhone 15 Pro Max / iOS 27.2.1 reproduction details. The report's three test-arm runs and one control run are reporter-supplied evidence, not an independent TruckVision device test.
+
+WebKit #327237 also still shows status NEW. Its report describes permission prompting again after each cold launch of a Home Screen web app on iPhone 14 / iOS 26.6.2. No newer public comments or resolution were visible on the page at this check.
+
+Keep the two cases separate: #332895 concerns a silent denial after dismissing an in-app link sheet; #327237 concerns permission persistence across cold launches. Do not use a permission-state query or a prior grant as proof that a camera stream can start. Continue to require an explicit user action, handle the actual `getUserMedia()` result, and invalidate measurement state whenever capture cannot be established.
+
+Sources checked 2026-12-21: https://bugs.webkit.org/show_bug.cgi?id=332895 ; https://bugs.webkit.org/show_bug.cgi?id=327237 .
