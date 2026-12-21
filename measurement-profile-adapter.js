@@ -8,6 +8,7 @@ const provenanceApi=require('./measurement-provenance.js');
 
 function requiredProvenanceParameters(profile) {
  const result=provenanceApi.requiredGeometryParametersForProfile({
+  tractorRear:profile&&profile.wheelRepresentations&&profile.wheelRepresentations.tractorRear,
   trailerAxles:profile&&profile.wheelRepresentations&&profile.wheelRepresentations.trailerAxles
  });
  return result.valid?[...result.requiredParameters]:[];
@@ -16,9 +17,6 @@ function requiredProvenanceParameters(profile) {
 function inspectProfileCompatibility(profile) {
  const unsupportedWheelRepresentations=[];
  if(profile&&profile.wheelRepresentations&&typeof profile.wheelRepresentations==='object') {
-  if(profile.wheelRepresentations.tractorRear==='tire-centres') {
-   unsupportedWheelRepresentations.push('tractorRear:tire-centres');
-  }
   if(!Array.isArray(profile.wheelRepresentations.trailerAxles)||profile.wheelRepresentations.trailerAxles.length!==3) {
    unsupportedWheelRepresentations.push('trailerAxles:expected-three-representations');
   } else {

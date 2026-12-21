@@ -234,3 +234,34 @@ test('rejects malformed, sparse and unknown extra records in an otherwise comple
  assert.equal(sparseResult.recordErrors.length,1);
  assert.equal(sparseResult.recordErrors[0].index,complete.length);
 });
+
+
+test('derives tractor rear dual-wheel provenance from the selected representation',()=>{
+ const group=provenance.requiredGeometryParametersForProfile({tractorRear:'group-width',trailerAxles:['group-width','group-width','group-width']});
+ assert.equal(group.valid,true);
+ assert.ok(group.requiredParameters.includes('tractorRearTireGroupWidth'));
+ assert.ok(!group.requiredParameters.includes('tractorRearTireCenterSpacing'));
+ const centres=provenance.requiredGeometryParametersForProfile({tractorRear:'tire-centres',trailerAxles:['group-width','group-width','group-width']});
+ assert.equal(centres.valid,true);
+ assert.ok(!centres.requiredParameters.includes('tractorRearTireGroupWidth'));
+ assert.ok(centres.requiredParameters.includes('tractorRearTireCenterSpacing'));
+ assert.ok(centres.requiredParameters.includes('tireWidth'));
+});
+
+test('rejects unknown tractor rear wheel representation without partial requirements',()=>{
+ const result=provenance.requiredGeometryParametersForProfile({tractorRear:'unknown',trailerAxles:['group-width','group-width','group-width']});
+ assert.equal(result.valid,false);
+ assert.deepEqual(result.requiredParameters,[]);
+});
+
+test('validates tractor rear dual-wheel measurements against physical parameter bounds',()=>{
+ const physics=require('../vehicle-physics.js');
+ for(const parameter of ['tractorRearTireGroupWidth','tractorRearTireCenterSpacing']){
+  const registryBounds=provenance.PARAMETER_LIMITS[parameter];
+  const physicsBounds=physics.VEHICLE_PARAMETER_LIMITS[parameter];
+  assert.ok(physicsBounds,parameter+' must exist in the vehicle physics schema');
+  assert.ok(registryBounds.min>=physicsBounds.min,parameter+' registry minimum must stay inside physics bounds');
+  assert.ok(registryBounds.max<=physicsBounds.max,parameter+' registry maximum must stay inside physics bounds');
+  assert.equal(provenance.validateMeasurementRecord(record(parameter)).valid,true,parameter);
+ }
+});

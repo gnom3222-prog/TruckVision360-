@@ -78,10 +78,10 @@ test('mixed profile maps only selected tire-centres measurements with their unce
  const profile=validProfile();
  profile.wheelRepresentations.trailerAxles=['group-width','tire-centres','tire-centres'];
  const required=bridge.requiredProvenanceParameters(profile);
- const records=required.map(parameter=>{
+ const records=required.map((parameter,index)=>{
   const limits=require('../measurement-provenance.js').PARAMETER_LIMITS[parameter];
   return {
-   parameter,value:(limits.min+limits.max)/2,unit:'m',uncertainty:0.01,
+   parameter,value:(limits.min+limits.max)/2,unit:'m',uncertainty:0.005+index*0.001,
    method:'independent dimensional survey',source:'survey record',
    evidenceRef:'evidence://'+parameter,
    coordinateFrame:'vehicle-longitudinal-centreline-v1',
@@ -93,11 +93,11 @@ test('mixed profile maps only selected tire-centres measurements with their unce
  const result=bridge.adaptProfileMeasurementRecords(profile,records);
  const mapped=result.measurementAdaptation.mappedCandidate;
  assert.equal(mapped.trailerAxle2TireCenterSpacing,0.755);
- assert.equal(mapped.trailerAxle2TireCenterSpacingUncertainty,0.01);
+ assert.equal(mapped.trailerAxle2TireCenterSpacingUncertainty,0.005+required.indexOf('trailerAxle2TireCenterSpacing')*0.001);
  assert.equal(mapped.trailerAxle3TireCenterSpacing,0.755);
- assert.equal(mapped.trailerAxle3TireCenterSpacingUncertainty,0.01);
+ assert.equal(mapped.trailerAxle3TireCenterSpacingUncertainty,0.005+required.indexOf('trailerAxle3TireCenterSpacing')*0.001);
  assert.equal(mapped.tireWidth,0.45);
- assert.equal(mapped.tireWidthUncertainty,0.01);
+ assert.equal(mapped.tireWidthUncertainty,0.005+required.indexOf('tireWidth')*0.001);
  assert.equal(Object.hasOwn(mapped,'trailerAxle2TireGroupWidth'),false);
  assert.equal(Object.hasOwn(mapped,'trailerAxle3TireGroupWidth'),false);
  assert.equal(result.physicsParameters,null);
@@ -199,4 +199,38 @@ test('profile bridge accepts matching coordinate-frame labels without certifying
  assert.equal(result.provenanceVerified,false);
  assert.equal(result.safetyApproval,false);
  assert.equal(result.plannerEligible,false);
+});
+
+
+test('profile bridge supports tractor rear group-width and tire-centres representations',()=>{
+ const groupProfile=validProfile();
+ groupProfile.wheelRepresentations.tractorRear='group-width';
+ const groupRequired=bridge.requiredProvenanceParameters(groupProfile);
+ assert.ok(groupRequired.includes('tractorRearTireGroupWidth'));
+ assert.ok(!groupRequired.includes('tractorRearTireCenterSpacing'));
+ const centresProfile=validProfile();
+ centresProfile.wheelRepresentations.tractorRear='tire-centres';
+ const centresRequired=bridge.requiredProvenanceParameters(centresProfile);
+ assert.ok(!centresRequired.includes('tractorRearTireGroupWidth'));
+ assert.ok(centresRequired.includes('tractorRearTireCenterSpacing'));
+ assert.ok(centresRequired.includes('tireWidth'));
+ const result=bridge.adaptProfileMeasurementRecords(centresProfile,[]);
+ assert.equal(result.profileCompatibility.valid,true);
+ assert.equal(result.measurementAdaptation.status,'blocked');
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.plannerEligible,false);
+});
+
+test('mixed tractor and tridem wheel representations preserve independent provenance mapping',()=>{
+ const profile=validProfile();
+ profile.wheelRepresentations.tractorRear='tire-centres';
+ profile.wheelRepresentations.trailerAxles=['group-width','tire-centres','group-width'];
+ const required=bridge.requiredProvenanceParameters(profile);
+ assert.ok(required.includes('tractorRearTireCenterSpacing'));
+ assert.ok(required.includes('trailerAxle2TireCenterSpacing'));
+ assert.ok(required.includes('tireWidth'));
+ assert.ok(!required.includes('tractorRearTireGroupWidth'));
+ assert.ok(!required.includes('trailerAxle2TireGroupWidth'));
+ assert.ok(required.includes('trailerAxle1TireGroupWidth'));
+ assert.ok(required.includes('trailerAxle3TireGroupWidth'));
 });

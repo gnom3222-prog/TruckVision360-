@@ -6,7 +6,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const REQUIRED_GEOMETRY_PARAMETERS=Object.freeze([
-  'tractorSteeringTrack','tractorFrontTrack','tractorRearTrack',
+  'tractorSteeringTrack','tractorFrontTrack','tractorRearTrack','tractorRearTireGroupWidth',
   'tractorFrontOverhang','tractorRearOverhang','tractorBodyWidth',
   'wheelbase','hitchOffset','kingpinAxles','trailerLength','trailerWidth',
   'trailerAxleSpacing12','trailerAxleSpacing23',
@@ -17,6 +17,7 @@
  const text=value=>typeof value==='string'&&value.trim().length>0;
  const PARAMETER_LIMITS=Object.freeze({
   tractorSteeringTrack:{min:1,max:3.5},tractorFrontTrack:{min:1,max:3.5},tractorRearTrack:{min:1,max:3.5},
+  tractorRearTireGroupWidth:{min:0.01,max:1.5},tractorRearTireCenterSpacing:{min:0.01,max:1.5},
   tractorFrontOverhang:{min:1,max:10},tractorRearOverhang:{min:0.2,max:5},tractorBodyWidth:{min:1.8,max:3.2},
   wheelbase:{min:1,max:15},hitchOffset:{min:0,max:5},kingpinAxles:{min:0.5,max:30},
   trailerLength:{min:4,max:30},trailerWidth:{min:1.5,max:5},
@@ -121,12 +122,22 @@
  }
  function requiredGeometryParametersForProfile(profile){
   const representations=profile&&profile.trailerAxles;
+  const tractorRear=profile&&profile.tractorRear;
+  if(tractorRear!==undefined&&tractorRear!=='group-width'&&tractorRear!=='tire-centres'){
+   return {valid:false,requiredParameters:[],reason:'Для задней колёсной группы тягача требуется поддерживаемое представление.'};
+  }
   if(!Array.isArray(representations)||representations.length!==3||
      representations.some(value=>value!=='group-width'&&value!=='tire-centres')){
    return {valid:false,requiredParameters:[],reason:'Для трёх осей требуется ровно три поддерживаемых представления колёс.'};
   }
   const required=[...REQUIRED_GEOMETRY_PARAMETERS];
   let needsTireWidth=false;
+  if(tractorRear==='tire-centres'){
+   const groupIndex=required.indexOf('tractorRearTireGroupWidth');
+   if(groupIndex>=0)required.splice(groupIndex,1);
+   required.push('tractorRearTireCenterSpacing');
+   needsTireWidth=true;
+  }
   representations.forEach((representation,index)=>{
    if(representation!=='tire-centres')return;
    const groupKey='trailerAxle'+(index+1)+'TireGroupWidth';

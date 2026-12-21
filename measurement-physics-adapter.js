@@ -9,6 +9,8 @@ const REGISTRY_TO_PHYSICS=Object.freeze({
  tractorSteeringTrack:'tractorSteeringTrack',
  tractorFrontTrack:'tractorFrontTrack',
  tractorRearTrack:'tractorRearTrack',
+ tractorRearTireGroupWidth:'tractorRearTireGroupWidth',
+ tractorRearTireCenterSpacing:'tractorRearTireCenterSpacing',
  tractorFrontOverhang:'tractorFrontOverhang',
  tractorRearOverhang:'tractorRearOverhang',
  tractorBodyWidth:'tractorBodyWidth',
@@ -49,8 +51,7 @@ const UNSUPPORTED_CLEARANCE_INPUTS=Object.freeze([
  // Additional physics inputs documented by vehicle-physics.js. Some are
  // mode-dependent; they remain explicit gaps until the adapter selects and
  // validates the exact active clearance profile.
- 'tractorRearTireCenterSpacing',
- 'suspensionTravel','cabMountVerticalTravel',
+  'suspensionTravel','cabMountVerticalTravel',
  'mirrorVerticalDeflection','mirrorHorizontalDeflection'
 ]);
 
