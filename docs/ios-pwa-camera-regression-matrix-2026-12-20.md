@@ -72,3 +72,12 @@ WebKit Bugzilla [#218815](https://bugs.webkit.org/show_bug.cgi?id=218815) is cur
 For TruckVision, add a separate device regression scenario: start video-only gate capture, record track `mute`/`unmute`/`ended`, invoke the existing voice assistant's speech output without changing its implementation, and verify whether the video track continues delivering fresh frames. If the track mutes or frame freshness stops, stop capture, invalidate calibration and pending measurements, and require an explicit user-driven camera restart. Do not silently retry or infer recovery from permission state. Keep this scenario separate from the #332895 permission-dialog test.
 
 This is a compatibility test requirement, not a request to modify `voice.js`; no voice implementation change is authorized by this finding alone. Sources: WebKit Bugzilla #218815 comments 24–31, especially the 2026-11-06 device reports and 2026-11-17 release-branch note.
+
+
+## Clarification after checking Safari 27.4 beta notes (2026-12-21)
+
+The Safari 27.4 beta notes (released 2026-12-15, build 20626.2.3) list a WebRTC fix for remote tracks remaining muted / remote video staying at HAVE_NOTHING after rollback of an initial offer during perfect negotiation (192594236). That is a distinct WebRTC negotiation issue; the notes do not name Bugzilla #218815 or its speech-synthesis / local getUserMedia capture regression. Do not treat the listed WebRTC fix as evidence that the speech-synthesis regression is fixed in iOS 27.4 beta.
+
+WebKit's #218815 history records commit 326042@main on 2026-11-07. The commit changes speech synthesis to use an auxiliary audio session so speech can mix with an active PlayAndRecord capture session. Later reports on iOS 27.0–27.2 still describe track muting, and the 2026-11-17 comment says Safari 27.3 beta 2 did not contain the change at that time. The exact shipping iOS build containing this commit is not established by the public release notes reviewed here. Keep the device regression test until verified on the target build.
+
+Sources: https://developer.apple.com/documentation/safari-release-notes/safari-27_4-release-notes.md ; https://bugs.webkit.org/show_bug.cgi?id=218815 ; https://chromium.googlesource.com/external/github.com/WebKit/webkit/+/561aa7408385d87cc4b59ea8874783d1964f8118
