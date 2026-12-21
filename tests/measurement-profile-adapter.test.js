@@ -274,3 +274,31 @@ test('mixed tractor and tridem profile maps only selected wheel fields with inde
  assert.equal(result.safetyApproval,false);
  assert.equal(result.plannerEligible,false);
 });
+
+
+test('coordinate-frame diagnostics fail closed when required records or frame labels are missing',()=>{
+ const profile=validProfile();
+ const required=bridge.requiredProvenanceParameters(profile);
+ const empty=bridge.evaluateProfileCoordinateFrameCompatibility(profile,[],required);
+ assert.equal(empty.valid,false);
+ assert.equal(empty.missing.length,required.length);
+ assert.equal(empty.mismatches.length,0);
+
+ const records=required.map(parameter=>{
+  const limits=require('../measurement-provenance.js').PARAMETER_LIMITS[parameter];
+  return {
+   parameter,value:(limits.min+limits.max)/2,unit:'m',uncertainty:0.01,
+   method:'independent dimensional survey',source:'survey record',
+   evidenceRef:'evidence://'+parameter,
+   coordinateFrame:profile.coordinateFrame,
+   measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+   measuredBy:'operator-a',reviewedBy:'reviewer-b',
+   reviewedAt:'2026-12-01T11:00:00Z'
+  };
+ });
+ records[0]={...records[0],coordinateFrame:''};
+ const incomplete=bridge.evaluateProfileCoordinateFrameCompatibility(profile,records,required);
+ assert.equal(incomplete.valid,false);
+ assert.equal(incomplete.missing.length,1);
+ assert.equal(incomplete.missing[0].reason,'coordinate-frame-not-declared');
+});
