@@ -171,6 +171,7 @@ test('profile bridge rejects records expressed in a different coordinate frame',
  assert.equal(result.coordinateFrameCompatibility.valid,false);
  assert.equal(result.coordinateFrameCompatibility.expectedCoordinateFrame,profile.coordinateFrame);
  assert.equal(result.coordinateFrameCompatibility.mismatches.length,required.length);
+ assert.equal(result.measurementAdaptation,null,'coordinate-frame mismatch must stop adaptation before mapping');
  assert.equal(result.physicsParameters,null);
  assert.equal(result.provenanceVerified,false);
  assert.equal(result.safetyApproval,false);
@@ -349,6 +350,7 @@ test('profile bridge blocks duplicate required measurements across provenance an
  assert.ok(result.geometryProvenanceAssessment.duplicate.includes(records[0].parameter));
  assert.equal(result.coordinateFrameCompatibility.valid,false);
  assert.ok(result.coordinateFrameCompatibility.missing.some(item=>item.parameter===records[0].parameter&&item.reason==='ambiguous-duplicate-record'));
+ assert.equal(result.measurementAdaptation,null,'duplicate required records must stop adaptation before mapping');
  assert.equal(result.physicsParameters,null);
  assert.equal(result.provenanceVerified,false);
  assert.equal(result.safetyApproval,false);
