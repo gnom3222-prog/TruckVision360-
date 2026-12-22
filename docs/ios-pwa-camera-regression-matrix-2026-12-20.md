@@ -92,3 +92,19 @@ WebKit #327237 also still shows status NEW. Its report describes permission prom
 Keep the two cases separate: #332895 concerns a silent denial after dismissing an in-app link sheet; #327237 concerns permission persistence across cold launches. Do not use a permission-state query or a prior grant as proof that a camera stream can start. Continue to require an explicit user action, handle the actual `getUserMedia()` result, and invalidate measurement state whenever capture cannot be established.
 
 Sources checked 2026-12-21: https://bugs.webkit.org/show_bug.cgi?id=332895 ; https://bugs.webkit.org/show_bug.cgi?id=327237 .
+
+
+## iOS 27.3.1 and WebKit status recheck (2026-12-22)
+
+Apple lists iOS 27.3.1 (24C101) as released on 2026-12-21. The published iOS/iPadOS 27.3.1 security note describes a certificate-validation fix; it does not identify a camera-permission or getUserMedia lifecycle fix. Do not infer that the WebKit PWA permission reports below are resolved by this point release. Sources: https://developer.apple.com/news/releases/release-20261221k/ and https://support.apple.com/en-la/150281.
+
+The WebKit Bugzilla reports were checked again on 2026-12-22:
+- [#332895](https://bugs.webkit.org/show_bug.cgi?id=332895) remains a reported Home Screen web-app case where dismissing an in-app link sheet can be followed by a silent NotAllowedError on a later camera request. Its reported device reproduction is not a TruckVision test.
+- [#327237](https://bugs.webkit.org/show_bug.cgi?id=327237) remains a report that camera/microphone permission is requested again after each cold launch of a Home Screen web app. Treat this separately from the silent-denial scenario.
+- [#218815](https://bugs.webkit.org/show_bug.cgi?id=218815) is displayed as RESOLVED FIXED, and WebKit commit [326042@main](https://commits.webkit.org/326042@main) landed on 2026-11-07 to move speech synthesis to an auxiliary audio session. However, Bugzilla comments 24–27 describe renewed track muting on iOS 27.0–27.2, including video capture, and comment 31 says the fix was absent from Safari 27.3 beta 2 at that time. The exact iOS shipping build containing the change is not established by the sources checked here.
+
+Add a distinct device test on the target iPhone: start video-only capture, record mute, unmute, ended, and fresh-frame progression, invoke the existing assistant's speech output, then verify capture continuity. On mute/end/stale frames, invalidate calibration and pending measurements and require a new explicit user action to restart. This is a compatibility test only; do not modify voice.js or claim that the regression occurs on every device.
+
+The iOS 27.3.1 release is not the same evidence as Safari 27.3.1 for macOS. The Apple security note for Safari 27.3.1 describes macOS availability and a Private Relay-related WebKit fix, not an iOS camera fix. Source: https://support.apple.com/en-us/150293.
+
+This update is documentation-only. It does not replace the required Safari-tab and installed-PWA tests on the physical iPhone 17 Pro Max, and it does not validate optical measurements or manoeuvre safety.
