@@ -326,3 +326,31 @@ test('coordinate-frame diagnostics reject duplicate records for a required param
  assert.equal(result.missing[0].parameter,records[0].parameter);
  assert.equal(result.missing[0].reason,'ambiguous-duplicate-record');
 });
+
+
+test('profile bridge blocks duplicate required measurements across provenance and frame gates',()=>{
+ const provenance=require('../measurement-provenance.js');
+ const profile=validProfile();
+ const records=bridge.requiredProvenanceParameters(profile).map(parameter=>{
+  const limits=provenance.PARAMETER_LIMITS[parameter];
+  return {
+   parameter,value:(limits.min+limits.max)/2,unit:'m',uncertainty:0.01,
+   method:'independent dimensional survey',source:'survey record',
+   evidenceRef:'evidence://'+parameter,
+   coordinateFrame:profile.coordinateFrame,
+   measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+   measuredBy:'operator-a',reviewedBy:'reviewer-b',
+   reviewedAt:'2026-12-01T11:00:00Z'
+  };
+ });
+ records.push({...records[0],evidenceRef:'evidence://duplicate/'+records[0].parameter});
+ const result=bridge.adaptProfileMeasurementRecords(profile,records);
+ assert.equal(result.geometryProvenanceAssessment.verified,false);
+ assert.ok(result.geometryProvenanceAssessment.duplicate.includes(records[0].parameter));
+ assert.equal(result.coordinateFrameCompatibility.valid,false);
+ assert.ok(result.coordinateFrameCompatibility.missing.some(item=>item.parameter===records[0].parameter&&item.reason==='ambiguous-duplicate-record'));
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.provenanceVerified,false);
+ assert.equal(result.safetyApproval,false);
+ assert.equal(result.plannerEligible,false);
+});
