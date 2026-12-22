@@ -109,6 +109,17 @@ function adaptProfileMeasurementRecords(profile, records, options={}) {
  );
  const geometryProvenanceAssessment=provenanceApi.evaluateVehicleGeometryProvenance(records,requiredParameters);
  const coordinateFrameCompatibility=evaluateProfileCoordinateFrameCompatibility(profile,records,requiredParameters);
+ // A matching frame label is only a structural prerequisite, not a coordinate
+ // transform. Never adapt measurements when any required frame is missing,
+ // duplicated, or mismatched.
+ if(!coordinateFrameCompatibility.valid) return blockedResult(
+  descriptor,
+  profileCompatibility,
+  null,
+  coordinateFrameCompatibility.reason+' Адаптация измерений не запускалась; планировщик остаётся заблокированным.',
+  geometryProvenanceAssessment,
+  coordinateFrameCompatibility
+ );
  const adaptation=adapterApi.adaptMeasurementRecords(records,{...options,requiredParameters});
  return blockedResult(
   descriptor,
