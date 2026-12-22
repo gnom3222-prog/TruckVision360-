@@ -302,3 +302,27 @@ test('coordinate-frame diagnostics fail closed when required records or frame la
  assert.equal(incomplete.missing.length,1);
  assert.equal(incomplete.missing[0].reason,'coordinate-frame-not-declared');
 });
+
+
+test('coordinate-frame diagnostics reject duplicate records for a required parameter',()=>{
+ const profile=validProfile();
+ const required=bridge.requiredProvenanceParameters(profile);
+ const records=required.map(parameter=>{
+  const limits=require('../measurement-provenance.js').PARAMETER_LIMITS[parameter];
+  return {
+   parameter,value:(limits.min+limits.max)/2,unit:'m',uncertainty:0.01,
+   method:'independent dimensional survey',source:'survey record',
+   evidenceRef:'evidence://'+parameter,
+   coordinateFrame:profile.coordinateFrame,
+   measuredAt:'2026-12-01T10:00:00Z',status:'verified-input',
+   measuredBy:'operator-a',reviewedBy:'reviewer-b',
+   reviewedAt:'2026-12-01T11:00:00Z'
+  };
+ });
+ records.push({...records[0],evidenceRef:'evidence://duplicate/'+records[0].parameter});
+ const result=bridge.evaluateProfileCoordinateFrameCompatibility(profile,records,required);
+ assert.equal(result.valid,false);
+ assert.equal(result.missing.length,1);
+ assert.equal(result.missing[0].parameter,records[0].parameter);
+ assert.equal(result.missing[0].reason,'ambiguous-duplicate-record');
+});
