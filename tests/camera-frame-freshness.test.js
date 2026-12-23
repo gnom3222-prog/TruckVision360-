@@ -40,4 +40,8 @@ test('invalid thresholds and non-monotonic timestamps are rejected',()=>{
  monitor.start(10);
  monitor.observe(1,20);
  assert.throws(()=>monitor.observe(2,19),/monotonic/);
+ const later=createFrameFreshnessMonitor({staleAfterMs:100});
+ later.start(10);
+ later.observe(1,30);
+ assert.throws(()=>later.snapshot(29),/precedes last observed frame/);
 });
