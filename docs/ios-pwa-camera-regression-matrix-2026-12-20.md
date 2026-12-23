@@ -122,3 +122,19 @@ No application workaround can guarantee that iOS will display a permission promp
 This is a public-source documentation refresh only. No physical iPhone test was performed in this update. The Safari-tab and installed-PWA acceptance gate remains open for the target device, including a separate speech-synthesis/video-track continuity test; `voice.js` remains out of scope.
 
 Sources checked 2026-12-23: https://bugs.webkit.org/show_bug.cgi?id=332895 ; https://bugs.webkit.org/show_bug.cgi?id=327237 ; https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes.
+
+
+## iOS 27.4 beta 1 v2 / WebKit status recheck (2026-12-23)
+
+Apple's developer release feed lists **iOS 27.4 beta 1 v2 (24D5036l), released 2026-12-22**. This is a beta build and is not production acceptance evidence. The public Safari 27.3 release notes (released 2026-12-14) list media/WebRTC fixes, but do not identify WebKit #332895 or #327237 as fixed. The release-note index alone does not establish whether the 27.4 beta contains a relevant unlisted implementation change.
+
+The WebKit Bugzilla pages were opened again on 2026-12-23:
+- [#332895](https://bugs.webkit.org/show_bug.cgi?id=332895) remains **NEW**. Its reported failure is specifically a silent NotAllowedError after dismissing an in-app external-link sheet in an installed Home Screen web app. The iPhone 15 Pro Max / iOS 27.2.1 reproduction belongs to the reporter, not TruckVision.
+- [#327237](https://bugs.webkit.org/show_bug.cgi?id=327237) remains **NEW**. It describes a permission prompt recurring after each cold launch of an installed Home Screen web app. This is distinct from #332895.
+- [#218815](https://bugs.webkit.org/show_bug.cgi?id=218815) is shown as **RESOLVED FIXED**. Its history includes WebKit commit 326042@main (2026-11-07), while later comments report iOS 27 capture muting. Public evidence checked here does not establish which exact production iOS build contains the fix or prove behavior on the target iPhone.
+
+Acceptance remains unchanged: run Safari-tab and installed-PWA tests separately on the physical target device; record exact iOS build, prompt behavior, getUserMedia() error, track mute/unmute/ended, and fresh-frame progression. Include the separate speech-output/video-capture continuity test. Never infer success from a prior permission grant or the beta version number. On failure, keep measurements blocked, invalidate calibration, and require an explicit user-driven restart. No automatic retry loop or permission bypass is acceptable.
+
+This is a public-source documentation update only. No physical iPhone test, optical calibration, or vehicle manoeuvre validation was performed. voice.js remains unchanged.
+
+Sources checked 2026-12-23: https://developer.apple.com/news/releases/release-20261222f/ ; https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes ; https://bugs.webkit.org/show_bug.cgi?id=332895 ; https://bugs.webkit.org/show_bug.cgi?id=327237 ; https://bugs.webkit.org/show_bug.cgi?id=218815 .
