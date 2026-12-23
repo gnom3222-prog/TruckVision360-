@@ -217,7 +217,8 @@ test('profile bridge supports tractor rear group-width and tire-centres represen
  assert.ok(centresRequired.includes('tireWidth'));
  const result=bridge.adaptProfileMeasurementRecords(centresProfile,[]);
  assert.equal(result.profileCompatibility.valid,true);
- assert.equal(result.measurementAdaptation.status,'blocked');
+ assert.equal(result.measurementAdaptation,null,'missing selected tractor rear records must stop adaptation before mapping');
+ assert.equal(result.coordinateFrameCompatibility.valid,false);
  assert.equal(result.physicsParameters,null);
  assert.equal(result.plannerEligible,false);
 });
