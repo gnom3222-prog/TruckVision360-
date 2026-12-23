@@ -39,6 +39,8 @@
    if(!active)return {state:'stopped',fresh:false,frameId:null,ageMs:null};
    if(!Number.isFinite(now))throw new Error('A finite monotonic timestamp is required.');
    if(now<startedAt)throw new Error('Snapshot timestamp precedes monitor start.');
+   if(lastFrameAt!==null&&now<lastFrameAt)
+    throw new Error('Snapshot timestamp precedes last observed frame.');
    if(lastFrameAt===null){
     const waitingMs=now-startedAt;
     return {state:waitingMs<=startupGraceMs?'warming':'stale',fresh:false,frameId:null,ageMs:null,waitingMs};
