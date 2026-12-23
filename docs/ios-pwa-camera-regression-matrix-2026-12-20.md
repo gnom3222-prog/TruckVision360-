@@ -138,3 +138,12 @@ Acceptance remains unchanged: run Safari-tab and installed-PWA tests separately 
 This is a public-source documentation update only. No physical iPhone test, optical calibration, or vehicle manoeuvre validation was performed. voice.js remains unchanged.
 
 Sources checked 2026-12-23: https://developer.apple.com/news/releases/release-20261222f/ ; https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes ; https://bugs.webkit.org/show_bug.cgi?id=332895 ; https://bugs.webkit.org/show_bug.cgi?id=327237 ; https://bugs.webkit.org/show_bug.cgi?id=218815 .
+
+
+## Apple production-release feed recheck (2026-12-23)
+
+Apple's public release feed lists **iOS 27.3.1 (24C101), released 2026-12-21**, and **iOS 27.4 beta 1 v2 (24D5036l), released 2026-12-22**. Safari's release-note index separately lists Safari 27.3 (2026-12-14) and Safari 27.4 beta (2026-12-15). Do not conflate the Safari release-note version/build with the iOS build number, and do not treat the beta as production acceptance evidence.
+
+The release feed and Safari release-note index do not establish that either WebKit #332895 or #327237 is fixed in iOS 27.3.1. Both public Bugzilla reports remain the acceptance scenarios described above; verify their status again before device sign-off. No behavior on the target iPhone is inferred from release dates or version numbers.
+
+Sources checked 2026-12-23: https://developer.apple.com/news/releases/?id=04282025e ; https://developer.apple.com/documentation/safari-release-notes/ .
