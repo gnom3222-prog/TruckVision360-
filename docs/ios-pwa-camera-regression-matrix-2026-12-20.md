@@ -108,3 +108,17 @@ Add a distinct device test on the target iPhone: start video-only capture, recor
 The iOS 27.3.1 release is not the same evidence as Safari 27.3.1 for macOS. The Apple security note for Safari 27.3.1 describes macOS availability and a Private Relay-related WebKit fix, not an iOS camera fix. Source: https://support.apple.com/en-us/150293.
 
 This update is documentation-only. It does not replace the required Safari-tab and installed-PWA tests on the physical iPhone 17 Pro Max, and it does not validate optical measurements or manoeuvre safety.
+
+## Public WebKit / Safari status recheck (2026-12-23)
+
+The public WebKit Bugzilla pages were checked again on 2026-12-23:
+
+- [#332895](https://bugs.webkit.org/show_bug.cgi?id=332895) is still displayed as **NEW**. The report remains the distinct in-session case: after a Home Screen app opens and dismisses an in-app external-link sheet, a later video-only `getUserMedia()` may reject with `NotAllowedError` without presenting a prompt. The reported iPhone 15 Pro Max / iOS 27.2.1 runs are reporter evidence, not a TruckVision reproduction.
+- [#327237](https://bugs.webkit.org/show_bug.cgi?id=327237) is still displayed as **NEW**. Its cold-launch permission re-prompt behavior remains separate from #332895. The page's latest visible modification is 2026-12-20; no resolution is shown.
+- Apple's [Safari 27.3 release notes](https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes) identify a 2026-12-14 release and several WebRTC/media fixes, but do not name either #332895 or #327237. This release-note absence is not proof about every iOS build, and the 27.4 beta must not be used as production acceptance evidence.
+
+No application workaround can guarantee that iOS will display a permission prompt or preserve a Home Screen PWA grant. Keep camera start tied to an explicit user gesture, request video only, surface the actual rejection, do not loop/retry automatically, and keep measurements blocked until a fresh frame is observed. For #332895, force-close/relaunch and normal Safari-tab testing remain user-driven diagnostic paths, not guaranteed repairs. For #327237, record whether the prompt recurs on each cold launch rather than trying to bypass the platform permission model.
+
+This is a public-source documentation refresh only. No physical iPhone test was performed in this update. The Safari-tab and installed-PWA acceptance gate remains open for the target device, including a separate speech-synthesis/video-track continuity test; `voice.js` remains out of scope.
+
+Sources checked 2026-12-23: https://bugs.webkit.org/show_bug.cgi?id=332895 ; https://bugs.webkit.org/show_bug.cgi?id=327237 ; https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes.
