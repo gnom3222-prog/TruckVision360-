@@ -3,6 +3,7 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
+const frameFreshness=require('../camera-frame-freshness.js');
 
 function makeHarness(options={}){
  const elements={};
@@ -17,7 +18,8 @@ function makeHarness(options={}){
  const ids=['measureVideo','measureOverlay','cameraStatus','cameraStart','cameraStop','cameraReferenceWidth','cameraReferenceHeight','cameraPointSigma','cameraReferenceSigma','cameraCalibrate','cameraMeasureGate','cameraMeasureObstacle','cameraReset','cameraObstacleName','cameraObstacleHeading','cameraObstacleX','cameraObstacleY','cameraObstaclePositionUncertaintyX','cameraObstaclePositionUncertaintyY','cameraObstacleHeadingUncertaintyDeg','cameraObstacleRepeatabilityWidthTolerance','cameraObstacleRepeatabilityDepthTolerance','cameraObstacleVerticalDatumConfirmed','cameraObstacleHeight','cameraObstacleHeightUncertainty','cameraObstacleBaseDatumUncertainty','cameraObstacleRepeatabilityStatus','cameraStreamInfo','gateCenterX','gateCenterY','gateHeadingDeg','gatePostWidth','gateDepth','gatePositionUncertainty','gateHeadingUncertaintyDeg','gatePostWidthUncertainty','gateDepthUncertainty','gateLintelEnabled','gateLintelAlignmentConfirmed','gateLintelFloorUncertainty','gateLintelThickness','gateLintelThicknessUncertainty','gateLintelSpan','gateLintelSpanUncertainty','gateLintelDepth','gateLintelDepthUncertainty','gateResult','cameraRepeatabilityWidthTolerance','cameraRepeatabilityHeightTolerance','cameraRepeatabilityStatus','cameraClearGateRepeats','cameraGateCoplanarConfirmed','cameraObstacleCoplanarConfirmed','cameraGateIndependentCheckConfirmed','cameraObstacleIndependentCheckConfirmed'];
  ids.forEach(makeElement);
  const video=elements.measureVideo;
- Object.assign(video,{videoWidth:640,videoHeight:480,clientWidth:640,clientHeight:480,offsetLeft:0,offsetTop:0,readyState:4,currentTime:0.1,paused:true,srcObject:null,playCalls:0,pauseCalls:0,play(){this.playCalls++;this.currentTime+=0.1;this.paused=false;return Promise.resolve();},pause(){this.pauseCalls++;this.paused=true;}});
+ const pendingFrames=new Map();let frameCallbackId=0,presentedFrames=0,monotonicNow=0;
+ Object.assign(video,{videoWidth:640,videoHeight:480,clientWidth:640,clientHeight:480,offsetLeft:0,offsetTop:0,readyState:4,currentTime:0.1,paused:true,srcObject:null,playCalls:0,pauseCalls:0,play(){this.playCalls++;this.currentTime+=0.1;this.paused=false;return Promise.resolve();},pause(){this.pauseCalls++;this.paused=true;},requestVideoFrameCallback(callback){const id=++frameCallbackId;pendingFrames.set(id,callback);return id;},cancelVideoFrameCallback(id){pendingFrames.delete(id);}});
  const context={clearRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},stroke(){},arc(){},fill(){},fillText(){}};
  const canvas=elements.measureOverlay;
  Object.assign(canvas,{width:0,height:0,getContext(){return context;},getBoundingClientRect(){return {left:0,top:0,width:this.width,height:this.height};}});
@@ -90,7 +92,7 @@ function makeHarness(options={}){
  };
  const windowListeners={},screenOrientationListeners={};
  const screenOrientation={addEventListener(type,fn){(screenOrientationListeners[type]||(screenOrientationListeners[type]=[])).push(fn);}};
- const window={screen:options.screenOrientation?{orientation:screenOrientation}:undefined,TruckVisionCameraGeometry:geometry,TruckVisionApplyGateRegistration(registration){registrationCalls++;gateRegistration=registration;return true;},TruckVisionAddCameraObstacle(...args){obstacleCalls++;obstacleArguments.push(args);return true;},addEventListener(type,fn){(windowListeners[type]||(windowListeners[type]=[])).push(fn);}};
+ const window={screen:options.screenOrientation?{orientation:screenOrientation}:undefined,TruckVisionFrameFreshness:frameFreshness,TruckVisionCameraGeometry:geometry,TruckVisionApplyGateRegistration(registration){registrationCalls++;gateRegistration=registration;return true;},TruckVisionAddCameraObstacle(...args){obstacleCalls++;obstacleArguments.push(args);return true;},addEventListener(type,fn){(windowListeners[type]||(windowListeners[type]=[])).push(fn);}};
  const documentListeners={};
  const document={visibilityState:'visible',getElementById(id){return elements[id]||null;},addEventListener(type,fn){(documentListeners[type]||(documentListeners[type]=[])).push(fn);}};
  const navigator={mediaDevices:{getSupportedConstraints(){return options.facingModeSupported===false?{}:{facingMode:true};},async getUserMedia(constraints){
@@ -105,10 +107,12 @@ function makeHarness(options={}){
   constructor(...args){if(args.length)super(...args);else{super(fakeNow);fakeNow+=10;}}
   static now(){const value=fakeNow;fakeNow+=10;return value;}
  }
- vm.runInNewContext(source,{document,window,navigator,isSecureContext:options.isSecureContext??true,console,Date:TestDate});
+ vm.runInNewContext(source,{document,window,navigator,isSecureContext:options.isSecureContext??true,console,Date:TestDate,performance:{now:()=>monotonicNow},requestAnimationFrame(callback){const id=++frameCallbackId;pendingFrames.set(id,()=>callback(monotonicNow));return id;},cancelAnimationFrame(id){pendingFrames.delete(id);}});
  const tapQuad=()=>{
   for(const [clientX,clientY] of [[10,10],[630,10],[630,470],[10,470]])canvas.fire('pointerdown',{clientX,clientY});
  };
+ const deliverFrame=()=>{monotonicNow+=34;const callbacks=[...pendingFrames.values()];pendingFrames.clear();for(const callback of callbacks)callback(monotonicNow,{presentedFrames:++presentedFrames});};
+ for(const el of Object.values(elements)){const originalFire=el.fire.bind(el);el.fire=(type,event={})=>{deliverFrame();return originalFire(type,event);};}
  return {elements,video,tapQuad,tracks,obstacleArguments,get gateRegistration(){return gateRegistration;},setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get requestedConstraints(){return requestedConstraints;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;},fireWindow(type){for(const fn of windowListeners[type]||[])fn();},fireScreenOrientation(type='change'){for(const fn of screenOrientationListeners[type]||[])fn();}};
 }
 
@@ -250,6 +254,9 @@ test('a denied camera permission leaves no active stream and explains how to ret
  await app.elements.cameraStart.fire('click');
  assert.equal(app.video.srcObject,null);
  assert.match(app.elements.cameraStatus.textContent,/Доступ к камере запрещён/);
+ assert.match(app.elements.cameraStatus.textContent,/Home Screen PWA/);
+ assert.match(app.elements.cameraStatus.textContent,/полностью закройте PWA/);
+ assert.match(app.elements.cameraStatus.textContent,/Автоматический повтор запроса не выполняется/);
 });
 
 test('an unexpectedly ended camera track clears stale state and allows a fresh permission request',async()=>{

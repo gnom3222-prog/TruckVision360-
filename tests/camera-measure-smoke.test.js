@@ -5,9 +5,11 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const geometry=require('../camera-geometry.js');
+const frameFreshness=require('../camera-frame-freshness.js');
 
 function bootCamera(options={}){
- const elements={},windowListeners={},documentListeners={};
+ const elements={},windowListeners={},documentListeners={},pendingVideoFrames=new Map();
+ let frameCallbackId=0,presentedFrames=0,monotonicNow=0;
  const context={clearRect(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},stroke(){},arc(){},fill(){},fillText(){}};
  const ids=['measureVideo','measureOverlay','cameraStatus','cameraStreamInfo','cameraStart','cameraStop','cameraCalibrate','cameraMeasureGate','cameraReset','cameraReferenceWidth','cameraReferenceHeight','cameraPointSigma','cameraReferenceSigma','gateWidth','gateWidthUncertainty','gateCenterX','gateCenterY','gateHeadingDeg','gatePostWidth','gateDepth','gatePositionUncertainty','gateHeadingUncertaintyDeg','gatePostWidthUncertainty','gateDepthUncertainty','gateLintelEnabled','gateLintelAlignmentConfirmed','gateLintelFloorUncertainty','gateLintelThickness','gateLintelThicknessUncertainty','gateLintelSpan','gateLintelSpanUncertainty','gateLintelDepth','gateLintelDepthUncertainty','gateResult','cameraMeasureObstacle','cameraClearObstacles','cameraObstacleName','cameraObstacleX','cameraObstacleY','cameraObstacleHeading','cameraObstaclePositionUncertaintyX','cameraObstaclePositionUncertaintyY','cameraObstacleHeadingUncertaintyDeg','cameraObstacleRepeatabilityWidthTolerance','cameraObstacleRepeatabilityDepthTolerance','cameraObstacleRepeatabilityStatus','cameraClearObstacleRepeats','cameraObstacleHeight','cameraObstacleHeightUncertainty','cameraObstacleBaseDatumUncertainty','cameraObstacleVerticalDatumConfirmed','cameraGateCoplanarConfirmed','cameraObstacleCoplanarConfirmed','cameraGateIndependentCheckConfirmed','cameraObstacleIndependentCheckConfirmed','cameraRepeatabilityWidthTolerance','cameraRepeatabilityHeightTolerance','cameraRepeatabilityStatus','cameraClearGateRepeats'];
  for(const id of ids){
@@ -27,7 +29,9 @@ function bootCamera(options={}){
    getContext(){return context;},
    paused:true,
    play(){this.paused=false;return options.playError?Promise.reject(new Error('video playback failed')):Promise.resolve();},
-   pause(){this.paused=true;}
+   pause(){this.paused=true;},
+   requestVideoFrameCallback(callback){const id=++frameCallbackId;pendingVideoFrames.set(id,callback);return id;},
+   cancelVideoFrameCallback(id){pendingVideoFrames.delete(id);}
   };
  }
  let permissionRequests=0,trackStops=0,clearCalls=0;
@@ -50,6 +54,7 @@ function bootCamera(options={}){
  const appliedRegistrations=[],obstacleRegistrations=[];
  const win={
   TruckVisionCameraGeometry:options.geometry||geometry,
+  TruckVisionFrameFreshness:frameFreshness,
   TruckVisionApplyGateRegistration:options.applyGateRegistration||((registration)=>{appliedRegistrations.push(registration);elements.gateWidth.value=registration.clearWidth.toFixed(2);elements.gateWidthUncertainty.value=registration.widthUncertaintyBound.toFixed(3);elements.gateCenterX.value=registration.centerX.toFixed(2);elements.gateCenterY.value=registration.centerY.toFixed(2);elements.gateHeadingDeg.value=registration.headingDeg.toFixed(2);return true;}),
   TruckVisionAddCameraObstacle:options.addCameraObstacle||((measurement,anchor,heading,name,poseUncertainty,repeatability,verticalMeasurement,provenance)=>{obstacleRegistrations.push({measurement,anchor,heading,name,poseUncertainty,repeatability,verticalMeasurement,provenance});return true;}),
   TruckVisionClearCameraObstacles:options.clearCameraObstacles||(()=>{clearCalls++;return true;}),
@@ -66,11 +71,15 @@ function bootCamera(options={}){
    return createStream();
   }}},
   isSecureContext:options.secureContext!==false,
+  performance:{now:()=>monotonicNow},
   console
  };
  const source=fs.readFileSync(path.join(__dirname,'..','camera-measure.js'),'utf8');
  vm.runInNewContext(source,sandbox,{filename:'camera-measure.js'});
  const fire=(id,type,event={})=>{
+  monotonicNow+=16;
+  const callbacks=[...pendingVideoFrames.entries()];pendingVideoFrames.clear();
+  for(const [,callback] of callbacks)callback(monotonicNow,{presentedFrames:++presentedFrames});
   if(type==='click'&&options.coplanarityConfirmed!==false){
    if(id==='cameraMeasureGate')elements.cameraGateCoplanarConfirmed.checked=true;
    if(id==='cameraMeasureObstacle')elements.cameraObstacleCoplanarConfirmed.checked=true;
