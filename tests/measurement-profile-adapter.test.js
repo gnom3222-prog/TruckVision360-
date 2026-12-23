@@ -30,8 +30,8 @@ test('valid descriptor permits diagnostics but never unlocks physics or planner'
  const result=bridge.adaptProfileMeasurementRecords(validProfile(),[]);
  assert.equal(result.descriptor.valid,true);
  assert.equal(result.profileCompatibility.valid,true);
- assert.equal(result.measurementAdaptation.status,'blocked');
- assert.equal(result.measurementAdaptation.provenanceVerified,false);
+ assert.equal(result.measurementAdaptation,null,'missing required coordinate records must stop adaptation before mapping');
+ assert.equal(result.coordinateFrameCompatibility.valid,false);
  assert.equal(result.physicsParameters,null);
  assert.equal(result.provenanceVerified,false);
  assert.equal(result.safetyApproval,false);
@@ -48,7 +48,8 @@ test('tire-centres profile selects independent provenance fields but remains pla
  assert.ok(required.includes('trailerAxle2TireCenterSpacing'));
  assert.ok(required.includes('tireWidth'));
  assert.ok(!required.includes('trailerAxle2TireGroupWidth'));
- assert.equal(result.measurementAdaptation.status,'blocked');
+ assert.equal(result.measurementAdaptation,null,'missing selected wheel records must stop adaptation before mapping');
+ assert.equal(result.coordinateFrameCompatibility.valid,false);
  assert.equal(result.physicsParameters,null);
  assert.equal(result.provenanceVerified,false);
  assert.equal(result.safetyApproval,false);
@@ -57,8 +58,11 @@ test('tire-centres profile selects independent provenance fields but remains pla
 
 test('profile bridge preserves adapter diagnostics for incomplete records',()=>{
  const result=bridge.adaptProfileMeasurementRecords(validProfile(),[]);
- assert.ok(result.measurementAdaptation.blockers.length>0);
- assert.ok(result.measurementAdaptation.physicsDiagnostics.length>0, 'empty measurements must produce at least one physical-geometry diagnostic');
+ assert.equal(result.measurementAdaptation,null,'incomplete coordinate records must stop adaptation before mapping');
+ assert.equal(result.coordinateFrameCompatibility.valid,false);
+ assert.equal(result.coordinateFrameCompatibility.missing.length,bridge.requiredProvenanceParameters(validProfile()).length);
+ assert.equal(result.physicsParameters,null);
+ assert.equal(result.plannerEligible,false);
  assert.match(result.reason,/планировщик остаётся заблокированным/);
 });
 
