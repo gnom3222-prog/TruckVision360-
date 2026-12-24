@@ -737,6 +737,8 @@ test('current-pose and per-part clearance include vehicle and obstacle uncertain
  assert.ok(baseline.parts.every(part=>Number.isFinite(part.effective)));
  assert.ok(baseline.parts.every(part=>part.clearanceScope==='nominal-current-pose'));
  assert.ok(baseline.parts.every(part=>part.calibrationStatus==='bounded-operator-inputs'));
+ assert.ok(baseline.parts.every(part=>part.resultEvidenceStatus==='operator-bounded-not-verified'));
+ assert.ok(baseline.parts.every(part=>part.measurementProvenanceVerified===false&&part.safetyApproval===false));
  assert.ok(baseline.parts.every(part=>part.geometryLowerBound<=part.distance+1e-9));
  elements.obstaclePositionUncertainty.value='0.80';
  elements.obstacleSizeUncertainty.value='0.40';
