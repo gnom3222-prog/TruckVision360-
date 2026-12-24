@@ -58,7 +58,7 @@ function bootCamera(options={}){
  const sandbox={
   window:win,
   document:{visibilityState:'visible',getElementById:id=>elements[id],addEventListener(type,fn){(documentListeners[type]??=[]).push(fn);}},
-  navigator:{mediaDevices:{getSupportedConstraints:()=>options.facingModeSupported===false?{}:{facingMode:true},getUserMedia:async constraints=>{
+  navigator:{standalone:options.standalone===true,mediaDevices:{getSupportedConstraints:()=>options.facingModeSupported===false?{}:{facingMode:true},getUserMedia:async constraints=>{
    permissionRequests++;
    requestedConstraints.push(constraints);
    if(options.permissionError){const error=new Error('camera permission error');error.name=options.permissionError;throw error;}
@@ -275,6 +275,17 @@ test('camera permission denial is explained and leaves no stream attached',async
  await camera.fire('cameraStart','click');
  assert.equal(camera.permissionRequests,1);
  assert.match(camera.elements.cameraStatus.textContent,/Доступ к камере запрещён/);
+ assert.equal(camera.elements.measureVideo.srcObject??null,null);
+ assert.equal(camera.trackStops,0);
+});
+
+test('standalone PWA permission denial gives user-directed recovery without retrying automatically',async()=>{
+ const camera=bootCamera({permissionError:'NotAllowedError',standalone:true});
+ await camera.fire('cameraStart','click');
+ assert.equal(camera.permissionRequests,1,'permission must be requested only once per explicit click');
+ assert.match(camera.elements.cameraStatus.textContent,/полностью закройте TruckVision/);
+ assert.match(camera.elements.cameraStatus.textContent,/обычной вкладке Safari/);
+ assert.match(camera.elements.cameraStatus.textContent,/не гарантированное исправление/);
  assert.equal(camera.elements.measureVideo.srcObject??null,null);
  assert.equal(camera.trackStops,0);
 });
