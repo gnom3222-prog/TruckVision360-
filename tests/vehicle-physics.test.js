@@ -2235,6 +2235,11 @@ test('wheel-clearance calibration requires measured positive bounds for tractor 
  const straight=physics.wheelClearanceGeometryStatus(calibrated,[{steer:0}]);
  assert.equal(straight.status,'bounded-operator-inputs',JSON.stringify(straight));
  assert.equal(straight.steeringGeometryRequired,false);
+ assert.equal(straight.sharedTrailerTrackAssumptionUsed,true);
+ assert.deepEqual(straight.trailerAxleTrackSources.map(item=>item.source),[
+  'shared-trailer-track-assumption','shared-trailer-track-assumption','shared-trailer-track-assumption'
+ ]);
+ assert.deepEqual(straight.trailerAxleTrackSources.map(item=>item.axleIndex),[1,2,3]);
  const turning=physics.wheelClearanceGeometryStatus({
   ...calibrated,tractorSteeringTrackUncertainty:0.02
  },[{steer:0.2}]);
@@ -2311,6 +2316,11 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  const straight=physics.obstacleClearanceGeometryStatus(calibrated,[{steer:0}]);
  assert.equal(straight.status,'bounded-operator-inputs',JSON.stringify(straight));
  assert.equal(straight.measurementProvenanceVerified,false);
+ assert.equal(straight.sharedTrailerTireGroupAssumptionUsed,true);
+ assert.deepEqual(straight.trailerTireGroupSources.map(item=>item.source),[
+  'shared-trailer-tire-group-assumption','shared-trailer-tire-group-assumption','shared-trailer-tire-group-assumption'
+ ]);
+ assert.deepEqual(straight.trailerTireGroupSources.map(item=>item.axleIndex),[1,2,3]);
  const missingHitch={...calibrated};delete missingHitch.hitchOffsetUncertainty;
  const hitchStatus=physics.obstacleClearanceGeometryStatus(missingHitch,[{steer:0}]);
  assert.equal(hitchStatus.status,'incomplete');
@@ -2364,6 +2374,10 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  delete individualTrailerGroups.trailerTireGroupWidthUncertainty;
  const individualGroupStatus=physics.obstacleClearanceGeometryStatus(individualTrailerGroups,[{steer:0}]);
  assert.equal(individualGroupStatus.status,'bounded-operator-inputs',JSON.stringify(individualGroupStatus));
+ assert.equal(individualGroupStatus.sharedTrailerTireGroupAssumptionUsed,false);
+ assert.deepEqual(individualGroupStatus.trailerTireGroupSources.map(item=>item.source),[
+  'specific-tire-group-input','specific-tire-group-input','specific-tire-group-input'
+ ]);
  const turning=physics.obstacleClearanceGeometryStatus({
   ...calibrated,tractorSteeringTrack:2.12,tractorSteeringTrackUncertainty:0.02
  },[{steer:0.2}]);
