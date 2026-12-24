@@ -200,7 +200,7 @@ function calibrateSyntheticClearanceGeometry(elements){
  const syntheticValues={
   wheelbase:'3.8',hitchOffset:'0.58',kingpinAxles:'6.2',
   trailerKingpinToFront:'1.5',trailerLength:'13.6',trailerWidth:'2.55',
-  trailerAxleSpacing:'1.31',tractorFrontOverhang:'5.1',
+  trailerAxleSpacing:'1.31',trailerAxleSpacing12:'1.30',trailerAxleSpacing23:'1.32',tractorFrontOverhang:'5.1',
   tractorRearOverhang:'1.2',tractorBodyWidth:'2.55',
   cabOffset:'0.35',cabFront:'1.35',cabRear:'1.05',cabWidth:'2.5',
   tireLength:'0.72',tireWidth:'0.44',vehicleFootprintUncertainty:'0.05',
@@ -213,7 +213,8 @@ function calibrateSyntheticClearanceGeometry(elements){
   wheelbaseUncertainty:'0.03',hitchOffsetUncertainty:'0.02',
   kingpinAxlesUncertainty:'0.05',trailerKingpinToFrontUncertainty:'0.03',
   trailerLengthUncertainty:'0.05',trailerWidthUncertainty:'0.02',
-  trailerAxleSpacingUncertainty:'0.02',tractorFrontOverhangUncertainty:'0.05',
+  trailerAxleSpacingUncertainty:'0.02',trailerAxleSpacing12Uncertainty:'0.02',
+  trailerAxleSpacing23Uncertainty:'0.02',tractorFrontOverhangUncertainty:'0.05',
   tractorRearOverhangUncertainty:'0.05',tractorBodyWidthUncertainty:'0.03',
   cabOffsetUncertainty:'0.02',cabFrontUncertainty:'0.03',
   cabRearUncertainty:'0.03',cabWidthUncertainty:'0.02',
