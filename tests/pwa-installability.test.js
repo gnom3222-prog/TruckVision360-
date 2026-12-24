@@ -16,6 +16,18 @@ function assertPngDimensions(file, width, height) {
   assert.equal(bytes.readUInt32BE(20), height, file + ' height');
 }
 
+test('mobile viewport preserves user pinch zoom', () => {
+  const html = read('index.html');
+  const viewport = html.match(/<meta\\s+name="viewport"\\s+content="([^"]+)"\\s*>/i);
+  assert.ok(viewport, 'index.html must declare a viewport');
+  assert.match(viewport[1], /(?:^|,)width=device-width(?:,|$)/);
+  assert.match(viewport[1], /(?:^|,)initial-scale=1(?:,|$)/);
+  assert.doesNotMatch(viewport[1], /(?:^|,)maximum-scale\\s*=/i,
+    'a fixed maximum scale must not prevent user zoom');
+  assert.doesNotMatch(viewport[1], /(?:^|,)user-scalable\\s*=\\s*no(?:,|$)/i,
+    'user-scalable=no must not disable pinch zoom');
+});
+
 test('iOS home-screen metadata references a valid 180px touch icon', () => {
   const html = read('index.html');
   assert.match(html, /<meta name="apple-mobile-web-app-capable" content="yes">/);
