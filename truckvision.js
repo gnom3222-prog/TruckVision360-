@@ -216,6 +216,16 @@ const obstacles=[
 
 function gateGeometryForPlanner(){
  if(!$('gateEnabled')||!$('gateEnabled').checked)return null;
+ const lintelRequested=!!cfg.gateLintelEnabled||!!($('gateLintelEnabled')&&$('gateLintelEnabled').checked);
+ const lintelAlignmentConfirmed=!!($('gateLintelAlignmentConfirmed')&&$('gateLintelAlignmentConfirmed').checked);
+ if(lintelRequested&&!lintelAlignmentConfirmed){
+  const message='Верхняя перемычка включена, но её положение относительно ворот не подтверждено. Планирование с этими воротами заблокировано; подтвердите совмещение или отключите перемычку.';
+  const status=$('gateResult');
+  if(status)status.textContent=message;
+  // Rendering and camera framing must remain available while invalid settings
+  // are shown. readSettings() independently blocks route planning/playback.
+  return null;
+ }
  const geometry={
   centerX:cfg.gateCenterX,
   centerY:cfg.gateCenterY,
@@ -229,7 +239,7 @@ function gateGeometryForPlanner(){
   positionUncertainty:cfg.gatePositionUncertainty,
   headingUncertaintyDeg:cfg.gateHeadingUncertaintyDeg
  };
- if(cfg.gateLintelEnabled&&$('gateLintelEnabled')&&$('gateLintelEnabled').checked&&$('gateLintelAlignmentConfirmed')&&$('gateLintelAlignmentConfirmed').checked){
+ if(lintelRequested&&lintelAlignmentConfirmed){
   geometry.lintel={
    clearHeight:cfg.gateLintelClearHeight,
    clearHeightUncertainty:cfg.gateLintelCameraHeightUncertainty,
