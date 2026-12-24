@@ -27,3 +27,11 @@ These browser reports do not establish that TruckVision's camera code is defecti
 No camera permission can be bypassed by application code. The app must respect browser prompts and provide a clear fallback when the browser refuses access.
 
 This documentation-only change does not modify `voice.js`, camera runtime code, vehicle physics, or planner eligibility.
+
+## Safari 27.3 keyboard viewport capability (checked 2026-12-24)
+
+WebKit's Safari 27.3 release notes (2026-12-14) document support for the viewport meta key `interactive-widget` with `resizes-visual`, `resizes-content`, and `overlays-content`. This is a platform capability, not proof that every layout behaves correctly in Safari tabs and Home Screen web apps.
+
+TruckVision deliberately does not switch the global viewport to `interactive-widget=resizes-content` in this change. The camera workflow depends on stable correspondence between the displayed video frame, viewport, and calibration. Keep the existing viewport-change invalidation and require a fresh calibration after relevant viewport/video geometry changes. Test any future viewport policy in both Safari-tab and standalone modes before adopting it.
+
+Reference: [WebKit Features for Safari 27.3](https://webkit.org/blog/18661/webkit-features-for-safari-27-3/) and [Safari 27.3 release notes](https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes).
