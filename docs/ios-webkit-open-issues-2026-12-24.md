@@ -8,6 +8,9 @@ This note records externally reported WebKit issues relevant to TruckVision 360.
 
 - [WebKit 332895](https://bugs.webkit.org/show_bug.cgi?id=332895) — reported 2026-11-23; status NEW, last modified 2026-11-30. A Home Screen web app may reject a later `getUserMedia({video:true})` request with `NotAllowedError` and no permission prompt after an in-app `target=_blank` link sheet is opened and dismissed. The report describes force-quitting the web app as a way to clear that observed locked state. Treat this as a browser defect/workaround, not as an app-level permission reset API.
 - [WebKit 327237](https://bugs.webkit.org/show_bug.cgi?id=327237) — reported 2026-10-12; status NEW, modified 2026-12-20. Home Screen web apps may ask for camera/microphone permission again after each cold launch. Do not promise persistent per-site camera permission in standalone mode.
+
+- [WebKit 336511](https://bugs.webkit.org/show_bug.cgi?id=336511) — reported 2026-12-16; status NEW, modified 2026-12-18. A Home Screen web app installed without the install-time `apple-mobile-web-app-status-bar-style=black-translucent` setting may launch in landscape with the software keyboard covering a focused field while `visualViewport` emits no resize/scroll signal. The report is device/configuration-specific; do not treat viewport events as a reliable keyboard-presence detector.
+- [WebKit 336512](https://bugs.webkit.org/show_bug.cgi?id=336512) — reported 2026-12-16; status NEW, modified 2026-12-18. A standalone web app may launch or resume in landscape with a layout viewport shorter than the physical screen and a blank strip at one edge. The report describes install-time status-bar metadata affecting which edge is affected. Do not infer usable physical clearance from CSS viewport height alone.
 - [WebKit 336381](https://bugs.webkit.org/show_bug.cgi?id=336381) — reported 2026-12-16; status NEW, modified 2026-12-23. In iOS 27.3, Home Screen web apps may report incorrect or transient `visualViewport` values after orientation changes, including while the software keyboard is shown.
 
 ## TruckVision test requirements
@@ -17,8 +20,9 @@ This note records externally reported WebKit issues relevant to TruckVision 360.
 3. Test an external `target=_blank` link while the app is installed, dismiss the in-app sheet, then explicitly tap the camera control. If `getUserMedia` rejects immediately with `NotAllowedError` and no prompt, show recovery guidance; do not loop automatic permission requests.
 4. Keep camera use on an explicit user action. Stop all tracks when the user ends measurement or leaves the camera workflow.
 5. After portrait/landscape changes and keyboard appearance, do not use a single `visualViewport` reading as a physical measurement. Wait for stable viewport dimensions and require fresh camera frames before enabling measurement.
-6. If viewport dimensions, video dimensions, calibration state, or frame freshness become invalid, invalidate the measurement session and require recalibration.
-7. Verify the camera stream continues to deliver fresh frames during voice guidance. A fresh-frame callback alone does not prove that the image contains valid scene data.
+6. On Home Screen PWA cold launch in landscape, test keyboard focus and the full-screen layout independently of orientation-change events; record `screen`, `innerHeight`, `visualViewport`, and safe-area values, but do not assume any one API describes the physical display bounds.
+7. If viewport dimensions, video dimensions, calibration state, or frame freshness become invalid, invalidate the measurement session and require recalibration.
+8. Verify the camera stream continues to deliver fresh frames during voice guidance. A fresh-frame callback alone does not prove that the image contains valid scene data.
 
 ## Safety boundary
 
