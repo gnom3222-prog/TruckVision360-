@@ -18,13 +18,13 @@ function assertPngDimensions(file, width, height) {
 
 test('mobile viewport preserves user pinch zoom', () => {
   const html = read('index.html');
-  const viewport = html.match(/<meta\\s+name="viewport"\\s+content="([^"]+)"\\s*>/i);
+  const viewport = html.match(/<meta\s+name="viewport"\s+content="([^"]+)"\s*>/i);
   assert.ok(viewport, 'index.html must declare a viewport');
   assert.match(viewport[1], /(?:^|,)width=device-width(?:,|$)/);
   assert.match(viewport[1], /(?:^|,)initial-scale=1(?:,|$)/);
-  assert.doesNotMatch(viewport[1], /(?:^|,)maximum-scale\\s*=/i,
+  assert.doesNotMatch(viewport[1], /(?:^|,)maximum-scale\s*=/i,
     'a fixed maximum scale must not prevent user zoom');
-  assert.doesNotMatch(viewport[1], /(?:^|,)user-scalable\\s*=\\s*no(?:,|$)/i,
+  assert.doesNotMatch(viewport[1], /(?:^|,)user-scalable\s*=\s*no(?:,|$)/i,
     'user-scalable=no must not disable pinch zoom');
 });
 
