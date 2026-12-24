@@ -4799,3 +4799,31 @@ test('reverse start recommendation distinguishes steering-wheel direction from t
  assert.equal(recommendation.tractorYawDirection,'right');
  assert.equal(recommendation.firstTurnAfterGearChange,false);
 });
+
+
+test('reverse start recommendation separates steering-wheel direction from tractor yaw and withholds near-tied conflicting choices',()=>{
+ const reverseLeftSteer=[
+  {x:0,y:0,psi:0,psiT:0,gear:-1,steer:0,stepDistance:0},
+  {x:-0.5,y:0,psi:-0.02,psiT:-0.01,gear:-1,steer:0.2,stepDistance:0.5}
+ ];
+ const reverseRightSteer=[
+  {x:0,y:0,psi:0,psiT:0,gear:-1,steer:0,stepDistance:0},
+  {x:-0.5,y:0,psi:0.02,psiT:0.01,gear:-1,steer:-0.2,stepDistance:0.5}
+ ];
+ const left=planner.recommendStart(reverseLeftSteer);
+ const right=planner.recommendStart(reverseRightSteer);
+ assert.equal(left.steeringWheelDirection,'left');
+ assert.equal(left.tractorYawDirection,'right');
+ assert.equal(left.firstTurnGear,-1);
+ assert.equal(right.steeringWheelDirection,'right');
+ assert.equal(right.tractorYawDirection,'left');
+ const comparison=planner.compareStartCandidates([
+  {label:'reverse-left-steer',states:reverseLeftSteer,cost:10},
+  {label:'reverse-right-steer',states:reverseRightSteer,cost:10.1}
+ ],{costTolerance:0.25});
+ assert.equal(comparison.ok,true);
+ assert.equal(comparison.status,'ambiguous');
+ assert.equal(comparison.recommendation,null);
+ assert.ok(comparison.ambiguousFields.includes('firstTurn'));
+ assert.ok(comparison.ambiguousFields.includes('tractorYawDirection'));
+});
