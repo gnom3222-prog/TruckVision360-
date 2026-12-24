@@ -43,6 +43,10 @@ function bootSimulator(options={}){
   const value=match[1].toLowerCase()==='input'?match[0].match(/\bvalue="([^"]*)"/):null;
   values[match[2]]=value?value[1]:'';
  }
+ // Synthetic, explicitly measured common dual-wheel group fixture for simulator smoke tests.
+ // Tests for missing/invalid geometry must clear these values explicitly.
+ values.trailerTireGroupWidth='0.72';
+ values.trailerTireGroupWidthUncertainty='0.02';
  values.model='hybrid';
  const elements={};
  const frames=[];
@@ -574,6 +578,8 @@ test('negative measurement uncertainty blocks route playback instead of weakenin
 
 test('kinematic uncertainty settings include Ackermann, axle tracks and tire dimensions',()=>{
  const {elements}=bootSimulator();
+ // This test checks UI defaults, not the measured geometry injected by the smoke fixture.
+ elements.trailerTireGroupWidthUncertainty.value='0';
  const ids=[
   'trailerAxleSpacingUncertainty','trailerAxleSpacing12Uncertainty','trailerAxleSpacing23Uncertainty',
   'trailerAxle1TrackUncertainty','trailerAxle2TrackUncertainty','trailerAxle3TrackUncertainty',
@@ -688,6 +694,9 @@ test('unused common axle spacing and trailer track uncertainty are ignored when 
  elements.trailerAxle1Track.value='2.7';
  elements.trailerAxle2Track.value='2.8';
  elements.trailerAxle3Track.value='2.85';
+ // Keep the synthetic group envelope within the configured trailer-width bound.
+ elements.trailerTireGroupWidth.value='0.68';
+ elements.trailerTireGroupWidthUncertainty.value='0.02';
  elements.trailerAxleSpacingUncertainty.value='2';
  elements.trailerTrack.value='1.2';
  elements.trailerTrackUncertainty.value='1.5';
