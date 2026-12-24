@@ -100,3 +100,22 @@ Sources checked 2026-12-20:
 - https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes
 
 This is a documentation refresh only. It is not a physical-device reproduction, does not identify the browser's internal root cause, and does not establish that TruckVision 360 has been tested on iPhone.
+
+
+
+## Public platform recheck — 2026-12-24
+
+A fresh public-source check on 2026-12-24 confirms that the two relevant Home Screen web-app permission reports are still listed as **NEW**:
+
+- [WebKit 332895](https://bugs.webkit.org/show_bug.cgi?id=332895), reported 2026-11-23: the report still describes an iOS Home Screen web app where a microphone grant followed by opening and dismissing an in-app `target="_blank"` sheet can cause a later video-only `getUserMedia({video:true})` request to fail with `NotAllowedError` without a visible prompt. The reporter records 3/3 reproductions on iPhone 15 Pro Max / iOS 27.2.1 and recovery after force-quitting the web app. This is the reporter's device result, not a TruckVision test or a confirmed explanation of WebKit internals.
+- [WebKit 327237](https://bugs.webkit.org/show_bug.cgi?id=327237), reported 2026-10-12: the report remains NEW and describes camera/microphone permission being requested again after each cold launch of an iOS Home Screen web app.
+- [Safari 27.3 release notes](https://developer.apple.com/documentation/safari-release-notes/safari-27_3_release_notes): the current published resolved-issues list includes several WebRTC/media fixes, including an ImageCapture transient-failure fix, but does not name WebKit 332895 or 327237. Do not infer either permission issue is fixed by the Safari 27.3 release.
+
+No acceptance-gate change follows from this recheck. TruckVision production camera access remains video-only and explicitly user-initiated. Do not add a microphone permission dependency, automatic retries, permission bypass, or silent fallback. A failed request remains measurement-blocking; show an actionable error and require a fresh explicit user action. The reported force-quit/relaunch is a platform recovery experiment, not an app-controlled workaround.
+
+Sources checked 2026-12-24:
+- https://bugs.webkit.org/show_bug.cgi?id=332895
+- https://bugs.webkit.org/show_bug.cgi?id=327237
+- https://developer.apple.com/documentation/safari-release-notes/safari-27_3_release_notes
+
+This is a documentation refresh only. It is not a physical-device reproduction, does not prove a fix or root cause, and does not establish that TruckVision 360 has been tested on an iPhone.
