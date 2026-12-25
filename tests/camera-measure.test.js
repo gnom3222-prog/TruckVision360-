@@ -572,3 +572,28 @@ test('focusing a measurement input invalidates calibration before further gate m
  assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/i);
  assert.equal(app.registrationCalls,0);
 });
+
+test('a Home Screen PWA permission failure is not retried until a new explicit user action',async()=>{
+ let attempts=0;
+ const denied=Object.assign(new Error('permission prompt unavailable'),{name:'NotAllowedError'});
+ const app=makeHarness({getUserMedia:async({createStream})=>{
+  attempts++;
+  if(attempts===1)throw denied;
+  return createStream();
+ }});
+ await app.elements.cameraStart.fire('click');
+ assert.equal(attempts,1);
+ assert.equal(app.permissionCalls,1);
+ assert.equal(app.video.srcObject,null);
+ assert.match(app.elements.cameraStatus.textContent,/Доступ к камере запрещён/);
+ // The application must not silently retry a denied request.
+ await Promise.resolve();
+ assert.equal(attempts,1);
+ assert.equal(app.permissionCalls,1);
+ // A later explicit tap is the only event allowed to start another request.
+ await app.elements.cameraStart.fire('click');
+ assert.equal(attempts,2);
+ assert.equal(app.permissionCalls,2);
+ assert.notEqual(app.video.srcObject,null);
+});
+
