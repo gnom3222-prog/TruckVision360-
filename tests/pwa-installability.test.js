@@ -48,7 +48,17 @@ test('web app manifest advertises a valid 512px raster install icon', () => {
   assertPngDimensions('icon-512.png', 512, 512);
 });
 
-test('service worker installs the v319 core and removes only stale TruckVision caches', async () => {
+
+test('camera freshness helper loads before measurement code and is versioned for PWA',()=>{
+  const html = read('index.html');
+  const helper = html.indexOf('camera-frame-freshness.js?v=20261225-01');
+  const measurement = html.indexOf('camera-measure.js?v=20261225-01');
+  assert.ok(helper >= 0, 'camera freshness helper must be loaded');
+  assert.ok(measurement > helper, 'freshness helper must load before camera measurement code');
+  assert.match(read('sw.js'), /camera-frame-freshness\\.js\\?v=20261225-01/);
+});
+
+test('service worker installs the v319 core including camera freshness and removes only stale TruckVision caches', async () => {
   const listeners = new Map();
   const addedAssets = [];
   const deletedCaches = [];
@@ -88,6 +98,8 @@ test('service worker installs the v319 core and removes only stale TruckVision c
   assert.ok(addedAssets.includes('./articulated-planner.js?v=20261202-03'));
   assert.ok(addedAssets.includes('./planner-worker.js?v=20261202-02'));
   assert.ok(addedAssets.includes('./camera-geometry.js?v=20261202-01'));
+  assert.ok(addedAssets.includes('./camera-frame-freshness.js?v=20261225-01'));
+  assert.ok(addedAssets.includes('./camera-measure.js?v=20261225-01'));
   assert.equal(skipWaitingCalls, 1);
 
   let activatePromise;
