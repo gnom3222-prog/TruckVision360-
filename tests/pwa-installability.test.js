@@ -48,7 +48,17 @@ test('web app manifest advertises a valid 512px raster install icon', () => {
   assertPngDimensions('icon-512.png', 512, 512);
 });
 
-test('service worker installs the v318 core and removes only stale TruckVision caches', async () => {
+
+test('camera freshness helper loads before measurement code and is versioned for PWA',()=>{
+  const html = read('index.html');
+  const helper = html.indexOf('camera-frame-freshness.js?v=20261225-01');
+  const measurement = html.indexOf('camera-measure.js?v=20261225-01');
+  assert.ok(helper >= 0, 'camera freshness helper must be loaded');
+  assert.ok(measurement > helper, 'freshness helper must load before camera measurement code');
+  assert.match(read('sw.js'), /camera-frame-freshness\.js\?v=20261225-01/);
+});
+
+test('service worker installs the v319 core including camera freshness and removes only stale TruckVision caches', async () => {
   const listeners = new Map();
   const addedAssets = [];
   const deletedCaches = [];
@@ -65,10 +75,10 @@ test('service worker installs the v318 core and removes only stale TruckVision c
     },
     caches: {
       open: async name => {
-        assert.equal(name, 'truckvision360-v318');
+        assert.equal(name, 'truckvision360-v319');
         return cache;
       },
-      keys: async () => ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v309', 'truckvision360-v310', 'truckvision360-v311', 'truckvision360-v312', 'truckvision360-v313', 'truckvision360-v314', 'truckvision360-v315', 'truckvision360-v318', 'unrelated-app-cache'],
+      keys: async () => ['truckvision360-v307', 'truckvision360-v308', 'truckvision360-v309', 'truckvision360-v310', 'truckvision360-v311', 'truckvision360-v312', 'truckvision360-v313', 'truckvision360-v314', 'truckvision360-v315', 'truckvision360-v319', 'unrelated-app-cache'],
       delete: async name => { deletedCaches.push(name); return true; }
     }
   };
@@ -88,6 +98,8 @@ test('service worker installs the v318 core and removes only stale TruckVision c
   assert.ok(addedAssets.includes('./articulated-planner.js?v=20261202-03'));
   assert.ok(addedAssets.includes('./planner-worker.js?v=20261202-02'));
   assert.ok(addedAssets.includes('./camera-geometry.js?v=20261202-01'));
+  assert.ok(addedAssets.includes('./camera-frame-freshness.js?v=20261225-01'));
+  assert.ok(addedAssets.includes('./camera-measure.js?v=20261225-01'));
   assert.equal(skipWaitingCalls, 1);
 
   let activatePromise;
@@ -121,7 +133,7 @@ test('service worker serves the cached app shell for an offline navigation witho
         return { source: 'unrelated-app-index' };
       },
       open: async name => {
-        assert.equal(name, 'truckvision360-v318');
+        assert.equal(name, 'truckvision360-v319');
         return {
           match: async request => {
             cacheLookups.push(request);
@@ -180,7 +192,7 @@ test('service worker keeps successful network cache writes alive without delayin
       caches: {
         match: async () => undefined,
         open: name => {
-          assert.equal(name, 'truckvision360-v318');
+          assert.equal(name, 'truckvision360-v319');
           return { then: onOpened => onOpened(cache) };
         }
       },
@@ -254,7 +266,7 @@ test('service worker does not serve stale query-versioned assets while offline',
           return staleVersion;
         },
         open: async name => {
-          assert.equal(name, 'truckvision360-v318');
+          assert.equal(name, 'truckvision360-v319');
           return currentCache;
         }
       },
