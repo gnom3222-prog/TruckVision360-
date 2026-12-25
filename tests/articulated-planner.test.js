@@ -10,6 +10,25 @@ const flatRoadSurface={
  originZUncertainty:0.001,gradeXUncertainty:0.0001,gradeYUncertainty:0.0001,
  surfaceResidualUncertainty:0.001
 };
+test('safety-grade recommendation eligibility fails closed for unknown and declared but unvalidated trailer configurations',()=>{
+ for(const configuration of [undefined,'unknown-custom','fixed-bogie','self-steering','lift-axle']){
+  const candidateParams=configuration===undefined?params:{...params,trailerAxleConfiguration:configuration};
+  const eligibility=planner.validateSafetyGradeEligibility(candidateParams);
+  assert.equal(eligibility.eligible,false,JSON.stringify({configuration,eligibility}));
+  assert.equal(eligibility.reason,'trailer-dynamics-not-safety-validated');
+ }
+});
+test('planner rejects explicit safety-grade requests while retaining diagnostic planning by default',()=>{
+ const base={start:{x:0,y:0,psi:0,psiT:0},goal:{x:3,y:0},params,obstacles:[],integrate,maxExpansions:1000};
+ const blocked=planner.plan({...base,requireSafetyGrade:true});
+ assert.equal(blocked.ok,false);
+ assert.equal(blocked.reason,'invalid-input');
+ assert.equal(blocked.expanded,0);
+ assert.ok(blocked.errors.some(message=>message.includes('Рекомендация заблокирована')));
+ const diagnostic=planner.plan(base);
+ assert.equal(diagnostic.ok,true,JSON.stringify(diagnostic));
+ assert.equal(planner.validatePlanOptions({...base,requireSafetyGrade:'yes'}).some(message=>message.includes('requireSafetyGrade')),true);
+});
 test('vertical obstacles require an explicit positive uncertainty instead of an implicit zero',()=>{
  const obstacle={name:'manual beam',x:1,y:0,w:0.2,h:0.2,zMin:2,zMax:2.5};
  assert.ok(planner.validateObstacles([obstacle]).some(message=>message.includes('zUncertainty')));
