@@ -27,7 +27,9 @@ function bootCamera(options={}){
    getContext(){return context;},
    paused:true,
    play(){this.paused=false;return options.playError?Promise.reject(new Error('video playback failed')):Promise.resolve();},
-   pause(){this.paused=true;}
+   pause(){this.paused=true;},
+   requestVideoFrameCallback(callback){this.pendingVideoFrameCallback=callback;return 1;},
+   cancelVideoFrameCallback(){this.pendingVideoFrameCallback=null;}
   };
  }
  let permissionRequests=0,trackStops=0,clearCalls=0;
@@ -48,7 +50,9 @@ function bootCamera(options={}){
   return{getTracks:()=>[track],getVideoTracks:()=>options.noVideoTrack?[]:[track]};
  };
  const appliedRegistrations=[],obstacleRegistrations=[];
+ let presentedFrames=0,monotonicNow=1000;
  const win={
+  TruckVisionFrameFreshness:require('../camera-frame-freshness.js'),
   TruckVisionCameraGeometry:options.geometry||geometry,
   TruckVisionApplyGateRegistration:options.applyGateRegistration||((registration)=>{appliedRegistrations.push(registration);elements.gateWidth.value=registration.clearWidth.toFixed(2);elements.gateWidthUncertainty.value=registration.widthUncertaintyBound.toFixed(3);elements.gateCenterX.value=registration.centerX.toFixed(2);elements.gateCenterY.value=registration.centerY.toFixed(2);elements.gateHeadingDeg.value=registration.headingDeg.toFixed(2);return true;}),
   TruckVisionAddCameraObstacle:options.addCameraObstacle||((measurement,anchor,heading,name,poseUncertainty,repeatability,verticalMeasurement,provenance)=>{obstacleRegistrations.push({measurement,anchor,heading,name,poseUncertainty,repeatability,verticalMeasurement,provenance});return true;}),
@@ -66,11 +70,12 @@ function bootCamera(options={}){
    return createStream();
   }}},
   isSecureContext:options.secureContext!==false,
+  performance:{now:()=>monotonicNow++},
   console
  };
  const source=fs.readFileSync(path.join(__dirname,'..','camera-measure.js'),'utf8');
  vm.runInNewContext(source,sandbox,{filename:'camera-measure.js'});
- const fire=(id,type,event={})=>{
+ const fire=async(id,type,event={})=>{
   if(type==='click'&&options.coplanarityConfirmed!==false){
    if(id==='cameraMeasureGate')elements.cameraGateCoplanarConfirmed.checked=true;
    if(id==='cameraMeasureObstacle')elements.cameraObstacleCoplanarConfirmed.checked=true;
@@ -79,7 +84,13 @@ function bootCamera(options={}){
    if(id==='cameraMeasureGate')elements.cameraGateIndependentCheckConfirmed.checked=true;
    if(id==='cameraMeasureObstacle')elements.cameraObstacleIndependentCheckConfirmed.checked=true;
   }
-  return elements[id].listeners[type][0](event);
+  const result=await elements[id].listeners[type][0](event);
+  const video=elements.measureVideo;
+  if(video.pendingVideoFrameCallback){
+   const callback=video.pendingVideoFrameCallback;video.pendingVideoFrameCallback=null;
+   callback(monotonicNow++,{presentedFrames:++presentedFrames});
+  }
+  return result;
  };
  const tap=async points=>{
   for(const p of points)fire('measureOverlay','pointerdown',{clientX:p.x,clientY:p.y});
