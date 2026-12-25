@@ -413,6 +413,19 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   });
   return errors;
  }
+ function validateSafetyGradeEligibility(params){
+  if(!rootPhysics||typeof rootPhysics.trailerDynamicsModelStatus!=='function'){
+   return {eligible:false,reason:'trailer-dynamics-status-unavailable',model:'unknown'};
+  }
+  const status=rootPhysics.trailerDynamicsModelStatus(params);
+  return {
+   eligible:status.safetyGradeEligible===true,
+   reason:status.safetyGradeEligible===true?null:'trailer-dynamics-not-safety-validated',
+   model:status.model||'unknown',
+   configuration:status.configuration||'unknown',
+   limitations:Array.isArray(status.limitations)?status.limitations.slice():[]
+  };
+ }
  function validatePlanOptions(options){
   const errors=[];
   if(!options||typeof options!=='object')return ['Параметры планировщика отсутствуют.'];
@@ -428,6 +441,15 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
   const geometryErrors=rootPhysics&&typeof rootPhysics.validateVehicleParams==='function'?
    rootPhysics.validateVehicleParams(params):['Модуль проверки геометрии недоступен.'];
   errors.push(...geometryErrors);
+  if(options.requireSafetyGrade!==undefined&&typeof options.requireSafetyGrade!=='boolean'){
+   errors.push('requireSafetyGrade должен быть логическим значением.');
+  }
+  if(options.requireSafetyGrade===true){
+   const eligibility=validateSafetyGradeEligibility(params);
+   if(!eligibility.eligible){
+    errors.push('Рекомендация заблокирована: физическая модель полуприцепа не прошла проверку уровня безопасности ('+eligibility.reason+', model='+eligibility.model+').');
+   }
+  }
   errors.push(...validateObstacles(obstacles));
   if(options.maxExpansions!==undefined&&(!Number.isInteger(options.maxExpansions)||options.maxExpansions<1||options.maxExpansions>500000)){
    errors.push('Лимит расширений должен быть целым числом от 1 до 500000.');
@@ -4250,5 +4272,5 @@ function analyzeInitialPoseUncertainty(states,obstacles,params,uncertainty,integ
  };
 }
 
-return Object.freeze({analyzeInitialPoseUncertainty,plan,planAlternatives,planAlternativesWithReserve,planAlternativesWithGeometryUncertainty,planAlternativesWithVehicleParameterBounds,parameterEndpointVectors,compareRecommendationSensitivity,compareCandidateRecommendationAcrossPoseScenarios,clearance,createClearanceChecker,sweptDisplacementPerMeter,sweptDisplacementRatesPerMeter,analyzeTrajectoryClearance,analyzeWheelTrajectoryClearance,polygons,goalErrors,goalReached,routeSegmentDistance,articulationExposure,recommendStart,nextGearTransitionBoundary,scoreCandidateRoute,compareStartCandidates,explainStartActionComparison,validatePlanOptions,validateObstacles,createGateObstacles,inflateConvexPolygon,inflateObstaclePoseUncertainty});
+return Object.freeze({analyzeInitialPoseUncertainty,plan,planAlternatives,planAlternativesWithReserve,planAlternativesWithGeometryUncertainty,planAlternativesWithVehicleParameterBounds,parameterEndpointVectors,compareRecommendationSensitivity,compareCandidateRecommendationAcrossPoseScenarios,clearance,createClearanceChecker,sweptDisplacementPerMeter,sweptDisplacementRatesPerMeter,analyzeTrajectoryClearance,analyzeWheelTrajectoryClearance,polygons,goalErrors,goalReached,routeSegmentDistance,articulationExposure,recommendStart,nextGearTransitionBoundary,scoreCandidateRoute,compareStartCandidates,explainStartActionComparison,validatePlanOptions,validateSafetyGradeEligibility,validateObstacles,createGateObstacles,inflateConvexPolygon,inflateObstaclePoseUncertainty});
 });
