@@ -2,6 +2,9 @@
 const $=id=>document.getElementById(id),v=$('measureVideo'),c=$('measureOverlay'),ctx=c.getContext('2d'),status=$('cameraStatus'),streamInfo=$('cameraStreamInfo'),geometry=window.TruckVisionCameraGeometry;
 let stream=null,streamRequestId=0,startPending=false,mode=null,pts=[],Hcal=null,referencePoints=null,referenceWidth=0,referenceHeight=0,fw=0,fh=0,frameLocked=false,frameCaptureId=0,frameCaptureTime=null,lastGateMeasurementFrameId=-1,lastGateFrameTime=null,gateRepeatabilityTolerances=null,gateRepeatabilityPose=null,gateRepeatabilityMeasurementConfig=null,gateRepeatabilityComplete=false,lastObstacleMeasurementFrameId=-1,lastObstacleFrameTime=null,obstacleRepeatabilityTolerances=null,obstacleRepeatabilityPose=null,obstacleRepeatabilityMeasurementConfig=null,obstacleRepeatabilityVerticalMeasurement=null,obstacleRepeatabilityComplete=false;
 let cameraCaptureInfo=null,frameCapturedAt=null,planeConfirmationMode=null,planeConfirmationFrameId=-1;
+const frameMonitorApi=window.TruckVisionFrameFreshness;
+const frameMonitor=frameMonitorApi&&typeof frameMonitorApi.createFrameFreshnessMonitor==='function'?frameMonitorApi.createFrameFreshnessMonitor({staleAfterMs:750,startupGraceMs:1500}):null;
+let frameCallbackHandle=null,frameCallbackKind=null;
 const gateReadings=[],obstacleReadings=[];
 const say=s=>status.textContent=s,setStreamInfo=s=>{if(streamInfo)streamInfo.textContent=s;},dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function clearPlaneConfirmation(){planeConfirmationMode=null;planeConfirmationFrameId=-1;['cameraGateCoplanarConfirmed','cameraObstacleCoplanarConfirmed'].forEach(id=>{const input=$(id);if(input)input.checked=false;});}
@@ -249,9 +252,52 @@ function clearObstacleRepeatability(resetFrameTracking=false){
  const output=$('cameraObstacleRepeatabilityStatus');
  if(output)output.textContent='Повторяемость препятствия не оценена. Нужны минимум три отдельно зафиксированных кадра.';
 }
+function stopFrameObservation(){
+ if(frameCallbackHandle!==null){
+  if(frameCallbackKind==='video'&&typeof v.cancelVideoFrameCallback==='function')v.cancelVideoFrameCallback(frameCallbackHandle);
+  else if(frameCallbackKind==='raf')cancelAnimationFrame(frameCallbackHandle);
+ }
+ frameCallbackHandle=null;frameCallbackKind=null;
+ frameMonitor?.stop();
+}
+function scheduleFrameObservation(activeStream){
+ if(!frameMonitor||stream!==activeStream||frameLocked||document.visibilityState==='hidden')return;
+ if(typeof v.requestVideoFrameCallback==='function'){
+  frameCallbackKind='video';
+  frameCallbackHandle=v.requestVideoFrameCallback((_,metadata)=>{
+   frameCallbackHandle=null;
+   if(stream!==activeStream||frameLocked)return;
+   const frameId=Number.isFinite(metadata?.presentedFrames)?metadata.presentedFrames:Math.round(Number(v.currentTime)*1000);
+   try{frameMonitor.observe(frameId,performance.now());}
+   catch(_){stopFrameObservation();say('Не удалось проверить последовательность видеокадров. Измерение остановлено.');return;}
+   scheduleFrameObservation(activeStream);
+  });
+  return;
+ }
+ frameCallbackKind='raf';
+ frameCallbackHandle=requestAnimationFrame(()=>{
+  frameCallbackHandle=null;
+  if(stream!==activeStream||frameLocked)return;
+  const time=Number(v.currentTime);
+  if(Number.isFinite(time)){
+   try{frameMonitor.observe(Math.round(time*1000),performance.now());}
+   catch(_){stopFrameObservation();say('Не удалось проверить последовательность видеокадров. Измерение остановлено.');return;}
+  }
+  scheduleFrameObservation(activeStream);
+ });
+}
+function startFrameObservation(activeStream){
+ stopFrameObservation();
+ if(!frameMonitor)return false;
+ frameMonitor.start(performance.now());
+ scheduleFrameObservation(activeStream);
+ return true;
+}
 function lockFrame(){
  if(frameLocked)return true;
  if(!stream||!v.videoWidth||!v.videoHeight)return false;
+ const freshness=frameMonitor?frameMonitor.snapshot(performance.now()):{state:'unavailable',fresh:false};
+ if(!freshness.fresh){say('Измерение заблокировано: браузер не подтвердил поступление свежих видеокадров. Подождите восстановления изображения или перезапустите камеру.');return false;}
  const captureTime=Number(v.currentTime);
  if(!Number.isFinite(captureTime)){
   say('Браузер не сообщил время видеокадра. Дождитесь стабильного изображения и повторите калибровку.');
@@ -264,12 +310,13 @@ function lockFrame(){
  }
  v.pause();frameLocked=true;frameCaptureId++;frameCaptureTime=captureTime;frameCapturedAt=new Date().toISOString();return true;
 }
-function resumeFrame(){if(!frameLocked)return;frameLocked=false;if(stream)v.play().catch(()=>say('Не удалось возобновить видеопоток. Выключите и снова включите камеру.'));}
+function resumeFrame(){if(!frameLocked)return;frameLocked=false;if(stream){const activeStream=stream;v.play().then(()=>{if(stream===activeStream)scheduleFrameObservation(activeStream);}).catch(()=>say('Не удалось возобновить видеопоток. Выключите и снова включите камеру.'));}}
 function draw(){if(!v.videoWidth)return;const w=v.videoWidth,h=v.videoHeight;if(c.width!==w||c.height!==h){if(fw&&(w!==fw||h!==fh)){Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];clearPlaneConfirmation();clearGateRepeatability(true);clearObstacleRepeatability(true);resumeFrame();say('Изменился размер видеокадра. Калибровка и серия повторов сброшены; повторите её.');}c.width=w;c.height=h;fw=w;fh=h;}c.style.left=v.offsetLeft+'px';c.style.top=v.offsetTop+'px';c.style.width=v.clientWidth+'px';c.style.height=v.clientHeight+'px';ctx.clearRect(0,0,w,h);if(pts.length){ctx.strokeStyle='#ffe082';ctx.fillStyle='#ffe082';ctx.lineWidth=Math.max(3,w/500);ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));if(pts.length===4)ctx.closePath();ctx.stroke();pts.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,Math.max(8,w/160),0,7);ctx.fill();ctx.fillStyle='#081321';ctx.font='bold '+Math.max(16,w/40)+'px system-ui';ctx.fillText((mode==='reference'?['1','2','3','4']:['A','B','C','D'])[i],p.x+8,p.y-8);ctx.fillStyle='#ffe082';});}}
 async function start(){
  if(stream||startPending)return;
  if(document.visibilityState==='hidden'){say('Страница находится в фоне. Вернитесь в приложение и нажмите «Включить камеру».');return;}
  if(!geometry){say('Модуль геометрии камеры не загрузился. Обновите страницу и повторите попытку.');return;}
+ if(!frameMonitor){say('Контроль свежести видеокадров не загрузился. Измерение камеры заблокировано. Обновите страницу.');return;}
  if(!isSecureContext||!navigator.mediaDevices?.getUserMedia){say('Камера доступна только на защищённой HTTPS-странице в Safari.');return;}
  let facingModeSupported=false;
  try{
@@ -298,6 +345,7 @@ async function start(){
   let cameraReady=false;
   const invalidateMutedFrame=()=>{
    if(stream!==activeStream)return;
+   stopFrameObservation();
    trackMuted=true;
    Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];frameLocked=false;clearPlaneConfirmation();
    clearGateRepeatability(true);
@@ -321,6 +369,7 @@ async function start(){
    }
    v.play().then(()=>{
     if(stream!==activeStream||trackMuted)return;
+    startFrameObservation(activeStream);
     draw();
     say('Поток камеры возобновлён. Прежняя калибровка недействительна; выполните калибровку заново.');
    }).catch(()=>{
@@ -331,6 +380,7 @@ async function start(){
   };
   const handleEnded=()=>{
    if(stream!==activeStream)return;
+   stopFrameObservation();
    stream=null;cameraCaptureInfo=null;frameCapturedAt=null;
    streamRequestId++;
    startPending=false;
@@ -370,6 +420,7 @@ async function start(){
   if(stream!==activeStream||requestId!==streamRequestId)throw new Error('Видеопоток камеры завершился до запуска.');
   if(trackMuted)throw new Error('Видеодорожка камеры была прервана до завершения запуска.');
   cameraReady=true;
+  startFrameObservation(activeStream);
   Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];frameLocked=false;clearGateRepeatability(true);clearObstacleRepeatability(true);
   say('Камера включена. Установите прямоугольный эталон в ту же плоскость, что и объект. При нажатии «Калибровать» текущий кадр будет зафиксирован: отметьте эталон и объект на одном неподвижном изображении.');
   draw();
@@ -396,7 +447,7 @@ async function start(){
   if(requestId===streamRequestId)startPending=false;
  }
 }
-function stop(){streamRequestId++;startPending=false;const activeStream=stream;stream=null;cameraCaptureInfo=null;frameCapturedAt=null;v.pause();activeStream?.getTracks().forEach(t=>t.stop());v.srcObject=null;setStreamInfo('Параметры потока недоступны: камера выключена.');Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];frameLocked=false;clearPlaneConfirmation();clearGateRepeatability(true);clearObstacleRepeatability(true);ctx.clearRect(0,0,c.width,c.height);say('Камера выключена. При следующем запуске нужна новая калибровка.');}
+function stop(){stopFrameObservation();streamRequestId++;startPending=false;const activeStream=stream;stream=null;cameraCaptureInfo=null;frameCapturedAt=null;v.pause();activeStream?.getTracks().forEach(t=>t.stop());v.srcObject=null;setStreamInfo('Параметры потока недоступны: камера выключена.');Hcal=null;referencePoints=null;referenceWidth=0;referenceHeight=0;mode=null;pts=[];frameLocked=false;clearPlaneConfirmation();clearGateRepeatability(true);clearObstacleRepeatability(true);ctx.clearRect(0,0,c.width,c.height);say('Камера выключена. При следующем запуске нужна новая калибровка.');}
 function choose(m){
  if(!stream||!v.videoWidth){if(m==='gate'||m==='obstacle')clearPlaneConfirmation();say('Сначала включите камеру.');return;}
  if((m==='gate'||m==='obstacle')&&!Hcal){clearPlaneConfirmation();say('Сначала выполните калибровку.');return;}
