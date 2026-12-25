@@ -75,7 +75,7 @@ function bootCamera(options={}){
  };
  const source=fs.readFileSync(path.join(__dirname,'..','camera-measure.js'),'utf8');
  vm.runInNewContext(source,sandbox,{filename:'camera-measure.js'});
- const fire=async(id,type,event={})=>{
+ const fire=(id,type,event={})=>{
   if(type==='click'&&options.coplanarityConfirmed!==false){
    if(id==='cameraMeasureGate')elements.cameraGateCoplanarConfirmed.checked=true;
    if(id==='cameraMeasureObstacle')elements.cameraObstacleCoplanarConfirmed.checked=true;
@@ -84,12 +84,16 @@ function bootCamera(options={}){
    if(id==='cameraMeasureGate')elements.cameraGateIndependentCheckConfirmed.checked=true;
    if(id==='cameraMeasureObstacle')elements.cameraObstacleIndependentCheckConfirmed.checked=true;
   }
-  const result=await elements[id].listeners[type][0](event);
-  const video=elements.measureVideo;
-  if(video.pendingVideoFrameCallback){
-   const callback=video.pendingVideoFrameCallback;video.pendingVideoFrameCallback=null;
-   callback(monotonicNow++,{presentedFrames:++presentedFrames});
-  }
+  const deliverFrame=()=>{
+   const video=elements.measureVideo;
+   if(video.pendingVideoFrameCallback){
+    const callback=video.pendingVideoFrameCallback;video.pendingVideoFrameCallback=null;
+    callback(monotonicNow++,{presentedFrames:++presentedFrames});
+   }
+  };
+  const result=elements[id].listeners[type][0](event);
+  if(result&&typeof result.then==='function')return result.then(value=>{deliverFrame();return value;},error=>{deliverFrame();throw error;});
+  deliverFrame();
   return result;
  };
  const tap=async points=>{
