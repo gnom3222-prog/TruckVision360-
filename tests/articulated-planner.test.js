@@ -4818,3 +4818,26 @@ test('reverse start recommendation distinguishes steering-wheel direction from t
  assert.equal(recommendation.tractorYawDirection,'right');
  assert.equal(recommendation.firstTurnAfterGearChange,false);
 });
+
+
+test('all alternative-planning entry points fail closed before search for unvalidated trailer dynamics',()=>{
+ const base={
+  start:{x:0,y:0,psi:0,psiT:0},
+  goal:{x:3,y:0},
+  params,obstacles:[],integrate,maxExpansions:1000,
+  requireSafetyGrade:true
+ };
+ const entryPoints=[
+  ['planAlternatives',planner.planAlternatives],
+  ['planAlternativesWithReserve',planner.planAlternativesWithReserve],
+  ['planAlternativesWithGeometryUncertainty',planner.planAlternativesWithGeometryUncertainty],
+  ['planAlternativesWithVehicleParameterBounds',planner.planAlternativesWithVehicleParameterBounds]
+ ];
+ for(const [name,run] of entryPoints){
+  const result=run(base);
+  assert.equal(result.ok,false,name+': '+JSON.stringify(result));
+  assert.equal(result.reason,'invalid-input',name);
+  assert.equal(result.expanded,0,name);
+  assert.ok(result.errors.some(message=>message.includes('Рекомендация заблокирована')),name);
+ }
+});
