@@ -55,7 +55,7 @@ test('camera freshness helper loads before measurement code and is versioned for
   const measurement = html.indexOf('camera-measure.js?v=20261225-01');
   assert.ok(helper >= 0, 'camera freshness helper must be loaded');
   assert.ok(measurement > helper, 'freshness helper must load before camera measurement code');
-  assert.match(read('sw.js'), /camera-frame-freshness\\.js\\?v=20261225-01/);
+  assert.match(read('sw.js'), /camera-frame-freshness\.js\?v=20261225-01/);
 });
 
 test('service worker installs the v319 core including camera freshness and removes only stale TruckVision caches', async () => {
