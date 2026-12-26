@@ -27,6 +27,13 @@ test('repeated callback for same frame does not refresh its age',()=>{
  assert.equal(monitor.observe(3,80).fresh,true);
  assert.equal(monitor.observe(3,111).fresh,false);
 });
+test('out-of-order frame IDs are rejected instead of refreshing stale evidence',()=>{
+ const monitor=createFrameFreshnessMonitor({staleAfterMs:100});
+ monitor.start(0);
+ monitor.observe(10,10);
+ assert.throws(()=>monitor.observe(9,90),/Frame IDs must be monotonic/);
+ assert.equal(monitor.snapshot(111).fresh,false);
+});
 test('stop clears frame evidence and inactive observations stay stopped',()=>{
  const monitor=createFrameFreshnessMonitor();
  monitor.start(0);
