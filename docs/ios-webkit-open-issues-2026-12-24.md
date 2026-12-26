@@ -60,3 +60,11 @@ The following Home Screen web app reports remain relevant to the landscape camer
 13. Re-run the camera-permission flow after opening and dismissing an external link sheet. On immediate `NotAllowedError` with no prompt, stop retrying and show the documented force-quit/reopen recovery guidance; do not loop permission requests.
 
 These additions are test-planning documentation only. They do not change camera permissions, camera runtime, physics, planner decisions, or voice behavior. Physical-device validation remains required.
+
+
+## Permission-report detail refresh (checked 2026-12-26)
+
+- [WebKit 327237](https://bugs.webkit.org/show_bug.cgi?id=327237) remains NEW. Its 2026-12-25 comment reports repeated camera/microphone prompts after each Home Screen web-app cold launch; the reporter's test device was iPhone 14 on iOS 26.6.2. Treat this as a reported configuration, not a universal result or a confirmed result on TruckVision's target iPhone.
+- [WebKit 332895](https://bugs.webkit.org/show_bug.cgi?id=332895) remains NEW. The report describes a Home Screen web app on iPhone 15 Pro Max / iOS 27.2.1 where, after an in-app external-link sheet is dismissed, a later camera request can reject with `NotAllowedError` within milliseconds and show no permission prompt; force-quitting the web app cleared the observed lock in the reporter's reproduction. The behavior is browser-owned and cannot be reset by TruckVision code.
+
+For both reports, keep the current fail-closed behavior: one explicit user action per request, no automatic retry loop, stop any acquired tracks on cancellation, and show recovery instructions on a silent denial. Validate Safari-tab and installed-PWA behavior separately on the actual supported iPhone/iOS build before making compatibility claims.
