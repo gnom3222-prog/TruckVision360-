@@ -3073,3 +3073,35 @@ test('three trailer axles retain independently measured track and dual-tire cent
  assert.deepEqual(physics.trailerAxleTireCenterSpacings(p),[0.65,0.7,0.75]);
  assert.deepEqual(physics.trailerAxleTireGroupWidths(p),[1.05,1.1,1.15]);
 });
+
+
+
+test('three trailer axle centers are invariant under global translation and rotation',()=>{
+ const p={
+  ...params,
+  trailerLength:13.6,
+  trailerWidth:2.55,
+  trailerAxleSpacing12:0.8,
+  trailerAxleSpacing23:1.6
+ };
+ const q={x:4.2,y:-1.7,psi:0.31,psiT:-0.42};
+ const translation={x:-3.4,y:5.1};
+ const rotation=0.73;
+ const original=physics.trailerAxlePoints(q,p);
+ const transformedState={
+  x:translation.x+q.x*Math.cos(rotation)-q.y*Math.sin(rotation),
+  y:translation.y+q.x*Math.sin(rotation)+q.y*Math.cos(rotation),
+  psi:q.psi+rotation,
+  psiT:q.psiT+rotation
+ };
+ const transformed=physics.trailerAxlePoints(transformedState,p);
+ assert.equal(transformed.length,original.length);
+ for(let i=0;i<original.length;i++){
+  const expected={
+   x:translation.x+original[i].x*Math.cos(rotation)-original[i].y*Math.sin(rotation),
+   y:translation.y+original[i].x*Math.sin(rotation)+original[i].y*Math.cos(rotation)
+  };
+  near(transformed[i].x,expected.x,1e-10);
+  near(transformed[i].y,expected.y,1e-10);
+ }
+});
