@@ -2595,6 +2595,8 @@ async function buildRoute(){
  const mobile=window.matchMedia&&window.matchMedia('(max-width: 600px)').matches;
  try{
   const result=await runPlannerWorker({
+   // Live sensor geometry must fail closed until the trailer model is safety-validated.
+   requireSafetyGrade:perceptionModeActive,
    start:startState,
    goal,
    positionTolerance:routeGoal.positionTolerance,
