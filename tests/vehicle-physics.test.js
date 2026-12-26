@@ -3054,3 +3054,22 @@ test('three trailer axle centers preserve independently measured asymmetric adja
  near(Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y),0.8);
  near(Math.hypot(points[1].x-points[2].x,points[1].y-points[2].y),1.6);
 });
+
+
+test('three trailer axles retain independently measured track and dual-tire center spacing',()=>{
+ const p={
+  ...params,
+  trailerWidth:2.55,
+  trailerTrack:2.4,
+  trailerAxle1Track:2.1,
+  trailerAxle2Track:2.2,
+  trailerAxle3Track:2.3,
+  tireWidth:0.4,
+  trailerAxle1TireCenterSpacing:0.65,
+  trailerAxle2TireCenterSpacing:0.7,
+  trailerAxle3TireCenterSpacing:0.75
+ };
+ assert.deepEqual(physics.trailerAxleTracks(p),[2.1,2.2,2.3]);
+ assert.deepEqual(physics.trailerAxleTireCenterSpacings(p),[0.65,0.7,0.75]);
+ assert.deepEqual(physics.trailerAxleTireGroupWidths(p),[1.05,1.1,1.15]);
+});
