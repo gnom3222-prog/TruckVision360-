@@ -68,3 +68,22 @@ These additions are test-planning documentation only. They do not change camera 
 - [WebKit 332895](https://bugs.webkit.org/show_bug.cgi?id=332895) remains NEW. The report describes a Home Screen web app on iPhone 15 Pro Max / iOS 27.2.1 where, after an in-app external-link sheet is dismissed, a later camera request can reject with `NotAllowedError` within milliseconds and show no permission prompt; force-quitting the web app cleared the observed lock in the reporter's reproduction. The behavior is browser-owned and cannot be reset by TruckVision code.
 
 For both reports, keep the current fail-closed behavior: one explicit user action per request, no automatic retry loop, stop any acquired tracks on cancellation, and show recovery instructions on a silent denial. Validate Safari-tab and installed-PWA behavior separately on the actual supported iPhone/iOS build before making compatibility claims.
+
+
+## Camera permission state versus usable video (checked 2026-12-26)
+
+The 2026-12-10 W3C Media Capture and Streams Candidate Recommendation Draft explicitly notes that a Permissions API result of `granted` is not a guarantee that `getUserMedia()` will succeed. Device availability, constraints, capture state, and other user-agent conditions can still prevent capture.
+
+TruckVision must therefore treat permission state as diagnostic information only. A measurement session may become active only after all of the following are true:
+
+- `getUserMedia()` resolves from the explicit camera-button action;
+- the selected video track exists and reports `readyState === "live"`;
+- the video element has non-zero intrinsic `videoWidth` and `videoHeight`;
+- a fresh frame has actually been presented after the current calibration/session start;
+- the stream remains live and frame freshness remains within the camera module's configured limit.
+
+If any condition fails, stop or invalidate the measurement session, preserve the permission error for diagnosis, and do not infer that a granted permission means a usable camera image. Do not retry automatically after denial or a silent `NotAllowedError`.
+
+Reference: [W3C Media Capture and Streams, 2026-12-10 CRD](https://www.w3.org/TR/2026/CRD-mediacapture-streams-20261210/).
+
+This is a documentation/test-contract clarification only. It does not change camera runtime code or claim physical-device validation.
