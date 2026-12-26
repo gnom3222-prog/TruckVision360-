@@ -23,3 +23,22 @@ The same sheet states that the dimensions are for an unladen chassis, CHH-HIGH, 
 Euro NCAP's published 2026 Volvo FH 4x2 tractor-unit assessment identifies the tested chassis as medium height (933 mm) with a 3800 mm wheelbase and a **three-axle curtainsider** trailer. Source: https://commercial-vehicles.euroncap.com/assessments/volvo/fh/h050/ (assessment page; accessed 2026-12-20).
 
 Use this only as an independent example that a 3800 mm FH 4x2 / three-axle trailer combination has been assessed. It is not evidence that the user's tractor, trailer, loading state, axle spacings, tyre envelope, fifth-wheel datum, or steering configuration match the Euro NCAP test vehicle. The assessment does not provide the complete dimensional dataset required by TruckVision's articulated swept-envelope model. Do not copy its 3800 mm wheelbase into a vehicle profile without matching the actual build identity and chassis evidence. No planner eligibility or safety approval follows from this reference.
+
+
+## Cross-check: separate FH 42T LA201 source variant (2026-09-25)
+
+A second Volvo Trucks model-range sheet is available for **FH 42T LA201** (document reference FH 42T LA201 GBR, 2026-09-25 ENG):
+https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fh42tla2_gbr_eng.pdf
+
+For the WB 3700 and WB 3800 variants, this separate sheet lists:
+
+| Dimension | Meaning in this sheet | WB 3700 | WB 3800 |
+|---|---|---:|---:|
+| WB | Wheelbase | 3700 mm | 3800 mm |
+| A | Overall chassis length | 6080 mm | 6180 mm |
+| D | Rear-axle centre to back of cab | 2643 mm | 2743 mm |
+| F | Fifth-wheel position (Volvo's stated EC Directive 96/53 dimension) | 575 mm | 575 mm |
+
+This is **not the same model-range identifier** as FH 42T 3A01 8NE. In particular, the F values differ (575 mm versus 375 mm in the other sheet). Do not average, substitute, or reinterpret these values. The difference demonstrates why a model-family label and wheelbase alone are insufficient to select a fifth-wheel datum. Confirm the exact chassis variant, drawing revision, dimension endpoints, reference axle centre, and installed fifth-wheel position on the actual tractor before assigning any TruckVision parameter. Neither source establishes the user's vehicle configuration.
+
+The 2026-09-25 sheet also states that its dimensions are for an unladen chassis and gives theoretical turning diameters; it directs bodybuilders to the relevant FH42TLA2 chassis assembly drawing. No parameter defaults, calibration provenance, planner eligibility, or safety approval are changed by this cross-check.
