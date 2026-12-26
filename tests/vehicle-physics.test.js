@@ -3032,3 +3032,25 @@ test('cab and each mirror contain composed suspension, cab-mount, and local vert
  assert.ok(mirrors[0].verticalRange.min>mirrors[1].verticalRange.min,
   'independent left/right mirror intervals must remain distinguishable');
 });
+
+
+test('three trailer axle centers preserve independently measured asymmetric adjacent spacings',()=>{
+ const p={
+  ...params,
+  trailerLength:13.6,
+  trailerWidth:2.55,
+  trailerAxleSpacing12:0.8,
+  trailerAxleSpacing23:1.6
+ };
+ const q={x:4,y:-2,psi:0.28,psiT:Math.PI/2};
+ const points=physics.trailerAxlePoints(q,p);
+ const reference=physics.axlePoint(q,p);
+ const longitudinalProjection=point=>
+  (point.x-reference.x)*Math.cos(q.psiT)+(point.y-reference.y)*Math.sin(q.psiT);
+ assert.equal(points.length,3);
+ near(longitudinalProjection(points[0]),0.8);
+ near(longitudinalProjection(points[1]),0);
+ near(longitudinalProjection(points[2]),-1.6);
+ near(Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y),0.8);
+ near(Math.hypot(points[1].x-points[2].x,points[1].y-points[2].y),1.6);
+});
