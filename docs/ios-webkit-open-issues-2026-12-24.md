@@ -39,3 +39,24 @@ WebKit's Safari 27.3 release notes (2026-12-14) document support for the viewpor
 TruckVision deliberately does not switch the global viewport to `interactive-widget=resizes-content` in this change. The camera workflow depends on stable correspondence between the displayed video frame, viewport, and calibration. Keep the existing viewport-change invalidation and require a fresh calibration after relevant viewport/video geometry changes. Test any future viewport policy in both Safari-tab and standalone modes before adopting it.
 
 Reference: [WebKit Features for Safari 27.3](https://webkit.org/blog/18661/webkit-features-for-safari-27-3/) and [Safari 27.3 release notes](https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes).
+
+
+## Follow-up audit (checked 2026-12-26)
+
+The following Home Screen web app reports remain relevant to the landscape camera/measurement workflow. They are browser reports, not proof that every device reproduces the issue:
+
+- [WebKit 336381](https://bugs.webkit.org/show_bug.cgi?id=336381) — status NEW, last modified 2026-12-23. After a foreground landscape-to-portrait rotation, focusing an input may no longer shrink `visualViewport` or `innerHeight`; the keyboard can cover the field without a useful viewport event. The report includes repeated observations on iPhone 15 Pro Max / iOS 27.3.
+- [WebKit 336511](https://bugs.webkit.org/show_bug.cgi?id=336511) — status NEW, last modified 2026-12-18. A Home Screen app installed without the install-time `black-translucent` status-bar metadata may launch in landscape with the keyboard covering a focused field while `visualViewport` emits no resize/scroll event.
+- [WebKit 336512](https://bugs.webkit.org/show_bug.cgi?id=336512) — status NEW. A standalone app launched or resumed in landscape may expose a layout viewport about 59 CSS points shorter than the physical screen, leaving a blank strip. The affected edge depends on install-time status-bar metadata.
+- [WebKit 327237](https://bugs.webkit.org/show_bug.cgi?id=327237) — status NEW; a comment dated 2026-12-25 reports camera/microphone permission prompts recurring on each Home Screen app cold launch.
+- [WebKit 332895](https://bugs.webkit.org/show_bug.cgi?id=332895) — status NEW; the report describes an immediate `NotAllowedError` without a prompt after dismissing an in-app external-link sheet, until the Home Screen app is force-quit.
+
+### Additional regression requirements
+
+9. Test fresh Home Screen installs separately from existing installs; install-time metadata can affect standalone viewport geometry.
+10. Launch and resume directly in landscape, then rotate landscape → portrait → landscape while the app remains foregrounded. Repeat after background/foreground and cold launch.
+11. Focus and blur every measurement input with the software keyboard visible. Do not rely on `visualViewport.resize`, `visualViewport.scroll`, `innerHeight`, or a single CSS viewport value as proof that the keyboard is absent or that physical clearance is available.
+12. If viewport dimensions disagree with screen/orientation history, become implausible, or fail to stabilize, disable measurement and require a fresh camera/calibration session. Never derive a safety clearance from the missing viewport area.
+13. Re-run the camera-permission flow after opening and dismissing an external link sheet. On immediate `NotAllowedError` with no prompt, stop retrying and show the documented force-quit/reopen recovery guidance; do not loop permission requests.
+
+These additions are test-planning documentation only. They do not change camera permissions, camera runtime, physics, planner decisions, or voice behavior. Physical-device validation remains required.
