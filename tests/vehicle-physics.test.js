@@ -3058,3 +3058,30 @@ test('RK4 articulated-state integration converges as the time step is refined',(
  assert.ok(medium>fine, `0.1s error ${medium} should exceed 0.05s error ${fine}`);
  assert.ok(fine>0, 'test must compare distinct integration resolutions');
 });
+
+
+test('RK4 articulated-state integration converges during reverse motion',()=>{
+ const p={...params,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing12:0.8,trailerAxleSpacing23:1.6};
+ const initial={x:0.4,y:-0.2,psi:-0.18,psiT:0.11};
+ const speed=-0.8,steer=-0.12,totalTime=3.2;
+ const integrate=dt=>{
+  const steps=Math.round(totalTime/dt);
+  assert.ok(Math.abs(steps*dt-totalTime)<1e-12);
+  let state={...initial};
+  for(let i=0;i<steps;i++)state=physics.rk4(state,speed,steer,dt,p);
+  return state;
+ };
+ const reference=integrate(0.00625);
+ const error=state=>Math.hypot(
+  state.x-reference.x,
+  state.y-reference.y,
+  physics.norm(state.psi-reference.psi),
+  physics.norm(state.psiT-reference.psiT)
+ );
+ const coarse=error(integrate(0.2));
+ const medium=error(integrate(0.1));
+ const fine=error(integrate(0.05));
+ assert.ok(coarse>medium, `reverse 0.2s error ${coarse} should exceed 0.1s error ${medium}`);
+ assert.ok(medium>fine, `reverse 0.1s error ${medium} should exceed 0.05s error ${fine}`);
+ assert.ok(fine>0, 'reverse test must compare distinct integration resolutions');
+});
