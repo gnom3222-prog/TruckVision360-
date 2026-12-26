@@ -6,9 +6,9 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
 
- // Pure state tracker. The caller supplies monotonic timestamps and frame IDs
- // from requestVideoFrameCallback (or a tested fallback). It deliberately
- // does not request permissions, own timers, or reconnect media streams.
+ // Pure state tracker. The caller supplies monotonic timestamps and increasing
+ // numeric frame IDs from requestVideoFrameCallback (or a tested fallback).
+ // It deliberately does not request permissions, own timers, or reconnect streams.
  function createFrameFreshnessMonitor(options={}){
   const staleAfterMs=options.staleAfterMs===undefined?750:options.staleAfterMs;
   const startupGraceMs=options.startupGraceMs===undefined?1500:options.startupGraceMs;
@@ -28,10 +28,12 @@
   }
   function observe(frameId,now){
    if(!active)return {state:'stopped',fresh:false,frameId:null,ageMs:null};
-   if(!Number.isFinite(now)||frameId===undefined||frameId===null)
-    throw new Error('A frame ID and finite monotonic timestamp are required.');
+   if(!Number.isFinite(now)||!Number.isFinite(frameId))
+    throw new Error('A finite numeric frame ID and monotonic timestamp are required.');
    if(lastFrameAt!==null&&now<lastFrameAt)
     throw new Error('Frame timestamps must be monotonic.');
+   if(lastFrameId!==null&&frameId<lastFrameId)
+    throw new Error('Frame IDs must be monotonic; restart observation after a stream reset.');
    if(frameId!==lastFrameId){lastFrameId=frameId;lastFrameAt=now;}
    return snapshot(now);
   }
