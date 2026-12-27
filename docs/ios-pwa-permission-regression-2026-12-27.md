@@ -69,3 +69,14 @@ Run on the actual target iPhone, with the exact iOS build recorded.
 Record: device model; iOS build; Safari version; Safari tab or standalone PWA; permission prompt shown (yes/no); `getUserMedia` result/error; track state; frame freshness; calibration state; recovery result; screenshots/log references.
 
 Do not report a pass when the physical-device test was not performed.
+
+
+## Safari 27.3 release-note cross-check — 2026-12-27
+
+Apple's Safari 27.3 release notes list several WebRTC fixes (released 2026-12-14), including capture-constraint handling and `ImageCapture.takePhoto()` recovery. They do not identify WebKit #327237 or #332895 as resolved. Do not infer that either Home Screen permission regression is fixed merely because Safari 27.3 shipped.
+
+- [Safari 27.3 release notes](https://developer.apple.com/documentation/safari-release-notes/safari-27_3-release-notes) — released 2026-12-14.
+- [WebKit #327237](https://bugs.webkit.org/show_bug.cgi?id=327237) — still has a user confirmation dated 2026-12-25 in the public report.
+- [WebKit #332895](https://bugs.webkit.org/show_bug.cgi?id=332895) — public report remains NEW (last modified 2026-11-30); its reported trigger is opening and dismissing an external in-app link sheet.
+
+This cross-check is based on public release notes and bug-report history, not a physical-device test. The acceptance matrix above remains mandatory on the target iPhone and exact iOS build.
