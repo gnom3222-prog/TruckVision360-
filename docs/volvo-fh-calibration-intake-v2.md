@@ -101,4 +101,23 @@ On a closed test area, with a qualified spotter and low speed:
 - Compare prediction residuals against predeclared tolerances.
 - Stop and invalidate the calibration if residuals exceed tolerance or the loading/ride-height/configuration changes.
 
+## 8. Left/right starting-side recommendation validation
+
+A recommendation such as “start left, then reverse” is a comparison between explicitly evaluated candidate manoeuvres, not a fixed rule based only on gate position.
+
+For each repeatable initial vehicle pose and measured site layout:
+
+1. Generate both candidate starts (left and right) from the same tractor pose, trailer articulation, gear state, steering state and obstacle map. Record the intended first gear and steering/yaw direction for each candidate.
+2. Evaluate the complete tractor, cab, deployed mirrors, trailer body, all three axle groups and tyre envelopes along the whole candidate path. Include the gate posts, lintel/overhead envelope and other measured obstacles.
+3. Compare conservative clearance lower bounds, maximum articulation, wheel/axle lateral-scrub proxies, reverse distance, number of direction changes and route length. Keep these metrics separate; do not hide a limiting wheel or mirror behind one aggregate score.
+4. Repeat the comparison over the supplied initial-pose and vehicle-parameter uncertainty scenarios. If the preferred side, first gear or first steering direction changes between scenarios, report **no stable starting-side recommendation**.
+5. If either candidate has incomplete wheel/obstacle coverage, unknown dimensions, stale camera data, an unvalidated trailer-dynamics model or a clearance interval crossing the required margin, do not label it safe. Explain the missing evidence and require a spotter/direct inspection.
+6. When one candidate is preferred only as a diagnostic heuristic, explain the actual reasons (for example: larger sampled mirror clearance, lower articulation exposure, less reverse distance, or fewer direction changes) and state the model limitations. Do not convert a heuristic score into a safety probability.
+
+Closed-course comparison must use the same initial conditions for both starts, a qualified spotter, low speed and measured reference trajectories. Repeat runs in both directions and record prediction residuals and minimum observed clearances. Predeclare acceptance tolerances before the test; invalidate calibration if residuals exceed them or the vehicle/loading/ride-height configuration changes.
+
+The planner's finite uncertainty samples are not a continuous proof over every possible state. A stable sampled result is evidence for further controlled testing only, not a collision-free guarantee.
+
+## 9. Safety boundary
+
 No software-only test, public brochure, camera measurement or finite scenario sweep establishes a guarantee against collision. This intake does not authorize autonomous steering or replace the driver, spotter, mirrors or direct site inspection.
