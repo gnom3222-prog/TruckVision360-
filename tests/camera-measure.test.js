@@ -94,7 +94,7 @@ function makeHarness(options={}){
  const window={screen:options.screenOrientation?{orientation:screenOrientation}:undefined,visualViewport:options.visualViewport?visualViewport:undefined,TruckVisionCameraGeometry:geometry,TruckVisionApplyGateRegistration(registration){registrationCalls++;gateRegistration=registration;return true;},TruckVisionAddCameraObstacle(...args){obstacleCalls++;obstacleArguments.push(args);return true;},addEventListener(type,fn){(windowListeners[type]||(windowListeners[type]=[])).push(fn);}};
  const documentListeners={};
  const document={visibilityState:'visible',getElementById(id){return elements[id]||null;},addEventListener(type,fn){(documentListeners[type]||(documentListeners[type]=[])).push(fn);},fire(type,event={}){for(const fn of documentListeners[type]||[])fn(event);}};
- const navigator={mediaDevices:{getSupportedConstraints(){return options.facingModeSupported===false?{}:{facingMode:true};},async getUserMedia(constraints){
+ const navigator={standalone:options.standalone===true,mediaDevices:{getSupportedConstraints(){return options.facingModeSupported===false?{}:{facingMode:true};},async getUserMedia(constraints){
   permissionCalls++;
   requestedConstraints=constraints;
   if(options.getUserMedia)return options.getUserMedia({createStream,constraints});
@@ -251,6 +251,18 @@ test('a denied camera permission leaves no active stream and explains how to ret
  await app.elements.cameraStart.fire('click');
  assert.equal(app.video.srcObject,null);
  assert.match(app.elements.cameraStatus.textContent,/Доступ к камере запрещён/);
+});
+
+test('a denied camera permission in standalone PWA explains the iOS recovery path without retrying automatically',async()=>{
+ const denied=Object.assign(new Error('permission denied'),{name:'NotAllowedError'});
+ const app=makeHarness({standalone:true,getUserMedia:async()=>{throw denied;}});
+ await app.elements.cameraStart.fire('click');
+ assert.equal(app.permissionCalls,1,'camera permission must be requested only once for the explicit tap');
+ assert.equal(app.video.srcObject,null,'a denied request must not leave a media stream attached');
+ assert.equal(app.trackStops,0,'no track exists when permission is denied');
+ assert.match(app.elements.cameraStatus.textContent,/полностью закройте TruckVision в переключателе приложений и запустите снова/);
+ assert.match(app.elements.cameraStatus.textContent,/обычной вкладке Safari/);
+ assert.equal(app.permissionCalls,1,'recovery guidance must not trigger an automatic permission retry');
 });
 
 test('an unexpectedly ended camera track clears stale state and allows a fresh permission request',async()=>{
