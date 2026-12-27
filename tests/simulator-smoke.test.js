@@ -1526,7 +1526,7 @@ test('live perception blocks route advice before unvalidated wheel-clearance dia
  await elements.planRoute.onclick();
  assert.match(elements.routeAdvice.textContent,/Рекомендация для реального движения заблокирована/);
  assert.match(elements.difficultyAdvice.textContent,/Сложность реального манёвра не оценивается/);
- assert.match(elements.difficultyAdvice.textContent,/не подтверждена/);
+ assert.match(elements.difficultyAdvice.textContent,/отсутствует подтверждённая модель трёхосной тележки/);
  assert.equal(elements.alternativeRouteSelect.value,'');
 });
 
