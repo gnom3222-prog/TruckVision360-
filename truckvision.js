@@ -2520,9 +2520,21 @@ function runPlannerWorker(options,onProgress){
 }
 
 async function buildRoute(){
- const settings=readSettings();
  const token=++routeBuildToken;
  cancelPlannerWorker('Предыдущий расчёт заменён новым.');
+ if(perceptionModeActive){
+  if(routePlayback.active)stopRoutePlayback('Автопроезд остановлен: физическая модель автопоезда не подтверждена.');
+  plannedRoute=[];alternativeRoutes=[];routeGoal=null;routeAssessment=null;
+  $('alternativeRouteSelect').style.display='none';
+  $('alternativeRouteSelect').value='';
+  $('planRoute').disabled=false;
+  $('routeAdvice').textContent='Рекомендация для реального движения заблокирована: физическая модель конкретного тягача и трёхосного полуприцепа не прошла проверку и калибровку. Диагностический расчёт в виртуальном режиме не является разрешением на движение.';
+  $('difficultyAdvice').textContent='Сложность реального манёвра не оценивается: отсутствует подтверждённая модель трёхосной тележки и проверенная калибровка габаритов.';
+  updateRecommendationCard({status:'Реальная рекомендация заблокирована',level:'Не подтверждена',start:'Начало манёвра не назначается',turn:'Не давать команду водителю',reasons:'Не подтверждены динамика тележки, геометрия конкретного автопоезда и испытания на закрытой площадке',check:'Используйте только диагностический режим. Не начинайте движение по расчёту TruckVision.'});
+  draw();
+  return;
+ }
+ const settings=readSettings();
  $('planRoute').disabled=false;
  if(!settings.ok){
   plannedRoute=[];routeGoal=null;routeAssessment=null;
@@ -2559,18 +2571,6 @@ async function buildRoute(){
   $('routeAdvice').textContent='Расчёт заблокирован: '+scanReadinessBlocker+'. Получите согласованные актуальные сканы обязательных LiDAR и плоскостей.';
   $('difficultyAdvice').textContent='Сложность и зазоры не оцениваются: временная согласованность обязательных измерений не подтверждена.';
   updateRecommendationCard({status:'Синхронизация датчиков не подтверждена',level:'Не рассчитана',start:'Ожидание актуальных сканов',turn:'Рекомендация заблокирована',reasons:scanReadinessBlocker,check:'Не используйте предыдущую карту для оценки маршрута.'});
-  draw();
-  return;
- }
- if(perceptionModeActive){
-  if(routePlayback.active)stopRoutePlayback('Автопроезд остановлен: физическая модель автопоезда не подтверждена.');
-  plannedRoute=[];alternativeRoutes=[];routeGoal=null;routeAssessment=null;
-  $('alternativeRouteSelect').style.display='none';
-  $('alternativeRouteSelect').value='';
-  $('planRoute').disabled=false;
-  $('routeAdvice').textContent='Рекомендация для реального движения заблокирована: физическая модель конкретного тягача и трёхосного полуприцепа не прошла проверку и калибровку. Диагностический расчёт в виртуальном режиме не является разрешением на движение.';
-  $('difficultyAdvice').textContent='Сложность реального манёвра не оценивается: отсутствует подтверждённая модель трёхосной тележки и проверенная калибровка габаритов.';
-  updateRecommendationCard({status:'Реальная рекомендация заблокирована',level:'Не подтверждена',start:'Начало манёвра не назначается',turn:'Не давать команду водителю',reasons:'Не подтверждены динамика тележки, геометрия конкретного автопоезда и испытания на закрытой площадке',check:'Используйте только диагностический режим. Не начинайте движение по расчёту TruckVision.'});
   draw();
   return;
  }
