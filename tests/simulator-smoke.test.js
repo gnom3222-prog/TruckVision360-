@@ -1495,13 +1495,11 @@ test('simulator exposes calibrated wheel tracks and invalidates a route when the
 });
 
 
-test('route assessment names the individual trailer wheel that limits the swept clearance',async()=>{
+test('live perception blocks route advice before unvalidated wheel-clearance diagnostics',async()=>{
  const simulator=bootSimulator({workerResult:perPartClearanceWorkerResult()});
  const {elements,windowObject}=simulator;
  calibrateSyntheticClearanceGeometry(elements);
  const p={
-  // Match the active synthetic simulator calibration exactly so the
-  // obstacle is placed at the first axle used by the live collision model.
   wheelbase:3.8,hitchOffset:0.58,kingpinAxles:6.2,
   trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.31,
   trailerTrack:2.70,trailerTireGroupWidth:0.82,
@@ -1512,7 +1510,8 @@ test('route assessment names the individual trailer wheel that limits the swept 
   frameId:'wheel-clearance-smoke-001',
   timestamp:Date.now(),
   coordinateFrame:'vehicle-local',
-  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'outer-wheel-post',type:'post',
    pose:{x:firstAxle.x,y:1.35,heading:0},
@@ -1525,12 +1524,10 @@ test('route assessment names the individual trailer wheel that limits the swept 
  elements.goalY.value='0';
  elements.goalHeading.value='0';
  await elements.planRoute.onclick();
- elements.alternativeRouteSelect.value='0';
- elements.alternativeRouteSelect.onchange();
- assert.match(elements.difficultyAdvice.textContent,/Ограничивающее колесо: левое колесо 1-й оси полуприцепа/);
- assert.match(elements.difficultyAdvice.textContent,/консервативная геометрическая оценка/);
- assert.match(elements.difficultyAdvice.textContent,/Автопроезд остаётся заблокирован/);
- assert.match(elements.difficultyAdvice.textContent,/границы вклада погрешности шагов осей/);
+ assert.match(elements.routeAdvice.textContent,/Рекомендация для реального движения заблокирована/);
+ assert.match(elements.difficultyAdvice.textContent,/Сложность реального манёвра не оценивается/);
+ assert.match(elements.difficultyAdvice.textContent,/не подтверждена/);
+ assert.equal(elements.alternativeRouteSelect.value,'');
 });
 
 
