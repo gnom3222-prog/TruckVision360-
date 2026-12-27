@@ -2562,6 +2562,18 @@ async function buildRoute(){
   draw();
   return;
  }
+ if(perceptionModeActive){
+  if(routePlayback.active)stopRoutePlayback('Автопроезд остановлен: физическая модель автопоезда не подтверждена.');
+  plannedRoute=[];alternativeRoutes=[];routeGoal=null;routeAssessment=null;
+  $('alternativeRouteSelect').style.display='none';
+  $('alternativeRouteSelect').value='';
+  $('planRoute').disabled=false;
+  $('routeAdvice').textContent='Рекомендация для реального движения заблокирована: физическая модель конкретного тягача и трёхосного полуприцепа не прошла проверку и калибровку. Диагностический расчёт в виртуальном режиме не является разрешением на движение.';
+  $('difficultyAdvice').textContent='Сложность реального манёвра не оценивается: отсутствует подтверждённая модель трёхосной тележки и проверенная калибровка габаритов.';
+  updateRecommendationCard({status:'Реальная рекомендация заблокирована',level:'Не подтверждена',start:'Начало манёвра не назначается',turn:'Не давать команду водителю',reasons:'Не подтверждены динамика тележки, геометрия конкретного автопоезда и испытания на закрытой площадке',check:'Используйте только диагностический режим. Не начинайте движение по расчёту TruckVision.'});
+  draw();
+  return;
+ }
  const gx=Number($('goalX').value);
  const gy=Number($('goalY').value);
  const headingDegrees=Number($('goalHeading').value);
