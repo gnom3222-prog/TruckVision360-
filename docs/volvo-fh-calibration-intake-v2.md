@@ -147,3 +147,10 @@ Source notes:
 - Volvo Trucks Belgium FH specifications: https://www.volvotrucks.be/nl-be/trucks/alle-modellen/volvo-fh/specifications.html
 
 This section is a source crosswalk, not a calibration record for a particular VIN or vehicle. No dimensions from this table are automatically loaded into runtime defaults.
+
+
+## 11. Cross-check: a different FH 4x2 model sheet is not interchangeable
+
+A separate Volvo model-range sheet for **FH Gas powered 4x2 Tractor — FH 42TLA2** (reference sheet dated 2026-09-25) publishes a different fifth-wheel-position value: **F = 575 mm** for its WB 3700 and WB 3800 variants. Source: https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fh42tla2_gbr_eng.pdf.
+
+This does not overwrite the FH 42T 3A / FH42T3A01 8EE table above, which lists F = 375 mm. The sheets identify different model/type configurations. The 200 mm difference is a concrete reason not to infer installed geometry from the generic label “Volvo FH 4x2” or to combine rows from different model sheets. Match the exact tractor type code, powertrain, suspension, chassis drawing and fifth-wheel installation before using any published reference. In all cases, F remains a drawing-specific reference dimension, not an automatic hitchOffset value.
