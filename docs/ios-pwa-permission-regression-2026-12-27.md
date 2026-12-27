@@ -1,0 +1,71 @@
+# iPhone Home Screen PWA camera permission regression — 2026-12-27
+
+## Purpose
+
+Record two current WebKit permission behaviours that must be checked separately from camera geometry accuracy. This is a QA note, not a workaround and not a claim that every iPhone/iOS build reproduces either issue.
+
+## Current application safeguards
+
+The current `camera-measure.js` implementation:
+
+- calls `getUserMedia()` only from the explicit **Включить камеру** button;
+- requests video only, preferring the rear camera;
+- stops the stream and invalidates calibration when the page becomes hidden or receives `pagehide`;
+- does not automatically retry after `NotAllowedError`;
+- explains a user-directed recovery path when a standalone Home Screen app is denied without showing a permission prompt.
+
+The current main-branch UI/source files contain no `target="_blank"` anchors or `window.open()` calls. Therefore the in-app link-sheet scenario below is a platform regression case to retain if external-link navigation is later introduced; it is not evidence that the present UI triggers it.
+
+## WebKit reports to track
+
+1. [WebKit #327237](https://bugs.webkit.org/show_bug.cgi?id=327237): Home Screen web apps may ask for camera/microphone permission again after each cold launch, even after a previous grant. The report includes a 2026-12-25 confirmation on iOS 26.
+2. [WebKit #332895](https://bugs.webkit.org/show_bug.cgi?id=332895): a Home Screen web app may reject a later `getUserMedia({video:true})` with `NotAllowedError` and no prompt after an external `target="_blank"` link sheet is opened and dismissed. The report records reproduction on iPhone 15 Pro Max / iOS 27.2.1 in November 2026.
+
+These are browser/platform behaviours. JavaScript must not attempt to bypass the permission model or repeatedly prompt without a user gesture.
+
+## Manual test matrix
+
+Run on the actual target iPhone, with the exact iOS build recorded.
+
+### A. Safari tab baseline
+
+1. Open the production HTTPS URL in Safari.
+2. Tap **Включить камеру** and grant camera access.
+3. Confirm that the rear-camera video is live and the fresh-frame indicator advances.
+4. Calibrate against a measured reference; record the reference dimensions and repeatability.
+5. Stop the camera, navigate away and return, then explicitly tap **Включить камеру** again.
+6. Record whether Safari prompts again, rejects, or resumes normally.
+
+### B. Home Screen standalone cold launch
+
+1. Add the HTTPS site to the Home Screen using Safari's **Add to Home Screen** flow with **Open as Web App** enabled.
+2. Launch the standalone app and explicitly tap **Включить камеру**.
+3. Grant access if prompted; verify live frames and calibration.
+4. Stop the camera, force-quit the app from the App Switcher, then relaunch it.
+5. Tap **Включить камеру** again and record whether a prompt appears, whether a stream is returned, and whether the app displays a clear diagnostic.
+6. Confirm that no automatic retry occurs and that no previous calibration can be reused.
+
+### C. External link-sheet regression (only if an external new-window link is added)
+
+1. Grant camera or microphone access in a standalone Home Screen app.
+2. Open an external link that uses a new-window/in-app-sheet presentation and dismiss the sheet.
+3. Tap **Включить камеру** once.
+4. Record whether the browser prompts or returns `NotAllowedError` without a prompt.
+5. Confirm the app remains fail-closed: no stale frame, no measurement, no route clearance approval.
+6. Use the user-directed recovery guidance; do not loop permission requests.
+
+## Acceptance criteria
+
+- Permission requests originate only from an explicit user action.
+- A denied or silently rejected request leaves no active stream and cannot reuse old calibration.
+- A hidden/backgrounded page releases camera tracks and invalidates calibration.
+- Every successful measurement uses a fresh frame from the current stream and current calibration.
+- Safari and standalone PWA results are recorded separately.
+- A manual iPhone pass is not inferred from Node.js/GitHub Actions tests.
+- This QA note does not validate camera scale accuracy, obstacle detection, vehicle geometry, or manoeuvre safety.
+
+## Reporting template
+
+Record: device model; iOS build; Safari version; Safari tab or standalone PWA; permission prompt shown (yes/no); `getUserMedia` result/error; track state; frame freshness; calibration state; recovery result; screenshots/log references.
+
+Do not report a pass when the physical-device test was not performed.
