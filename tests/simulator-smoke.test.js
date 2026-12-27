@@ -2174,7 +2174,7 @@ test('PWA v319 preserves control metadata and aligns planner resources',()=>{
  assert.match(index,/articulated-planner\.js\?v=20261202-03/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261202-03/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261202-03/);
- assert.match(index,/truckvision\.js\?v=20261202-06/);
+ assert.match(index,/truckvision\.js\?v=20261227-01/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261224-01/);
  assert.match(index,/camera-geometry\.js\?v=20261202-01/);
@@ -2229,7 +2229,7 @@ test('PWA v319 preserves control metadata and aligns planner resources',()=>{
  assert.match(serviceWorker,/const CACHE = 'truckvision360-v319'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261202-03/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261202-03/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261202-06/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261227-01/);
  assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261202-03/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261224-01/);
@@ -2923,7 +2923,7 @@ test('PWA v319 exposes separate combined 3D and horizontal mirror trajectory cle
  assert.match(appSource,/комбинированных 3D-нижних/);
  assert.match(appSource,/нижняя граница не подтверждает положительный зазор/);
  assert.match(index,/articulated-planner\.js\?v=20261202-03/);
- assert.match(index,/truckvision\.js\?v=20261202-06/);
+ assert.match(index,/truckvision\.js\?v=20261227-01/);
  assert.match(worker,/articulated-planner\.js\?v=20261202-03/);
  assert.match(serviceWorker,/truckvision360-v319/);
 });
