@@ -121,3 +121,29 @@ The planner's finite uncertainty samples are not a continuous proof over every p
 ## 9. Safety boundary
 
 No software-only test, public brochure, camera measurement or finite scenario sweep establishes a guarantee against collision. This intake does not authorize autonomous steering or replace the driver, spotter, mirrors or direct site inspection.
+
+
+## 10. Official Volvo FH 42T 3A reference — configuration-scoped only
+
+Official source: [Volvo FH D13 4x2 tractor, rear air — FH 42T 3A, reference FH 42T 3A01 8EE, dated 2026-09-25](https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fh42t3a_8ee_engvt.pdf).
+
+The first-page chassis table publishes these alternatives (millimetres):
+
+| WB | Overall chassis length A | Rear axle centre to cab rear D | Rear overhang N min/max | Fifth-wheel position F |
+|---:|---:|---:|---:|---:|
+| 3500 | 5880 | 2443 | 825 / 1015 | 375 |
+| 3600 | 5980 | 2543 | 825 / 1015 | 375 |
+| 3700 | 6080 | 2643 | 825 / 1015 | 375 |
+| 3800 | 6180 | 2743 | 825 / 1015 | 375 |
+
+The same sheet identifies a 2500 mm cab width and 3503 mm overall cab height for the shown drawing. It explicitly states that dimensions are for an unladen chassis, CHH-HIGH, with specified 315/80R22.5 tyres; height and cab variants can change the result. The sheet also directs body builders to the separate chassis assembly drawing.
+
+**Critical mapping restriction:** F = 375 mm is the Volvo drawing's fifth-wheel-position datum under EC Directive 96/53. It is not, by itself, the software's signed hitchOffset from the drive-axle ground-contact origin. Do not copy F into hitchOffset. The actual installed fifth-wheel pivot must be measured from the project's declared coordinate origin and uncertainty recorded.
+
+The listed WB alternatives are configuration choices, not evidence of the user's actual wheelbase. Select a row only after matching the tractor's build/specification; verify the installed chassis and cab variant. Volvo market specification pages also show that chassis height and rear axle/suspension options vary, so a generic FH 4x2 label is insufficient to identify geometry.
+
+Source notes:
+- Volvo reference drawing and dimensions: https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fh42t3a_8ee_engvt.pdf
+- Volvo Trucks Belgium FH specifications: https://www.volvotrucks.be/nl-be/trucks/alle-modellen/volvo-fh/specifications.html
+
+This section is a source crosswalk, not a calibration record for a particular VIN or vehicle. No dimensions from this table are automatically loaded into runtime defaults.
