@@ -3105,3 +3105,36 @@ test('three trailer axle centers are invariant under global translation and rota
   near(transformed[i].y,expected.y,1e-10);
  }
 });
+
+test('tridem dual-tire footprints preserve each axle measured pair spacing and tire width',()=>{
+ const p={
+  ...params,
+  trailerTrack:2.4,
+  trailerAxle1Track:2.1,
+  trailerAxle2Track:2.2,
+  trailerAxle3Track:2.3,
+  tireWidth:0.4,
+  trailerAxle1TireCenterSpacing:0.65,
+  trailerAxle2TireCenterSpacing:0.70,
+  trailerAxle3TireCenterSpacing:0.75
+ };
+ const q={x:0,y:0,psi:0,psiT:0};
+ const wheels=physics.wheelFootprints(q,p,0);
+ for(let axleIndex=1;axleIndex<=3;axleIndex++){
+  const pair=wheels.filter(wheel=>
+   wheel.vehiclePart==='полуприцеп'&&
+   wheel.axleIndex===axleIndex&&
+   wheel.side==='left'
+  );
+  assert.equal(pair.length,2,'each tridem axle must expose two left-side tire footprints');
+  const outer=pair.find(wheel=>wheel.pairPosition==='outer');
+  const inner=pair.find(wheel=>wheel.pairPosition==='inner');
+  assert.ok(outer&&inner,'dual tire pair must retain inner and outer identity');
+  near(Math.hypot(outer.center.x-inner.center.x,outer.center.y-inner.center.y),
+   p['trailerAxle'+axleIndex+'TireCenterSpacing']);
+  assert.equal(outer.footprintWidth,p.tireWidth);
+  assert.equal(inner.footprintWidth,p.tireWidth);
+  assert.equal(outer.pairCenterSpacing,p['trailerAxle'+axleIndex+'TireCenterSpacing']);
+  assert.equal(inner.pairCenterSpacing,p['trailerAxle'+axleIndex+'TireCenterSpacing']);
+ }
+});
