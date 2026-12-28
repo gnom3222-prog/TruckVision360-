@@ -3109,6 +3109,10 @@ test('three trailer axle centers are invariant under global translation and rota
 test('tridem dual-tire footprints preserve each axle measured pair spacing and tire width',()=>{
  const p={
   ...params,
+  trailerLength:13.6,
+  trailerWidth:2.55,
+  trailerAxleSpacing12:0.8,
+  trailerAxleSpacing23:1.6,
   trailerTrack:2.4,
   trailerAxle1Track:2.1,
   trailerAxle2Track:2.2,
