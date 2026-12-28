@@ -4,7 +4,7 @@ let stream=null,streamRequestId=0,startPending=false,mode=null,pts=[],Hcal=null,
 let cameraCaptureInfo=null,frameCapturedAt=null,planeConfirmationMode=null,planeConfirmationFrameId=-1;
 const frameMonitorApi=window.TruckVisionFrameFreshness;
 const frameMonitor=frameMonitorApi&&typeof frameMonitorApi.createFrameFreshnessMonitor==='function'?frameMonitorApi.createFrameFreshnessMonitor({staleAfterMs:750,startupGraceMs:1500}):null;
-let frameCallbackHandle=null,frameCallbackKind=null;
+let frameCallbackHandle=null,frameCallbackKind=null,frameObservationGeneration=0;
 const gateReadings=[],obstacleReadings=[];
 const say=s=>status.textContent=s,setStreamInfo=s=>{if(streamInfo)streamInfo.textContent=s;},dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function clearPlaneConfirmation(){planeConfirmationMode=null;planeConfirmationFrameId=-1;['cameraGateCoplanarConfirmed','cameraObstacleCoplanarConfirmed'].forEach(id=>{const input=$(id);if(input)input.checked=false;});}
@@ -253,6 +253,7 @@ function clearObstacleRepeatability(resetFrameTracking=false){
  if(output)output.textContent='Повторяемость препятствия не оценена. Нужны минимум три отдельно зафиксированных кадра.';
 }
 function stopFrameObservation(){
+ frameObservationGeneration++;
  if(frameCallbackHandle!==null){
   if(frameCallbackKind==='video'&&typeof v.cancelVideoFrameCallback==='function')v.cancelVideoFrameCallback(frameCallbackHandle);
   else if(frameCallbackKind==='raf')cancelAnimationFrame(frameCallbackHandle);
@@ -262,9 +263,11 @@ function stopFrameObservation(){
 }
 function scheduleFrameObservation(activeStream){
  if(!frameMonitor||stream!==activeStream||frameLocked||document.visibilityState==='hidden')return;
+ const generation=frameObservationGeneration;
  if(typeof v.requestVideoFrameCallback==='function'){
   frameCallbackKind='video';
   frameCallbackHandle=v.requestVideoFrameCallback((_,metadata)=>{
+   if(generation!==frameObservationGeneration)return;
    frameCallbackHandle=null;
    if(stream!==activeStream||frameLocked)return;
    const frameId=Number.isFinite(metadata?.presentedFrames)?metadata.presentedFrames:Math.round(Number(v.currentTime)*1000);
@@ -276,6 +279,7 @@ function scheduleFrameObservation(activeStream){
  }
  frameCallbackKind='raf';
  frameCallbackHandle=requestAnimationFrame(()=>{
+  if(generation!==frameObservationGeneration)return;
   frameCallbackHandle=null;
   if(stream!==activeStream||frameLocked)return;
   const time=Number(v.currentTime);
