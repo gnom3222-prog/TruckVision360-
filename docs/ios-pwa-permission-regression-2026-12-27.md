@@ -80,3 +80,21 @@ Apple's Safari 27.3 release notes list several WebRTC fixes (released 2026-12-14
 - [WebKit #332895](https://bugs.webkit.org/show_bug.cgi?id=332895) — public report remains NEW (last modified 2026-11-30); its reported trigger is opening and dismissing an external in-app link sheet.
 
 This cross-check is based on public release notes and bug-report history, not a physical-device test. The acceptance matrix above remains mandatory on the target iPhone and exact iOS build.
+
+
+## WebKit status refresh — 2026-12-28
+
+A fresh public Bugzilla check on 2026-12-28 confirms that both reports remain **NEW**:
+
+- [WebKit #327237](https://bugs.webkit.org/show_bug.cgi?id=327237): a new comment dated 2026-12-28 09:00 PST reports microphone permission being requested again after every cold relaunch of a Home Screen web app (iPhone 15, iOS 27.0.1). The earlier camera cold-launch reports remain in the issue. This is additional evidence of the platform permission lifecycle problem, not a TruckVision-specific reproduction.
+- [WebKit #332895](https://bugs.webkit.org/show_bug.cgi?id=332895): still NEW, with the documented external in-app link-sheet trigger and silent `NotAllowedError` on a subsequent camera request. The public page's last-modified date remains 2026-11-30; no fix is recorded there.
+
+### TruckVision source audit on 2026-12-28
+
+The current `main` versions of `index.html` and `camera-measure.js` were fetched directly from GitHub. The HTML contains no anchors with a `target` attribute and no `window.open()` call was found. The camera module contains one `getUserMedia()` acquisition call and explicit `NotAllowedError` handling. This source inspection does not prove runtime permission behaviour on iPhone.
+
+### Updated acceptance note
+
+Do not treat the Home Screen PWA permission prompt as persistent across launches. Do not add a new-window external-link flow to the camera workflow. A failed request must remain user-visible and fail closed; a new request is allowed only after a new explicit user action. Keep Safari-tab and standalone-PWA results separate in the physical-device test log.
+
+No platform workaround, permission bypass, camera accuracy claim, or physical-device pass is asserted by this update.
