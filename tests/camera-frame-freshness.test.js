@@ -52,3 +52,13 @@ test('invalid thresholds and non-monotonic timestamps are rejected',()=>{
  later.observe(1,30);
  assert.throws(()=>later.snapshot(29),/precedes last observed frame/);
 });
+
+test('invalid frame identifiers are rejected instead of becoming freshness evidence',()=>{
+ const monitor=createFrameFreshnessMonitor({staleAfterMs:100});
+ monitor.start(0);
+ for(const frameId of [-1,0.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1]){
+  assert.throws(()=>monitor.observe(frameId,10),
+   /non-negative safe-integer frame ID/);
+ }
+ assert.equal(monitor.snapshot(101).fresh,false);
+});
