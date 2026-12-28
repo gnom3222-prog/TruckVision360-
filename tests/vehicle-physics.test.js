@@ -3056,6 +3056,12 @@ test('RK4 articulated-state integration converges as the time step is refined',(
  const fine=error(integrate(0.05));
  assert.ok(coarse>medium, `0.2s error ${coarse} should exceed 0.1s error ${medium}`);
  assert.ok(medium>fine, `0.1s error ${medium} should exceed 0.05s error ${fine}`);
+ const coarseRefinementRatio=coarse/medium;
+ const fineRefinementRatio=medium/fine;
+ assert.ok(coarseRefinementRatio>8&&coarseRefinementRatio<24,
+  `forward RK4 refinement ratio ${coarseRefinementRatio} should be near the fourth-order value 16`);
+ assert.ok(fineRefinementRatio>8&&fineRefinementRatio<24,
+  `forward RK4 refinement ratio ${fineRefinementRatio} should be near the fourth-order value 16`);
  assert.ok(fine>0, 'test must compare distinct integration resolutions');
 });
 
@@ -3083,5 +3089,11 @@ test('RK4 articulated-state integration converges during reverse motion',()=>{
  const fine=error(integrate(0.05));
  assert.ok(coarse>medium, `reverse 0.2s error ${coarse} should exceed 0.1s error ${medium}`);
  assert.ok(medium>fine, `reverse 0.1s error ${medium} should exceed 0.05s error ${fine}`);
+ const coarseRefinementRatio=coarse/medium;
+ const fineRefinementRatio=medium/fine;
+ assert.ok(coarseRefinementRatio>8&&coarseRefinementRatio<24,
+  `reverse RK4 refinement ratio ${coarseRefinementRatio} should be near the fourth-order value 16`);
+ assert.ok(fineRefinementRatio>8&&fineRefinementRatio<24,
+  `reverse RK4 refinement ratio ${fineRefinementRatio} should be near the fourth-order value 16`);
  assert.ok(fine>0, 'reverse test must compare distinct integration resolutions');
 });
