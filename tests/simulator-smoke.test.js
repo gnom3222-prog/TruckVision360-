@@ -1495,13 +1495,11 @@ test('simulator exposes calibrated wheel tracks and invalidates a route when the
 });
 
 
-test('route assessment names the individual trailer wheel that limits the swept clearance',async()=>{
+test('live perception blocks route advice before unvalidated wheel-clearance diagnostics',async()=>{
  const simulator=bootSimulator({workerResult:perPartClearanceWorkerResult()});
  const {elements,windowObject}=simulator;
  calibrateSyntheticClearanceGeometry(elements);
  const p={
-  // Match the active synthetic simulator calibration exactly so the
-  // obstacle is placed at the first axle used by the live collision model.
   wheelbase:3.8,hitchOffset:0.58,kingpinAxles:6.2,
   trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing:1.31,
   trailerTrack:2.70,trailerTireGroupWidth:0.82,
@@ -1512,7 +1510,8 @@ test('route assessment names the individual trailer wheel that limits the swept 
   frameId:'wheel-clearance-smoke-001',
   timestamp:Date.now(),
   coordinateFrame:'vehicle-local',
-  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},trailerPose:{heading:0,headingUncertaintyDeg:0.2},
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},
   objects:[{
    id:'outer-wheel-post',type:'post',
    pose:{x:firstAxle.x,y:1.35,heading:0},
@@ -1525,12 +1524,10 @@ test('route assessment names the individual trailer wheel that limits the swept 
  elements.goalY.value='0';
  elements.goalHeading.value='0';
  await elements.planRoute.onclick();
- elements.alternativeRouteSelect.value='0';
- elements.alternativeRouteSelect.onchange();
- assert.match(elements.difficultyAdvice.textContent,/Ограничивающее колесо: левое колесо 1-й оси полуприцепа/);
- assert.match(elements.difficultyAdvice.textContent,/консервативная геометрическая оценка/);
- assert.match(elements.difficultyAdvice.textContent,/Автопроезд остаётся заблокирован/);
- assert.match(elements.difficultyAdvice.textContent,/границы вклада погрешности шагов осей/);
+ assert.match(elements.routeAdvice.textContent,/Рекомендация для реального движения заблокирована/);
+ assert.match(elements.difficultyAdvice.textContent,/Сложность реального манёвра не оценивается/);
+ assert.match(elements.difficultyAdvice.textContent,/отсутствует подтверждённая модель трёхосной тележки/);
+ assert.equal(elements.alternativeRouteSelect.value,'');
 });
 
 
@@ -2162,7 +2159,7 @@ test('maneuver advice exposes sampled per-axle scrub sensitivity without changin
  assert.match(source,/не непрерывная граница и не измерение скольжения шин/);
 });
 
-test('PWA v318 preserves control metadata and aligns planner resources',()=>{
+test('PWA v319 preserves control metadata and aligns planner resources',()=>{
  const root=path.join(__dirname,'..');
  const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const app=fs.readFileSync(path.join(root,'truckvision.js'),'utf8');
@@ -2174,7 +2171,7 @@ test('PWA v318 preserves control metadata and aligns planner resources',()=>{
  assert.match(index,/articulated-planner\.js\?v=20261202-03/);
  assert.match(plannerWorker,/vehicle-physics\.js\?v=20261202-03/);
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261202-03/);
- assert.match(index,/truckvision\.js\?v=20261202-06/);
+ assert.match(index,/truckvision\.js\?v=20261227-01/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
  assert.match(index,/camera-measure\.js\?v=20261224-01/);
  assert.match(index,/camera-geometry\.js\?v=20261202-01/);
@@ -2226,10 +2223,10 @@ test('PWA v318 preserves control metadata and aligns planner resources',()=>{
  assert.match(app,/steer:null,steerKnown:false/);
  assert.equal(app.includes('path[0]?.gear||1'),false);
  assert.equal(app.includes('Number.isFinite(q.steer)?q.steer:0'),false);
- assert.match(serviceWorker,/const CACHE = 'truckvision360-v318'/);
+ assert.match(serviceWorker,/const CACHE = 'truckvision360-v319'/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261202-03/);
  assert.match(serviceWorker,/\.\/vehicle-physics\.js\?v=20261202-03/);
- assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261202-06/);
+ assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261227-01/);
  assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261202-03/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
  assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261224-01/);
@@ -2908,7 +2905,7 @@ test('route clearance advice discloses common tridem axle-spacing fallback assum
 });
 
 
-test('PWA v318 exposes separate combined 3D and horizontal mirror trajectory clearance',()=>{
+test('PWA v319 exposes separate combined 3D and horizontal mirror trajectory clearance',()=>{
  const plannerSource=fs.readFileSync(path.join(__dirname,'..','articulated-planner.js'),'utf8');
  const appSource=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  const index=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
@@ -2923,9 +2920,9 @@ test('PWA v318 exposes separate combined 3D and horizontal mirror trajectory cle
  assert.match(appSource,/комбинированных 3D-нижних/);
  assert.match(appSource,/нижняя граница не подтверждает положительный зазор/);
  assert.match(index,/articulated-planner\.js\?v=20261202-03/);
- assert.match(index,/truckvision\.js\?v=20261202-06/);
+ assert.match(index,/truckvision\.js\?v=20261227-01/);
  assert.match(worker,/articulated-planner\.js\?v=20261202-03/);
- assert.match(serviceWorker,/truckvision360-v318/);
+ assert.match(serviceWorker,/truckvision360-v319/);
 });
 
 
@@ -2958,6 +2955,26 @@ test('parameter sensitivity exposes calibrated per-axle trailer clearance ranges
  assert.match(appSource,/не непрерывная граница/);
 });
 
+
+test('disabling obstacle checks clears stale route advice and prevents live-scan planning',async()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now,trackWorker:true});
+ const accepted=simulator.windowObject.TruckVisionSetPerceptionFrame({
+  frameId:'live-obstacles-disabled-001',timestamp:now,
+  coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},objects:[]
+ });
+ assert.equal(accepted.ok,true);
+ simulator.elements.obstaclesToggle.onclick();
+ assert.match(simulator.elements.routeAdvice.textContent,/предыдущий маршрут удалён/);
+ await simulator.elements.planRoute.onclick();
+ assert.match(simulator.elements.routeAdvice.textContent,/включите «Препятствия»/);
+ assert.equal(simulator.workerCreations,0,'planner must not run while obstacle checking is disabled');
+ const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
+ assert.match(source,/plannedRoute=\[\];alternativeRoutes=\[\];routeGoal=null;routeAssessment=null;/);
+ assert.match(source,/Автопроезд остановлен: проверка препятствий отключена/);
+});
 
 test('articulation advisory bands classify inclusive boundaries and fail closed on unknown angles',()=>{
  const {windowObject}=bootSimulator();
@@ -3025,4 +3042,20 @@ test('articulation stop severity remains critical when obstacle checks are disab
  assert.equal(normal.color,'#83d6a8');
  const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  assert.match(source,/applyArticulationAdviceOverlay\(\s*message,color,Math\.abs\(norm\(state\.psi-state\.psiT\)\)\*180\/Math\.PI/);
+});
+
+
+test('iOS Home Screen camera flow avoids external sheets and script-opened windows',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ const anchors=[...html.matchAll(/<a\b[^>]*>/gi)].map(match=>match[0]);
+ const externalSheetLinks=anchors.filter(anchor=>/\btarget\s*=\s*(["'])_blank\1/i.test(anchor));
+ assert.deepEqual(externalSheetLinks,[],
+  'avoid target=_blank sheets in the Home Screen PWA: WebKit may silently deny later getUserMedia requests after dismissing one');
+ const runtimeFiles=['index.html','truckvision.js','camera-measure.js']
+  .map(file=>({file,source:fs.readFileSync(path.join(__dirname,'..',file),'utf8')}));
+ const scriptOpenedWindows=runtimeFiles.flatMap(({file,source})=>
+  [...source.matchAll(/\b(?:window|globalThis)\s*\.\s*open\s*\(/gi)]
+   .map(match=>({file,call:match[0]})));
+ assert.deepEqual(scriptOpenedWindows,[],
+  'do not open external in-app sheets from the Home Screen PWA; they can leave camera permission requests locked until force-quit');
 });
