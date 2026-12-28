@@ -3051,11 +3051,11 @@ test('iOS Home Screen camera flow avoids external sheets and script-opened windo
  const externalSheetLinks=anchors.filter(anchor=>/\btarget\s*=\s*(["'])_blank\1/i.test(anchor));
  assert.deepEqual(externalSheetLinks,[],
   'avoid target=_blank sheets in the Home Screen PWA: WebKit may silently deny later getUserMedia requests after dismissing one');
- const runtimeSources=['index.html','truckvision.js','camera-measure.js']
-  .map(file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8'));
- const scriptOpenedWindows=runtimeSources.flatMap((source,index)=>
+ const runtimeFiles=['index.html','truckvision.js','camera-measure.js']
+  .map(file=>({file,source:fs.readFileSync(path.join(__dirname,'..',file),'utf8')}));
+ const scriptOpenedWindows=runtimeFiles.flatMap(({file,source})=>
   [...source.matchAll(/\b(?:window|globalThis)\s*\.\s*open\s*\(/gi)]
-   .map(match=>({file:runtimeSources[index],call:match[0]})));
+   .map(match=>({file,call:match[0]})));
  assert.deepEqual(scriptOpenedWindows,[],
   'do not open external in-app sheets from the Home Screen PWA; they can leave camera permission requests locked until force-quit');
 });
