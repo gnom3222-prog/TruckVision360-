@@ -3048,7 +3048,7 @@ test('articulation stop severity remains critical when obstacle checks are disab
 test('iOS Home Screen camera flow does not introduce target=_blank external sheets',()=>{
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
  const anchors=[...html.matchAll(/<a\b[^>]*>/gi)].map(match=>match[0]);
- const externalSheetLinks=anchors.filter(anchor=>/\btarget\s*=\s*(["'])_blank\\1/i.test(anchor));
+ const externalSheetLinks=anchors.filter(anchor=>/\btarget\s*=\s*(["'])_blank\1/i.test(anchor));
  assert.deepEqual(externalSheetLinks,[],
   'avoid target=_blank sheets in the Home Screen PWA: WebKit may silently deny later getUserMedia requests after dismissing one');
 });
