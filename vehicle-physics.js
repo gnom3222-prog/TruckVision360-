@@ -1390,6 +1390,29 @@
  }
 
 
+ // Describes the actual yaw-state approximation; axle footprint geometry remains separate.
+ function trailerDynamicsModelStatus(params){
+  const p=params&&typeof params==='object'?params:{};
+  const declared=['fixed-bogie','self-steering','lift-axle'].includes(p.trailerAxleConfiguration);
+  const configuration=declared?p.trailerAxleConfiguration:'unknown';
+  const limitations=[
+   'Yaw dynamics use one equivalent no-slip axle at kingpinAxles; the three axle centres are geometric/collision locations, not three independent yaw constraints.',
+   'Independent self-steering axle kinematics, lift-axle state, suspension/load transfer, tire deformation, lateral scrub forces and tire-road contact forces are not solved.',
+   'A declared configuration is metadata only and is not proof that the installed trailer matches it or that the model is calibrated.'
+  ];
+  return Object.freeze({
+   model:'equivalent-single-axle-low-speed-kinematic',
+   configuration,
+   configurationDeclared:declared,
+   axleGeometry:'three-geometric-axle-centres',
+   yawConstraint:'single-effective-axle-no-slip',
+   independentAxleYawConstraints:false,
+   tireForceDynamics:false,
+   safetyGradeEligible:false,
+   limitations
+  });
+ }
+
  function derivative(q,v,delta,params){
   const yawRate=v/params.wheelbase*Math.tan(delta);
   const beta=norm(q.psi-q.psiT);
@@ -2713,5 +2736,5 @@
   };
  }
 
- return Object.freeze({norm,VEHICLE_PARAMETER_LIMITS,VEHICLE_PARAMETER_UNCERTAINTY_MAP,vehicleParameterBoundsFromUncertainties,wheelClearanceGeometryStatus,obstacleClearanceGeometryStatus,VEHICLE_VERTICAL_PROFILE_KEYS,vehicleGeometryCalibrationStatus,validateRoadSurface,roadSurfaceElevationRange,verticalRangeOnRoadSurface,validateSuspensionTravel,suspensionTravelStatus,suspensionTravelDisplacementRange,validateVehicleParams,validateTireGroupWidthUncertainty,validateAuxiliaryEnvelopes,validateVehicleVerticalProfiles,validateCabMirrorHorizontalMotion,horizontalMotionEnvelope,verticalRangeFromProfile,vehicleVerticalRange,auxiliaryEnvelopePolygons,trailerAxleTireGroupWidths,trailerAxleTireCenterSpacings,trailerAxleSpacings,trailerAxleSpacingUncertaintyInfo,trailerAxleTracks,trailerAxleOffsets,derivative,rk4,hitchPoint,axlePoint,tractorAxlePoints,trailerAxlePoints,frontWheelSteerAngles,wheelFootprints,trailerAxleDiagnostics,trailerAxleScrubExposure,trailerWheelTrajectoryDiagnostics,wheelTireTrajectoryDiagnostics,vehiclePolygons,mirrorPolygons,vehicleCollisionParts});
+ return Object.freeze({trailerDynamicsModelStatus,norm,VEHICLE_PARAMETER_LIMITS,VEHICLE_PARAMETER_UNCERTAINTY_MAP,vehicleParameterBoundsFromUncertainties,wheelClearanceGeometryStatus,obstacleClearanceGeometryStatus,VEHICLE_VERTICAL_PROFILE_KEYS,vehicleGeometryCalibrationStatus,validateRoadSurface,roadSurfaceElevationRange,verticalRangeOnRoadSurface,validateSuspensionTravel,suspensionTravelStatus,suspensionTravelDisplacementRange,validateVehicleParams,validateTireGroupWidthUncertainty,validateAuxiliaryEnvelopes,validateVehicleVerticalProfiles,validateCabMirrorHorizontalMotion,horizontalMotionEnvelope,verticalRangeFromProfile,vehicleVerticalRange,auxiliaryEnvelopePolygons,trailerAxleTireGroupWidths,trailerAxleTireCenterSpacings,trailerAxleSpacings,trailerAxleSpacingUncertaintyInfo,trailerAxleTracks,trailerAxleOffsets,derivative,rk4,hitchPoint,axlePoint,tractorAxlePoints,trailerAxlePoints,frontWheelSteerAngles,wheelFootprints,trailerAxleDiagnostics,trailerAxleScrubExposure,trailerWheelTrajectoryDiagnostics,wheelTireTrajectoryDiagnostics,vehiclePolygons,mirrorPolygons,vehicleCollisionParts});
 });
