@@ -28,8 +28,8 @@
   }
   function observe(frameId,now){
    if(!active)return {state:'stopped',fresh:false,frameId:null,ageMs:null};
-   if(!Number.isFinite(now)||!Number.isFinite(frameId))
-    throw new Error('A finite numeric frame ID and monotonic timestamp are required.');
+   if(!Number.isFinite(now)||!Number.isSafeInteger(frameId)||frameId<0)
+    throw new Error('A non-negative safe-integer frame ID and finite monotonic timestamp are required.');
    if(lastFrameAt!==null&&now<lastFrameAt)
     throw new Error('Frame timestamps must be monotonic.');
    if(lastFrameId!==null&&frameId<lastFrameId)
