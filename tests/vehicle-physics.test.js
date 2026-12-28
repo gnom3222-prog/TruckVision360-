@@ -3111,6 +3111,7 @@ test('tridem dual-tire footprints preserve each axle measured pair spacing and t
   ...params,
   trailerLength:13.6,
   trailerWidth:2.55,
+  trailerAxleSpacing:1.2,
   trailerAxleSpacing12:0.8,
   trailerAxleSpacing23:1.6,
   trailerTrack:2.4,
