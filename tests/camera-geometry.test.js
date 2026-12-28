@@ -77,6 +77,21 @@ const measuredOpening=[
  {x:415,y:290},{x:145,y:280}
 ];
 
+test('camera uncertainty requires explicit positive reference width and height uncertainty',()=>{
+ const base={
+  referencePoints:perspectiveReference,
+  referenceWidth:0.297,
+  referenceHeight:0.210,
+  measuredPoints:measuredOpening,
+  sigmaPixels:2
+ };
+ assert.throws(()=>camera.estimateUncertainty(base),/положительную неопределённость/);
+ assert.throws(()=>camera.estimateUncertainty({...base,sigmaReferenceWidth:0.001}),/положительную неопределённость/);
+ assert.throws(()=>camera.estimateUncertainty({...base,sigmaReferenceHeight:0.001}),/положительную неопределённость/);
+ const result=camera.estimateUncertainty({...base,sigmaReferenceWidth:0.001,sigmaReferenceHeight:0.001});
+ assert.ok(result.sigmaWidth>0&&result.sigmaHeight>0);
+});
+
 test('camera measurement reports finite point-selection and reference-size uncertainty',()=>{
  const result=camera.estimateUncertainty({
   referencePoints:perspectiveReference,
