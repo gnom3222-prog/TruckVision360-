@@ -3026,3 +3026,14 @@ test('articulation stop severity remains critical when obstacle checks are disab
  const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
  assert.match(source,/applyArticulationAdviceOverlay\(\s*message,color,Math\.abs\(norm\(state\.psi-state\.psiT\)\)\*180\/Math\.PI/);
 });
+
+
+test('camera frame callbacks from an earlier observation generation are ignored',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'..','camera-measure.js'),'utf8');
+ assert.match(source,/frameObservationGeneration\+\+/,
+  'stopping frame observation must invalidate callbacks already queued by the browser');
+ assert.match(source,/const generation=frameObservationGeneration/,
+  'each scheduled callback must capture its observation generation');
+ assert.equal((source.match(/if\(generation!==frameObservationGeneration\)return;/g)||[]).length,2,
+  'both requestVideoFrameCallback and requestAnimationFrame callbacks must reject stale generations');
+});
