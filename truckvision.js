@@ -2525,16 +2525,23 @@ async function buildRoute(){
  const settings=readSettings();
  $('planRoute').disabled=false;
  if(!settings.ok){
-  plannedRoute=[];routeGoal=null;routeAssessment=null;
+  if(routePlayback.active)stopRoutePlayback('Автопроезд остановлен: параметры модели некорректны.');
+  plannedRoute=[];alternativeRoutes=[];routeGoal=null;routeAssessment=null;
+  $('alternativeRouteSelect').style.display='none';
+  $('alternativeRouteSelect').value='';
   $('routeAdvice').textContent='Расчёт заблокирован: проверьте параметры модели. '+settings.errors.join(' ');
   $('difficultyAdvice').textContent='Сложность не рассчитана из-за некорректных параметров.';
   draw();
   return;
  }
  if(!showObstacles){
-  routeAssessment=null;
+  if(routePlayback.active)stopRoutePlayback('Автопроезд остановлен: проверка препятствий отключена.');
+  plannedRoute=[];alternativeRoutes=[];routeGoal=null;routeAssessment=null;
+  $('alternativeRouteSelect').style.display='none';
+  $('alternativeRouteSelect').value='';
   $('routeAdvice').textContent='Нельзя рассчитать готовность к автопроезду: включите «Препятствия» и повторно постройте маршрут.';
   $('difficultyAdvice').textContent='Сложность не рассчитана: проверка препятствий отключена.';
+  updateRecommendationCard({status:'Проверка препятствий отключена',level:'Не рассчитана',start:'Начало манёвра не назначается',turn:'Автопроезд заблокирован',reasons:'Контроль препятствий выключен; прежний маршрут очищен',check:'Включите препятствия и постройте новый маршрут.'});
   draw();
   return;
  }
@@ -4824,10 +4831,13 @@ $('obstaclesToggle').onclick=()=>{
   'Препятствия: '+(showObstacles?'вкл.':'выкл.');
  if(!showObstacles){
   routeBuildToken++;cancelPlannerWorker('Расчёт отменён: препятствия отключены.');$('planRoute').disabled=false;
-  stopRoutePlayback('');
-  routeAssessment=null;
-  $('routeAdvice').textContent='Препятствия отключены. Автопроезд заблокирован; включите препятствия и заново постройте маршрут.';
+  if(routePlayback.active)stopRoutePlayback('Автопроезд остановлен: проверка препятствий отключена.');
+  plannedRoute=[];alternativeRoutes=[];routeGoal=null;routeAssessment=null;
+  $('alternativeRouteSelect').style.display='none';
+  $('alternativeRouteSelect').value='';
+  $('routeAdvice').textContent='Препятствия отключены. Автопроезд заблокирован; предыдущий маршрут удалён. Включите препятствия и заново постройте маршрут.';
   $('difficultyAdvice').textContent='Сложность не подтверждена: препятствия отключены.';
+  updateRecommendationCard({status:'Проверка препятствий отключена',level:'Не рассчитана',start:'Начало манёвра не назначается',turn:'Автопроезд заблокирован',reasons:'Контроль препятствий выключен; прежний маршрут очищен',check:'Включите препятствия и постройте новый маршрут.'});
  }
  draw();
 };
