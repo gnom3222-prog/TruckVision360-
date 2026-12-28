@@ -7,6 +7,34 @@ const params={wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8};
 const near=(actual,expected,tolerance=1e-10)=>
  assert.ok(Math.abs(actual-expected)<=tolerance,`${actual} is not within ${tolerance} of ${expected}`);
 
+test('trailer dynamics status names the equivalent-axle approximation and never grants safety eligibility',()=>{
+ const status=physics.trailerDynamicsModelStatus({
+  kingpinAxles:8,trailerAxleSpacing12:1.3,trailerAxleSpacing23:1.3
+ });
+ assert.equal(status.model,'equivalent-single-axle-low-speed-kinematic');
+ assert.equal(status.configuration,'unknown');
+ assert.equal(status.configurationDeclared,false);
+ assert.equal(status.axleGeometry,'three-geometric-axle-centres');
+ assert.equal(status.yawConstraint,'single-effective-axle-no-slip');
+ assert.equal(status.independentAxleYawConstraints,false);
+ assert.equal(status.tireForceDynamics,false);
+ assert.equal(status.safetyGradeEligible,false);
+ assert.ok(status.limitations.length>=3);
+});
+
+test('declaring a trailer axle configuration is metadata, not calibration or safety approval',()=>{
+ for(const configuration of ['fixed-bogie','self-steering','lift-axle']){
+  const status=physics.trailerDynamicsModelStatus({trailerAxleConfiguration:configuration});
+  assert.equal(status.configuration,configuration);
+  assert.equal(status.configurationDeclared,true);
+  assert.equal(status.safetyGradeEligible,false);
+ }
+ const unsupported=physics.trailerDynamicsModelStatus({trailerAxleConfiguration:'unknown-custom'});
+ assert.equal(unsupported.configuration,'unknown');
+ assert.equal(unsupported.configurationDeclared,false);
+ assert.equal(unsupported.safetyGradeEligible,false);
+});
+
 test('trailer axle has zero lateral velocity for forward and reverse motion',()=>{
  for(const v of [4.2,-2.1]){
   const q={x:1,y:-2,psi:0.31,psiT:-0.22};
