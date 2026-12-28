@@ -3045,10 +3045,17 @@ test('articulation stop severity remains critical when obstacle checks are disab
 });
 
 
-test('iOS Home Screen camera flow does not introduce target=_blank external sheets',()=>{
+test('iOS Home Screen camera flow avoids external sheets and script-opened windows',()=>{
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
  const anchors=[...html.matchAll(/<a\b[^>]*>/gi)].map(match=>match[0]);
  const externalSheetLinks=anchors.filter(anchor=>/\btarget\s*=\s*(["'])_blank\1/i.test(anchor));
  assert.deepEqual(externalSheetLinks,[],
   'avoid target=_blank sheets in the Home Screen PWA: WebKit may silently deny later getUserMedia requests after dismissing one');
+ const runtimeSources=['index.html','truckvision.js','camera-measure.js']
+  .map(file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8'));
+ const scriptOpenedWindows=runtimeSources.flatMap((source,index)=>
+  [...source.matchAll(/\b(?:window|globalThis)\s*\.\s*open\s*\(/gi)]
+   .map(match=>({file:runtimeSources[index],call:match[0]})));
+ assert.deepEqual(scriptOpenedWindows,[],
+  'do not open external in-app sheets from the Home Screen PWA; they can leave camera permission requests locked until force-quit');
 });
