@@ -2956,6 +2956,26 @@ test('parameter sensitivity exposes calibrated per-axle trailer clearance ranges
 });
 
 
+test('disabling obstacle checks clears stale route advice and prevents live-scan planning',async()=>{
+ const now=Date.now();
+ const simulator=bootSimulator({now,trackWorker:true});
+ const accepted=simulator.windowObject.TruckVisionSetPerceptionFrame({
+  frameId:'live-obstacles-disabled-001',timestamp:now,
+  coordinateFrame:'vehicle-local',
+  vehiclePose:{x:0,y:0,heading:0,referencePoint:'tractor-rear-axle',positionUncertaintyM:0.02,headingUncertaintyDeg:0.2},
+  trailerPose:{heading:0,headingUncertaintyDeg:0.2},objects:[]
+ });
+ assert.equal(accepted.ok,true);
+ simulator.elements.obstaclesToggle.onclick();
+ assert.match(simulator.elements.routeAdvice.textContent,/предыдущий маршрут удалён/);
+ await simulator.elements.planRoute.onclick();
+ assert.match(simulator.elements.routeAdvice.textContent,/включите «Препятствия»/);
+ assert.equal(simulator.workerCreations,0,'planner must not run while obstacle checking is disabled');
+ const source=fs.readFileSync(path.join(__dirname,'..','truckvision.js'),'utf8');
+ assert.match(source,/plannedRoute=\[\];alternativeRoutes=\[\];routeGoal=null;routeAssessment=null;/);
+ assert.match(source,/Автопроезд остановлен: проверка препятствий отключена/);
+});
+
 test('articulation advisory bands classify inclusive boundaries and fail closed on unknown angles',()=>{
  const {windowObject}=bootSimulator();
  const classify=windowObject.TruckVisionClassifyArticulation;
