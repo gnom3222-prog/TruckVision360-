@@ -242,7 +242,7 @@
  function estimateUncertainty(options){
   const {
    referencePoints,referenceWidth,referenceHeight,measuredPoints,
-   sigmaPixels=2,sigmaReferenceWidth=0,sigmaReferenceHeight=0
+   sigmaPixels=2,sigmaReferenceWidth,sigmaReferenceHeight
   }=options||{};
   if(!Number.isFinite(sigmaPixels)||sigmaPixels<0.5||sigmaPixels>20||
      !Number.isFinite(sigmaReferenceWidth)||sigmaReferenceWidth<0.0001||
