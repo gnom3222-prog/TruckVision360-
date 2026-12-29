@@ -2173,7 +2173,7 @@ test('PWA v320 preserves control metadata and aligns planner resources',()=>{
  assert.match(plannerWorker,/articulated-planner\.js\?v=20261202-03/);
  assert.match(index,/truckvision\.js\?v=20261227-01/);
  assert.match(index,/sensor-perception\.js\?v=20261129-16/);
- assert.match(index,/camera-measure\.js\?v=20261224-01/);
+ assert.match(index,/camera-measure\.js\?v=20261229-01/);
  assert.match(index,/camera-geometry\.js\?v=20261202-01/);
  assert.match(index,/id="cameraGateCoplanarConfirmed"/);
  assert.match(index,/id="cameraObstacleCoplanarConfirmed"/);
@@ -2229,7 +2229,7 @@ test('PWA v320 preserves control metadata and aligns planner resources',()=>{
  assert.match(serviceWorker,/\.\/truckvision\.js\?v=20261227-01/);
  assert.match(serviceWorker,/\.\/articulated-planner\.js\?v=20261202-03/);
  assert.match(serviceWorker,/\.\/sensor-perception\.js\?v=20261129-16/);
- assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261224-01/);
+ assert.match(serviceWorker,/\.\/camera-measure\.js\?v=20261229-01/);
  assert.match(serviceWorker,/\.\/camera-geometry\.js\?v=20261202-01/);
  assert.match(serviceWorker,/\.\/planner-worker\.js\?v=20261202-02/);
 });
