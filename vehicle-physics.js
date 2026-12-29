@@ -867,8 +867,6 @@
 
  function vehicleGeometryCalibrationStatus(params){
   const missingBounds=[];
-  const axleSpacingResolution=params&&typeof params==='object'?
-   resolveTrailerAxleSpacings(params):null;
   const check=(parameterKey,uncertaintyKey,label,active=true)=>{
    if(!active)return;
    const nominal=params&&params[parameterKey];
