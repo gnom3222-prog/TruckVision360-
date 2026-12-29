@@ -1913,6 +1913,15 @@ test('vehicle geometry calibration status accepts explicit bounds and checks ena
   tractorFrontOverhangUncertainty:0.02,tractorRearOverhangUncertainty:0.02,tractorBodyWidthUncertainty:0.02
  };
  let status=physics.vehicleGeometryCalibrationStatus(params);
+ assert.equal(status.status,'preliminary',
+  'a shared demo fallback must not be accepted as two independently measured tridem axle gaps');
+ assert.ok(status.missingBounds.some(item=>item.parameter==='trailerAxleSpacing12'));
+ assert.ok(status.missingBounds.some(item=>item.parameter==='trailerAxleSpacing23'));
+ params.trailerAxleSpacing12=1.25;
+ params.trailerAxleSpacing23=1.35;
+ params.trailerAxleSpacing12Uncertainty=0.01;
+ params.trailerAxleSpacing23Uncertainty=0.01;
+ status=physics.vehicleGeometryCalibrationStatus(params);
  assert.equal(status.status,'positive-bounds-present');
  assert.equal(status.missingBounds.length,0);
  assert.equal(status.missingBounds.some(item=>item.parameter==='tractorSteeringTrack'),false);
@@ -1923,7 +1932,7 @@ test('vehicle geometry calibration status accepts explicit bounds and checks ena
   assert.equal(uncalibrated.status,'preliminary',key);
   assert.ok(uncalibrated.missingBounds.some(item=>item.parameter===key),key);
  }
- params.trailerAxleSpacing12=1.25;
+ delete params.trailerAxleSpacing12Uncertainty;
  status=physics.vehicleGeometryCalibrationStatus(params);
  assert.ok(status.missingBounds.some(item=>item.uncertainty==='trailerAxleSpacing12Uncertainty'));
  params.trailerAxleSpacing12Uncertainty=0.01;
