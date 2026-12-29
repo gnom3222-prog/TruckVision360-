@@ -3144,7 +3144,7 @@ test('tridem dual-tire wheel centers and footprint polygons are invariant under 
   trailerAxle2TireCenterSpacing:0.70,
   trailerAxle3TireCenterSpacing:0.75};
  const q={x:4.2,y:-1.7,psi:0.31,psiT:-0.42};
- const translation={x:-3.4,y:5.1},rotation:0.73;
+ const translation={x:-3.4,y:5.1},rotation=0.73;
  const transform=point=>({
   x:translation.x+point.x*Math.cos(rotation)-point.y*Math.sin(rotation),
   y:translation.y+point.x*Math.sin(rotation)+point.y*Math.cos(rotation)
