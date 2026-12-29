@@ -3179,3 +3179,25 @@ test('tridem dual-tire wheel centers and footprint polygons are invariant under 
    'each trailer axle must contribute wheel footprints');
  }
 });
+
+
+test('asymmetric tridem scrub exposure preserves the measured 1:2 outer-axle spacing ratio',()=>{
+ const p={
+  wheelbase:3.8,hitchOffset:0.575,kingpinAxles:8,
+  trailerLength:13.6,trailerWidth:2.55,
+  trailerAxleSpacing12:0.8,trailerAxleSpacing23:1.6
+ };
+ let q={x:0,y:0,psi:0,psiT:0};
+ const path=[{...q,gear:1,steer:0.18,stepDistance:0}];
+ for(let i=0;i<30;i++){
+  q=physics.rk4(q,0.7,0.18,0.1,p);
+  path.push({...q,gear:1,steer:0.18,stepDistance:0.07});
+ }
+ const result=physics.trailerAxleScrubExposure(path,p,0.7);
+ assert.equal(result.cumulativeAbsoluteLateralTravelByAxle.length,3);
+ assert.ok(result.cumulativeAbsoluteLateralTravelByAxle[0]>0);
+ near(result.cumulativeAbsoluteLateralTravelByAxle[1],0,1e-9);
+ near(result.cumulativeAbsoluteLateralTravelByAxle[2],
+  2*result.cumulativeAbsoluteLateralTravelByAxle[0],1e-8);
+ assert.equal(result.model,'rigid-axle-group-kinematic-proxy');
+});
