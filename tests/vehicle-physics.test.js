@@ -3133,3 +3133,49 @@ test('tridem dual-tire footprints preserve each axle measured pair spacing and t
   assert.equal(inner.pairCenterSpacing,p['trailerAxle'+axleIndex+'TireCenterSpacing']);
  }
 });
+
+
+test('tridem dual-tire wheel centers and footprint polygons are invariant under global rigid transform',()=>{
+ const p={...params,trailerLength:13.6,trailerWidth:2.55,
+  trailerAxleSpacing:1.2,trailerAxleSpacing12:0.8,trailerAxleSpacing23:1.6,
+  trailerTrack:2.4,trailerAxle1Track:2.1,trailerAxle2Track:2.2,trailerAxle3Track:2.3,
+  tireLength:0.72,tireWidth:0.4,
+  trailerAxle1TireCenterSpacing:0.65,
+  trailerAxle2TireCenterSpacing:0.70,
+  trailerAxle3TireCenterSpacing:0.75};
+ const q={x:4.2,y:-1.7,psi:0.31,psiT:-0.42};
+ const translation={x:-3.4,y:5.1},rotation=0.73;
+ const transform=point=>({
+  x:translation.x+point.x*Math.cos(rotation)-point.y*Math.sin(rotation),
+  y:translation.y+point.x*Math.sin(rotation)+point.y*Math.cos(rotation)
+ });
+ const transformedState={
+  x:transform(q).x,y:transform(q).y,
+  psi:q.psi+rotation,psiT:q.psiT+rotation
+ };
+ const original=physics.wheelFootprints(q,p,0)
+  .filter(wheel=>wheel.vehiclePart==='полуприцеп');
+ const transformed=physics.wheelFootprints(transformedState,p,0)
+  .filter(wheel=>wheel.vehiclePart==='полуприцеп');
+ assert.equal(transformed.length,original.length);
+ assert.ok(original.length>0);
+ for(let index=0;index<original.length;index++){
+  const before=original[index],after=transformed[index];
+  assert.equal(after.axleIndex,before.axleIndex);
+  assert.equal(after.side,before.side);
+  assert.equal(after.pairPosition,before.pairPosition);
+  const expectedCenter=transform(before.center);
+  near(after.center.x,expectedCenter.x,1e-10);
+  near(after.center.y,expectedCenter.y,1e-10);
+  assert.equal(after.polygon.length,before.polygon.length);
+  for(let corner=0;corner<before.polygon.length;corner++){
+   const expectedCorner=transform(before.polygon[corner]);
+   near(after.polygon[corner].x,expectedCorner.x,1e-10);
+   near(after.polygon[corner].y,expectedCorner.y,1e-10);
+  }
+ }
+ for(let axleIndex=1;axleIndex<=3;axleIndex++){
+  assert.ok(original.some(wheel=>wheel.axleIndex===axleIndex),
+   'each trailer axle must contribute wheel footprints');
+ }
+});
