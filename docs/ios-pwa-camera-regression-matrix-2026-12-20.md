@@ -147,3 +147,14 @@ Apple's public release feed lists **iOS 27.3.1 (24C101), released 2026-12-21**, 
 The release feed and Safari release-note index do not establish that either WebKit #332895 or #327237 is fixed in iOS 27.3.1. Both public Bugzilla reports remain the acceptance scenarios described above; verify their status again before device sign-off. No behavior on the target iPhone is inferred from release dates or version numbers.
 
 Sources checked 2026-12-23: https://developer.apple.com/news/releases/?id=04282025e ; https://developer.apple.com/documentation/safari-release-notes/ .
+
+
+## Public WebKit status recheck (2026-12-29)
+
+Checked the public WebKit reports again on 2026-12-29:
+
+- [#327237](https://bugs.webkit.org/show_bug.cgi?id=327237) remains **NEW**. A comment dated 2026-12-28 reports a repeated permission prompt on cold launches of an installed Home Screen web app. This is reporter evidence, not a TruckVision device reproduction.
+- [#332895](https://bugs.webkit.org/show_bug.cgi?id=332895) remains **NEW**. The report describes a silent `NotAllowedError` after opening and dismissing an in-app external-link sheet. This is distinct from the cold-launch re-prompt case.
+- The current W3C Media Capture and Streams draft notes that a `granted` permission state does not guarantee that `getUserMedia()` will succeed. TruckVision must therefore handle the actual promise result and the resulting live track state rather than treating a permission query as proof of capture.
+
+Acceptance remains unchanged: explicit user gesture, video-only request, no automatic retry loop, immediate invalidation of calibration and pending measurements when the stream stops or frames become stale, and separate physical-device tests in Safari and installed Home Screen PWA. Record the exact iPhone model and iOS build. Include the link-sheet regression and the existing voice-output/video-track continuity test without changing `voice.js`. No physical iPhone test was performed as part of this public-source recheck.
