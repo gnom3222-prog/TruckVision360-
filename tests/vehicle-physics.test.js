@@ -3060,3 +3060,76 @@ test('cab and each mirror contain composed suspension, cab-mount, and local vert
  assert.ok(mirrors[0].verticalRange.min>mirrors[1].verticalRange.min,
   'independent left/right mirror intervals must remain distinguishable');
 });
+
+
+test('three trailer axle centers preserve independently measured asymmetric adjacent spacings',()=>{
+ const p={...params,trailerLength:13.6,trailerWidth:2.55,trailerAxleSpacing12:0.8,trailerAxleSpacing23:1.6};
+ const q={x:4,y:-2,psi:0.28,psiT:Math.PI/2};
+ const points=physics.trailerAxlePoints(q,p);
+ const reference=physics.axlePoint(q,p);
+ const longitudinalProjection=point=>
+  (point.x-reference.x)*Math.cos(q.psiT)+(point.y-reference.y)*Math.sin(q.psiT);
+ assert.equal(points.length,3);
+ near(longitudinalProjection(points[0]),0.8);
+ near(longitudinalProjection(points[1]),0);
+ near(longitudinalProjection(points[2]),-1.6);
+ near(Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y),0.8);
+ near(Math.hypot(points[1].x-points[2].x,points[1].y-points[2].y),1.6);
+});
+
+test('three trailer axles retain independently measured track and dual-tire center spacing',()=>{
+ const p={...params,trailerWidth:2.55,trailerTrack:2.4,
+  trailerAxle1Track:2.1,trailerAxle2Track:2.2,trailerAxle3Track:2.3,
+  tireWidth:0.4,trailerAxle1TireCenterSpacing:0.65,
+  trailerAxle2TireCenterSpacing:0.7,trailerAxle3TireCenterSpacing:0.75};
+ assert.deepEqual(physics.trailerAxleTracks(p),[2.1,2.2,2.3]);
+ assert.deepEqual(physics.trailerAxleTireCenterSpacings(p),[0.65,0.7,0.75]);
+ assert.deepEqual(physics.trailerAxleTireGroupWidths(p),[1.05,1.1,1.15]);
+});
+
+test('three trailer axle centers are invariant under global translation and rotation',()=>{
+ const p={...params,trailerLength:13.6,trailerWidth:2.55,
+  trailerAxleSpacing12:0.8,trailerAxleSpacing23:1.6};
+ const q={x:4.2,y:-1.7,psi:0.31,psiT:-0.42};
+ const translation={x:-3.4,y:5.1},rotation=0.73;
+ const original=physics.trailerAxlePoints(q,p);
+ const transformedState={
+  x:translation.x+q.x*Math.cos(rotation)-q.y*Math.sin(rotation),
+  y:translation.y+q.x*Math.sin(rotation)+q.y*Math.cos(rotation),
+  psi:q.psi+rotation,psiT:q.psiT+rotation
+ };
+ const transformed=physics.trailerAxlePoints(transformedState,p);
+ assert.equal(transformed.length,original.length);
+ for(let i=0;i<original.length;i++){
+  const expected={
+   x:translation.x+original[i].x*Math.cos(rotation)-original[i].y*Math.sin(rotation),
+   y:translation.y+original[i].x*Math.sin(rotation)+original[i].y*Math.cos(rotation)
+  };
+  near(transformed[i].x,expected.x,1e-10);
+  near(transformed[i].y,expected.y,1e-10);
+ }
+});
+
+test('tridem dual-tire footprints preserve each axle measured pair spacing and tire width',()=>{
+ const p={...params,trailerLength:13.6,trailerWidth:2.55,
+  trailerAxleSpacing:1.2,trailerAxleSpacing12:0.8,trailerAxleSpacing23:1.6,
+  trailerTrack:2.4,trailerAxle1Track:2.1,trailerAxle2Track:2.2,trailerAxle3Track:2.3,
+  tireWidth:0.4,trailerAxle1TireCenterSpacing:0.65,
+  trailerAxle2TireCenterSpacing:0.70,trailerAxle3TireCenterSpacing:0.75};
+ const q={x:0,y:0,psi:0,psiT:0};
+ const wheels=physics.wheelFootprints(q,p,0);
+ for(let axleIndex=1;axleIndex<=3;axleIndex++){
+  const pair=wheels.filter(wheel=>wheel.vehiclePart==='полуприцеп'&&
+   wheel.axleIndex===axleIndex&&wheel.side==='left');
+  assert.equal(pair.length,2,'each tridem axle must expose two left-side tire footprints');
+  const outer=pair.find(wheel=>wheel.pairPosition==='outer');
+  const inner=pair.find(wheel=>wheel.pairPosition==='inner');
+  assert.ok(outer&&inner,'dual tire pair must retain inner and outer identity');
+  near(Math.hypot(outer.center.x-inner.center.x,outer.center.y-inner.center.y),
+   p['trailerAxle'+axleIndex+'TireCenterSpacing']);
+  assert.equal(outer.footprintWidth,p.tireWidth);
+  assert.equal(inner.footprintWidth,p.tireWidth);
+  assert.equal(outer.pairCenterSpacing,p['trailerAxle'+axleIndex+'TireCenterSpacing']);
+  assert.equal(inner.pairCenterSpacing,p['trailerAxle'+axleIndex+'TireCenterSpacing']);
+ }
+});
