@@ -883,27 +883,21 @@
   check('trailerKingpinToFront','trailerKingpinToFrontUncertainty','расстояние от шкворня до переднего торца полуприцепа');
   check('trailerLength','trailerLengthUncertainty','длина полуприцепа');
   check('trailerWidth','trailerWidthUncertainty','ширина полуприцепа');
-  const spacing12=(params&&params.trailerAxleSpacing12)>0;
-  const spacing23=(params&&params.trailerAxleSpacing23)>0;
+  // A common axle-spacing fallback remains available to the illustrative
+  // geometry helpers, but it is not sufficient for a calibrated tridem claim.
+  // Calibration requires two independently supplied nominal values and bounds.
   const checkAxleSpacing=(parameterKey,uncertaintyKey,label)=>{
    const nominal=params&&params[parameterKey],bound=params&&params[uncertaintyKey];
    if(!Number.isFinite(nominal)||!Number.isFinite(bound)||bound<=0||bound>2||
       nominal-bound<0.3||nominal+bound>5){
-    missingBounds.push({parameter:parameterKey,uncertainty:uncertaintyKey,label});
+    missingBounds.push({
+     parameter:parameterKey,uncertainty:uncertaintyKey,label,
+     reason:'independent-measurement-and-positive-uncertainty-required'
+    });
    }
   };
-  checkAxleSpacing(spacing12?'trailerAxleSpacing12':'trailerAxleSpacing',
-   spacing12?'trailerAxleSpacing12Uncertainty':'trailerAxleSpacingUncertainty','шаг осей 1–2');
-  checkAxleSpacing(spacing23?'trailerAxleSpacing23':'trailerAxleSpacing',
-   spacing23?'trailerAxleSpacing23Uncertainty':'trailerAxleSpacingUncertainty','шаг осей 2–3');
-  if(axleSpacingResolution&&!axleSpacingResolution.valid&&
-     !missingBounds.some(item=>item.parameter==='trailerAxleSpacing')){
-   missingBounds.push({
-    parameter:'trailerAxleSpacing12/23',
-    uncertainty:'trailerAxleSpacing12Uncertainty/trailerAxleSpacing23Uncertainty',
-    label:axleSpacingResolution.reason
-   });
-  }
+  checkAxleSpacing('trailerAxleSpacing12','trailerAxleSpacing12Uncertainty','независимо измеренный шаг осей 1–2');
+  checkAxleSpacing('trailerAxleSpacing23','trailerAxleSpacing23Uncertainty','независимо измеренный шаг осей 2–3');
   check('tractorSteeringTrack','tractorSteeringTrackUncertainty','расстояние между осями поворота передних колёс тягача');
   check('tractorFrontTrack','tractorFrontTrackUncertainty','колея передней оси тягача');
   check('tractorRearTrack','tractorRearTrackUncertainty','колея задней оси тягача');
