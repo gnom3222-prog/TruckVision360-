@@ -1873,7 +1873,8 @@ test('vehicle geometry calibration status treats zero uncertainty as unbounded, 
  assert.ok(status.missingBounds.some(item=>item.parameter==='tractorFrontOverhang'));
  assert.ok(status.missingBounds.some(item=>item.parameter==='tractorRearOverhang'));
  assert.ok(status.missingBounds.some(item=>item.parameter==='tractorBodyWidth'));
- assert.ok(status.missingBounds.some(item=>item.uncertainty==='trailerAxleSpacingUncertainty'));
+ assert.ok(status.missingBounds.some(item=>item.uncertainty==='trailerAxleSpacing12Uncertainty'));
+ assert.ok(status.missingBounds.some(item=>item.uncertainty==='trailerAxleSpacing23Uncertainty'));
  const missingCommonSpacing={...nominal};delete missingCommonSpacing.trailerAxleSpacing;
  assert.ok(physics.vehicleGeometryCalibrationStatus(missingCommonSpacing).missingBounds.some(item=>item.parameter==='trailerAxleSpacing'));
  assert.ok(status.missingBounds.some(item=>item.parameter==='trailerTrack'));
@@ -2307,7 +2308,9 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
   trailerKingpinToFront:1.5,trailerKingpinToFrontUncertainty:0.03,
   trailerLength:13.6,trailerLengthUncertainty:0.05,
   trailerWidth:2.55,trailerWidthUncertainty:0.02,
-  trailerAxleSpacing:1.31,trailerAxleSpacingUncertainty:0.02,
+  trailerAxleSpacing:1.31,trailerAxleSpacing12:1.25,trailerAxleSpacing23:1.35,
+  trailerAxleSpacing12Uncertainty:0.01,trailerAxleSpacing23Uncertainty:0.01,
+  trailerAxleSpacingUncertainty:0.02,
   tractorFrontOverhang:5.1,tractorFrontOverhangUncertainty:0.05,
   tractorRearOverhang:1.2,tractorRearOverhangUncertainty:0.05,
   tractorBodyWidth:2.55,tractorBodyWidthUncertainty:0.03,
