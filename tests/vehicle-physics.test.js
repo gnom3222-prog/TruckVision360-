@@ -1876,7 +1876,9 @@ test('vehicle geometry calibration status treats zero uncertainty as unbounded, 
  assert.ok(status.missingBounds.some(item=>item.uncertainty==='trailerAxleSpacing12Uncertainty'));
  assert.ok(status.missingBounds.some(item=>item.uncertainty==='trailerAxleSpacing23Uncertainty'));
  const missingCommonSpacing={...nominal};delete missingCommonSpacing.trailerAxleSpacing;
- assert.ok(physics.vehicleGeometryCalibrationStatus(missingCommonSpacing).missingBounds.some(item=>item.parameter==='trailerAxleSpacing'));
+ const missingCommonStatus=physics.vehicleGeometryCalibrationStatus(missingCommonSpacing);
+ assert.ok(missingCommonStatus.missingBounds.some(item=>item.parameter==='trailerAxleSpacing12'));
+ assert.ok(missingCommonStatus.missingBounds.some(item=>item.parameter==='trailerAxleSpacing23'));
  assert.ok(status.missingBounds.some(item=>item.parameter==='trailerTrack'));
 });
 
@@ -1976,7 +1978,7 @@ test('vehicle geometry calibration status accepts explicit bounds and checks ena
  status=physics.vehicleGeometryCalibrationStatus(invalidIndividualSpacing);
  assert.equal(status.status,'preliminary');
  assert.ok(status.missingBounds.some(item=>
-  item.parameter==='trailerAxleSpacing12/23'
+  item.parameter==='trailerAxleSpacing12'
  ));
 });
 
@@ -2359,10 +2361,10 @@ test('obstacle-clearance geometry requires bounded tractor, fifth-wheel, kingpin
  const kingpinStatus=physics.obstacleClearanceGeometryStatus(missingKingpin,[{steer:0}]);
  assert.equal(kingpinStatus.status,'incomplete');
  assert.match(kingpinStatus.errors.join(' '),/kingpinAxles/);
- const missingAxleSpacing={...calibrated};delete missingAxleSpacing.trailerAxleSpacingUncertainty;
+ const missingAxleSpacing={...calibrated};delete missingAxleSpacing.trailerAxleSpacing12Uncertainty;
  const spacingStatus=physics.obstacleClearanceGeometryStatus(missingAxleSpacing,[{steer:0}]);
  assert.equal(spacingStatus.status,'incomplete');
- assert.match(spacingStatus.errors.join(' '),/trailerAxleSpacing/);
+ assert.match(spacingStatus.errors.join(' '),/trailerAxleSpacing12/);
  const missingBodyBound={...calibrated};delete missingBodyBound.tractorBodyWidthUncertainty;
  const bodyStatus=physics.obstacleClearanceGeometryStatus(missingBodyBound,[{steer:0}]);
  assert.equal(bodyStatus.status,'incomplete');
