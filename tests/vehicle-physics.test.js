@@ -3258,3 +3258,27 @@ test('RK4 articulated-state integration converges during reverse motion',()=>{
  }
  assert.ok(fine>0);
 });
+
+
+test('three-axle trailer dynamics status never equates geometric axle centres with independent yaw constraints',()=>{
+ const configurations=[undefined,'fixed-bogie','self-steering','lift-axle','unknown-custom'];
+ for(const configuration of configurations){
+  const candidate=configuration===undefined?params:{...params,trailerAxleConfiguration:configuration};
+  const status=physics.trailerDynamicsModelStatus(candidate);
+  assert.equal(status.model,'equivalent-single-axle-low-speed-kinematic');
+  assert.equal(status.axleGeometry,'three-geometric-axle-centres');
+  assert.equal(status.yawConstraint,'single-effective-axle-no-slip');
+  assert.equal(status.independentAxleYawConstraints,false);
+  assert.equal(status.tireForceDynamics,false);
+  assert.equal(status.safetyGradeEligible,false);
+  assert.ok(status.limitations.some(item=>item.includes('three axle centres')));
+  assert.ok(status.limitations.some(item=>item.includes('tire deformation')));
+  if(configuration==='fixed-bogie'||configuration==='self-steering'||configuration==='lift-axle'){
+   assert.equal(status.configuration,configuration);
+   assert.equal(status.configurationDeclared,true);
+  }else{
+   assert.equal(status.configuration,'unknown');
+   assert.equal(status.configurationDeclared,false);
+  }
+ }
+});
