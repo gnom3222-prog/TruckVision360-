@@ -23,3 +23,13 @@ The same sheet states that the dimensions are for an unladen chassis, CHH-HIGH, 
 Euro NCAP's published 2026 Volvo FH 4x2 tractor-unit assessment identifies the tested chassis as medium height (933 mm) with a 3800 mm wheelbase and a **three-axle curtainsider** trailer. Source: https://commercial-vehicles.euroncap.com/assessments/volvo/fh/h050/ (assessment page; accessed 2026-12-20).
 
 Use this only as an independent example that a 3800 mm FH 4x2 / three-axle trailer combination has been assessed. It is not evidence that the user's tractor, trailer, loading state, axle spacings, tyre envelope, fifth-wheel datum, or steering configuration match the Euro NCAP test vehicle. The assessment does not provide the complete dimensional dataset required by TruckVision's articulated swept-envelope model. Do not copy its 3800 mm wheelbase into a vehicle profile without matching the actual build identity and chassis evidence. No planner eligibility or safety approval follows from this reference.
+
+
+## Independent 2026 FH 4x2T model-range cross-check — gas-powered variant
+
+A separate Volvo Trucks model-range sheet is published for **FH Gas powered 4x2 Tractor, rear air suspension, FH 42T LA2** (document reference FH 42T LA201 NLD, 2026-09-24):
+https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fh42tla2_gbr_eng.pdf
+
+That configuration sheet lists wheelbases of 3700 and 3800 mm, overall chassis lengths of 6080 and 6180 mm, rear-axle-centre-to-cab-rear dimensions of 2643 and 2743 mm, and a fifth-wheel position reference F = 575 mm. It also shows a 3463 mm overall height and 2500 mm cab width for the depicted configuration. These values belong to the gas-powered FH 42T LA2 source variant and must not be mixed into the FH 42T 3A diesel reference table above.
+
+This cross-check reinforces the calibration rule: a shared model name and 4x2 axle layout do not identify the exact chassis, cab, suspension, coupling or installed fifth-wheel datum. Do not copy the LA2 values into runtime parameters or infer the user's VIN-specific geometry from this sheet. Confirm the vehicle's build identity and actual datum-to-datum dimensions before any parameter is marked measured. The manufacturer's model-range drawing is a reference, not a bodybuilder drawing or physical measurement; it does not supply the semi-trailer's kingpin-to-axle dimensions, three adjacent axle spacings, tyre envelope, loaded suspension state, or actual mirror envelope.
