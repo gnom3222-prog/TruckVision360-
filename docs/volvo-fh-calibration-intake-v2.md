@@ -154,3 +154,12 @@ This section is a source crosswalk, not a calibration record for a particular VI
 A separate Volvo model-range sheet for **FH Gas powered 4x2 Tractor — FH 42TLA2** (reference sheet dated 2026-09-25) publishes a different fifth-wheel-position value: **F = 575 mm** for its WB 3700 and WB 3800 variants. Source: https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fh42tla2_gbr_eng.pdf.
 
 This does not overwrite the FH 42T 3A / FH42T3A01 8EE table above, which lists F = 375 mm. The sheets identify different model/type configurations. The 200 mm difference is a concrete reason not to infer installed geometry from the generic label “Volvo FH 4x2” or to combine rows from different model sheets. Match the exact tractor type code, powertrain, suspension, chassis drawing and fifth-wheel installation before using any published reference. In all cases, F remains a drawing-specific reference dimension, not an automatic hitchOffset value.
+
+
+## 12. Public Volvo FH range-page cross-check — 2026-12-30
+
+A fresh check of Volvo Trucks' current FH product page confirms that the FH range is offered with multiple driveline and equipment configurations; the page describes product capabilities but does not identify this project's installed tractor build, fifth-wheel mounting datum, cab/body envelope, or measured steering geometry. Source: https://www.volvotrucks.com/en-en/trucks/models/volvo-fh.html (checked 2026-12-30).
+
+Operational consequence: the public product page is useful for confirming that the FH is a configurable product family, but it is not a substitute for the exact model/type-code drawing and the installed vehicle measurements listed above. Do not populate runtime geometry from generic product-page values or infer a steering radius from the model name. Keep the vehicle-specific calibration gate closed until the tractor's build-specific documentation and measured fifth-wheel/axle/body datums are reconciled.
+
+This cross-check adds no new numeric geometry and does not claim that any specific Volvo FH variant matches the user's vehicle. It is a source-scope clarification only; physical calibration and closed-course trajectory validation remain outstanding.
