@@ -98,3 +98,19 @@ The current `main` versions of `index.html` and `camera-measure.js` were fetched
 Do not treat the Home Screen PWA permission prompt as persistent across launches. Do not add a new-window external-link flow to the camera workflow. A failed request must remain user-visible and fail closed; a new request is allowed only after a new explicit user action. Keep Safari-tab and standalone-PWA results separate in the physical-device test log.
 
 No platform workaround, permission bypass, camera accuracy claim, or physical-device pass is asserted by this update.
+
+
+## WebKit status refresh — 2026-12-30
+
+A direct public Bugzilla re-check on 2026-12-30 confirms that both reports remain **NEW**; no resolution is recorded.
+
+- [WebKit #327237](https://bugs.webkit.org/show_bug.cgi?id=327237): the report was modified 2026-12-28 09:00 PST. Its newest comment describes repeated microphone permission prompts after every cold relaunch on iPhone 15 / iOS 27.0.1. The earlier camera cold-launch reports remain in the same issue. This is a platform report, not a TruckVision-specific device test.
+- [WebKit #332895](https://bugs.webkit.org/show_bug.cgi?id=332895): the report remains **NEW**, last modified 2026-11-30 21:43 PST. It documents a silent `NotAllowedError` after opening and dismissing a `target="_blank"` in-app link sheet in a Home Screen web app. Its technical explanation is explicitly labelled static analysis and is not confirmed on device; do not treat that proposed internal cause as established fact.
+
+### Operational consequence for TruckVision
+
+Keep the camera workflow free of external new-window link sheets while a standalone capture session is in use. If a future feature introduces external links, stop tracks and invalidate the current measurement session before navigation, and require a fresh explicit user action before another camera request. A silent denial must remain a visible failure state; do not loop retries or claim that JavaScript can repair the browser's permission-dialog state.
+
+### Validation boundary
+
+This update is based on the public Bugzilla pages checked on 2026-12-30. It is not a physical iPhone test, does not demonstrate that the current app reproduces either issue, and does not validate camera measurement accuracy or vehicle manoeuvre safety.
