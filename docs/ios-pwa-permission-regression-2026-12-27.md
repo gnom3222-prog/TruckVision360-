@@ -114,3 +114,19 @@ Keep the camera workflow free of external new-window link sheets while a standal
 ### Validation boundary
 
 This update is based on the public Bugzilla pages checked on 2026-12-30. It is not a physical iPhone test, does not demonstrate that the current app reproduces either issue, and does not validate camera measurement accuracy or vehicle manoeuvre safety.
+
+
+## Additional WebKit permission surface — 2026-12-30
+
+A public Bugzilla update on 2026-12-30 records a related report, [WebKit #337957](https://bugs.webkit.org/show_bug.cgi?id=337957), for Motion and Orientation permission in Home Screen web apps on iOS 27.2. The report was filed after reproducing the same class of repeated permission prompt behaviour for DeviceMotionEvent / DeviceOrientationEvent. This is a separate permission surface from camera capture; it does not establish that TruckVision currently requests motion/orientation permission or that the camera workflow is affected by this report.
+
+### TruckVision implication
+
+- Do not add device-motion or device-orientation permission requests as an implicit camera startup side effect.
+- If a future feature needs device orientation, request it only after a separate explicit user action and handle denial as a non-fatal unavailable capability.
+- Do not use motion/orientation permission state as evidence that camera capture or geometric measurement is valid.
+- Keep camera permission, fresh-frame validation, calibration validity, and any future motion/orientation permission as independent states.
+
+### Validation boundary
+
+This note reflects the public WebKit issue update visible on 2026-12-30. It is not a TruckVision-specific reproduction, not an iPhone acceptance pass, and not a camera measurement accuracy or vehicle safety validation.
