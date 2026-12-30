@@ -130,3 +130,20 @@ A public Bugzilla update on 2026-12-30 records a related report, [WebKit #337957
 ### Validation boundary
 
 This note reflects the public WebKit issue update visible on 2026-12-30. It is not a TruckVision-specific reproduction, not an iPhone acceptance pass, and not a camera measurement accuracy or vehicle safety validation.
+
+
+## WebKit #337957 — issue details and current status (checked 2026-12-30)
+
+The public report [WebKit #337957](https://bugs.webkit.org/show_bug.cgi?id=337957) was filed on 2026-12-30 06:06 PST and is marked **NEW**. It reports that a Home Screen web app's Motion & Orientation grant may last only for the current launch: after force-quitting and relaunching, motion/orientation events stop and another user-gesture permission request prompts again. The reporter records an iPhone 14 running iOS 27.2. This is a separate WebKit permission issue; it is not evidence of a camera permission failure in TruckVision.
+
+### Regression-test boundary
+
+- Keep Motion/Orientation optional and independent of camera capture.
+- Do not request it during camera startup or calibration.
+- If a future feature uses device attitude, gate it behind its own explicit control and show an unavailable state when permission or events are absent.
+- Do not infer persistent permission from a prior launch, and do not infer valid camera geometry from sensor permission.
+- Retain the physical-device relaunch test as an informational platform check, not as a CI-only pass criterion.
+
+### Validation boundary
+
+This update records the public issue details as visible on 2026-12-30. No TruckVision runtime code changed, no iPhone reproduction was performed, and no camera accuracy or manoeuvre-safety claim is made.
