@@ -4,7 +4,7 @@ Status: implementation inventory and validation boundary only. This document doe
 
 ## Audited source
 
-The audit was performed against main commit `bdd38e64992ee816d60133b17d6b3dd48282893e` and the current `vehicle-physics.js` / `articulated-planner.js` source.
+The audit was rechecked against main commit `3c9fac0dec7f2005c032fd6b646bcb0ef0cd1385` and the current `vehicle-physics.js` / `articulated-planner.js` source. The intervening mainline change adds a regression test that explicitly keeps the equivalent-single-axle model outside safety-grade eligibility; it does not change the collision geometry or planner equations.
 
 ## What the current collision geometry includes
 
@@ -36,8 +36,8 @@ This is not a continuous collision proof for arbitrary motion between states. It
 
 ## Required next validation work
 
-- Add regression cases proving that configured left/right mirror components appear in collision diagnostics and that unconfigured mirrors remain explicitly marked as not configured.
-- Test each of the three tridem axle wheel groups independently with asymmetric measured spacing, tracks and tyre-centre spacing.
+- Existing unit tests verify that configured left/right mirror components are present and that mirror components are omitted when no outward projection is configured. Add planner-level clearance regressions proving those components affect the reported left/right obstacle clearances, and that missing mirror geometry keeps operational recommendation blocked.
+- Existing geometry tests cover unequal adjacent tridem spacing, per-axle track and dual-tyre spacing, and all three axle wheel footprints. Extend these into route-clearance tests with asymmetric obstacle placements so each axle's swept path is exercised independently.
 - Validate body, wheel, mirror and auxiliary envelopes against surveyed reference points on the actual tractor/trailer.
 - Compare forward and reverse predicted paths with repeated closed-course measurements at low speed, with a qualified spotter.
 - Predeclare residual and clearance tolerances. Invalidate the profile if measurements, loading, ride height, axle-lift state, tyre configuration or steering configuration change.
