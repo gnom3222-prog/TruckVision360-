@@ -158,3 +158,23 @@ Checked the public WebKit reports again on 2026-12-29:
 - The current W3C Media Capture and Streams draft notes that a `granted` permission state does not guarantee that `getUserMedia()` will succeed. TruckVision must therefore handle the actual promise result and the resulting live track state rather than treating a permission query as proof of capture.
 
 Acceptance remains unchanged: explicit user gesture, video-only request, no automatic retry loop, immediate invalidation of calibration and pending measurements when the stream stops or frames become stale, and separate physical-device tests in Safari and installed Home Screen PWA. Record the exact iPhone model and iOS build. Include the link-sheet regression and the existing voice-output/video-track continuity test without changing `voice.js`. No physical iPhone test was performed as part of this public-source recheck.
+
+
+## Update — 2026-12-31: current WebKit permission findings
+
+Rechecked the public WebKit reports on 2026-12-31:
+
+- [#327237](https://bugs.webkit.org/show_bug.cgi?id=327237), reported 2026-10-12 and updated with comments on 2026-12-25 and 2026-12-28: Home Screen web-app camera/microphone grants may be requested again after every cold launch. Treat a new prompt as a platform behavior, not as evidence that the previous grant was lost by application code.
+- [#332895](https://bugs.webkit.org/show_bug.cgi?id=332895), reported 2026-11-23: after an in-app target=_blank sheet is opened and dismissed, a later getUserMedia() request may reject immediately with NotAllowedError and no prompt until the standalone app is force-quit. Do not open external links from the active measurement flow; this is a mitigation, not a fix or guarantee.
+- [#337957](https://bugs.webkit.org/show_bug.cgi?id=337957), filed 2026-12-30: related repeated permission behavior for Motion/Orientation in Home Screen web apps. Do not make camera measurement depend on motion/orientation permission being persistent.
+
+### Required application behavior
+
+1. Request camera access only from the explicit Включить камеру user action and on the secure HTTPS origin.
+2. Treat getUserMedia() rejection, missing video track, ended track, zero video dimensions, playback failure, or stale frames as a failed camera session. Do not silently retry or infer success from Permissions API state.
+3. Keep all measurements and calibration unavailable until a live video frame has been observed and the existing freshness gate passes.
+4. On NotAllowedError in standalone mode, show a clear recovery message: close the Home Screen app fully and relaunch; if the failure persists, open the same HTTPS origin in Safari and use its site camera setting. State that recovery is not guaranteed.
+5. Stop every media track and invalidate pending measurements when the user stops the camera, the page is hidden/suspended, the stream ends, or frame freshness fails.
+6. Record device model, exact iOS build, browser mode, and observed result for each physical test. Automated tests cannot reproduce the iOS permission UI or certify device behavior.
+
+The W3C Media Capture and Streams specification notes that a granted permission state does not guarantee that getUserMedia() succeeds: https://www.w3.org/TR/mediacapture-streams/.
