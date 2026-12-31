@@ -4841,3 +4841,19 @@ test('all alternative-planning entry points fail closed before search for unvali
   assert.ok(result.errors.some(message=>message.includes('Рекомендация заблокирована')),name);
  }
 });
+
+test('planner reports independent left and right mirror obstacle clearances',()=>{
+ const mirrorParams={...params,mirrorOutboard:0.35,mirrorLongitudinal:3.0,mirrorLength:0.8};
+ const q={x:0,y:0,psi:0,psiT:0};
+ const obstacles=[{x:3,y:1.6,w:0.2,h:0.2,name:'left mirror test obstacle'}];
+ const result=planner.createClearanceChecker(obstacles,mirrorParams)(q);
+ assert.equal(result.perMirror.length,2);
+ const left=result.perMirror.find(item=>item.sideKey==='left');
+ const right=result.perMirror.find(item=>item.sideKey==='right');
+ assert.ok(left,'left mirror diagnostic must be present');
+ assert.ok(right,'right mirror diagnostic must be present');
+ assert.equal(left.obstacle,'left mirror test obstacle');
+ assert.ok(Number.isFinite(left.horizontalDistance));
+ assert.ok(left.horizontalDistance<right.horizontalDistance);
+ assert.equal(right.obstacle,null);
+});
