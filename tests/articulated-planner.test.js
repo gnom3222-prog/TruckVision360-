@@ -4904,12 +4904,14 @@ test('per-axle tridem clearance aggregates each axle across an integrated route 
  }
 });
 
-test('trailer rear overhang increases the articulated trailer swept-displacement bound',()=>{
- const base={...params,trailerLength:13.6};
+test('trailer rear overhang contributes to the articulated trailer swept-displacement bound when it is the limiting envelope',()=>{
+ // Move the kingpin reference close enough to the rear end that the rear
+ // envelope, rather than the front corner, controls the maximum point rate.
+ const base={...params,kingpinAxles:2,trailerLength:13.6};
  const extended={...base,trailerLength:15.0};
  const nominal=planner.sweptDisplacementRatesPerMeter(0.3,base).trailer;
  const longer=planner.sweptDisplacementRatesPerMeter(0.3,extended).trailer;
  assert.ok(Number.isFinite(nominal)&&Number.isFinite(longer));
  assert.ok(longer>nominal,
-  'a longer measured trailer rear envelope must increase or preserve the conservative trailer sweep bound');
+  'when the rear corner is the limiting envelope, a longer measured rear overhang must increase its conservative sweep rate');
 });
