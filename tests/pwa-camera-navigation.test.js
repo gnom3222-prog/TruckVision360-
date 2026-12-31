@@ -14,9 +14,9 @@ test('installed PWA camera flow does not open external link sheets', () => {
   // guard does not reproduce or fix the iOS shell bug.
   for (const file of ['index.html', 'camera-measure.js']) {
     const source = read(file);
-    assert.doesNotMatch(source, /<a\\b[^>]*\\btarget\\s*=\\s*["']_blank["']/i,
+    assert.doesNotMatch(source, /<a\b[^>]*\btarget\s*=\s*["']_blank["']/i,
       file + ' must not open target=_blank sheets from the installed app flow');
-    assert.doesNotMatch(source, /\\bwindow\\.open\\s*\\(/,
+    assert.doesNotMatch(source, /\bwindow\.open\s*\(/,
       file + ' must not open a secondary browsing context from the installed app flow');
   }
 });
