@@ -118,7 +118,7 @@ function makeHarness(options={}){
  const tapQuad=()=>{
   for(const [clientX,clientY] of [[10,10],[630,10],[630,470],[10,470]])canvas.fire('pointerdown',{clientX,clientY});
  };
- return {elements,video,tapQuad,tracks,obstacleArguments,get gateRegistration(){return gateRegistration;},setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get requestedConstraints(){return requestedConstraints;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;},fireWindow(type){for(const fn of windowListeners[type]||[])fn();},fireScreenOrientation(type='change'){for(const fn of screenOrientationListeners[type]||[])fn();},fireVisualViewport(type='resize'){for(const fn of visualViewportListeners[type]||[])fn();},fireDocument(type,event={}){document.fire(type,event);}};
+ return {elements,video,tapQuad,tracks,obstacleArguments,get gateRegistration(){return gateRegistration;},setVisibility(state){document.visibilityState=state;for(const fn of documentListeners.visibilitychange||[])fn();},get permissionCalls(){return permissionCalls;},get requestedConstraints(){return requestedConstraints;},get registrationCalls(){return registrationCalls;},get obstacleCalls(){return obstacleCalls;},get trackStops(){return trackStops;},simulateSpeechOutputMute(){tracks[0]?.fire('mute');},fireWindow(type){for(const fn of windowListeners[type]||[])fn();},fireScreenOrientation(type='change'){for(const fn of screenOrientationListeners[type]||[])fn();},fireVisualViewport(type='resize'){for(const fn of visualViewportListeners[type]||[])fn();},fireDocument(type,event={}){document.fire(type,event);}};
 }
 
 test('camera permission is requested only after an explicit user action and targets the rear camera',async()=>{
@@ -396,6 +396,23 @@ test('a muted video track invalidates the frozen frame and requires recalibratio
  assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/i);
 });
 
+
+test('speech-output interruption that mutes the video track invalidates camera calibration',async()=>{
+ const app=makeHarness();
+ await app.elements.cameraStart.fire('click');
+ app.elements.cameraCalibrate.fire('click');
+ app.tapQuad();
+ assert.match(app.elements.cameraStatus.textContent,/Плоскость откалибрована/i);
+
+ // Deterministically simulate the browser-visible MediaStreamTrack mute event
+ // reported during speech synthesis on affected iOS builds. This is not a
+ // substitute for the physical-device speechSynthesis regression test.
+ app.simulateSpeechOutputMute();
+ assert.equal(app.video.paused,true);
+ assert.match(app.elements.cameraStatus.textContent,/временно перестала передавать кадры/i);
+ app.elements.cameraMeasureGate.fire('click');
+ assert.match(app.elements.cameraStatus.textContent,/Сначала выполните калибровку/i);
+});
 
 test('camera start is ignored while the first permission request is still pending',async()=>{
  let resolvePermission;
