@@ -4858,3 +4858,48 @@ test('planner reports independent left and right mirror obstacle clearances',()=
  assert.equal(right.obstacle,'left mirror test obstacle');
  assert.ok(right.horizontalDistance>left.horizontalDistance,'right mirror must have a larger clearance to the same obstacle');
 });
+
+
+test('per-axle tridem clearance aggregates each axle across an integrated route segment',()=>{
+ const p={
+  ...params,
+  trailerAxleSpacing12:1.2,trailerAxleSpacing23:1.4,
+  trailerAxleSpacing12Uncertainty:0.02,trailerAxleSpacing23Uncertainty:0.03
+ };
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,stepDistance:0};
+ const stepDistance=0.05,segmentSteer=0.12;
+ const finish={
+  ...physics.rk4(start,0.7,segmentSteer,stepDistance/0.7,p),
+  gear:1,steer:segmentSteer,stepDistance
+ };
+ const footprints=physics.wheelFootprints(start,p,0);
+ const offsets=[0.7,0.9,1.1];
+ const obstacles=offsets.map((offset,index)=>{
+  const target=footprints.find(wheel=>
+   wheel.vehiclePart==='полуприцеп'&&wheel.axleIndex===index+1&&wheel.side==='left'
+  );
+  assert.ok(target,'missing left tire footprint for trailer axle '+(index+1));
+  return {
+   x:target.center.x-0.05,y:target.center.y+offset,w:0.1,h:0.1,
+   name:'route axle '+(index+1)+' marker'
+  };
+ });
+ const result=planner.analyzeWheelTrajectoryClearance([start,finish],obstacles,p);
+ assert.equal(result.statesAnalyzed,2);
+ assert.equal(result.segmentsAnalyzed,1);
+ assert.ok(Math.abs(result.distanceAlongRoute-stepDistance)<1e-10);
+ assert.equal(result.trailerAxleClearanceStatus,'computed');
+ assert.equal(result.trailerAxleClearances.length,3);
+ for(let index=0;index<3;index++){
+  const axle=result.trailerAxleClearances[index];
+  const axleWheels=result.wheels.filter(wheel=>
+   wheel.vehiclePart==='полуприцеп'&&wheel.axleIndex===index+1
+  );
+  assert.equal(axle.status,'computed');
+  assert.equal(axle.limitingObstacle,'route axle '+(index+1)+' marker');
+  assert.ok(axleWheels.length>=2);
+  assert.ok(axleWheels.every(wheel=>Number.isFinite(wheel.minimumClearanceLowerBound)));
+  assert.ok(axle.minimumClearanceLowerBound<=
+   Math.min(...axleWheels.map(wheel=>wheel.minimumSampledEnvelopeClearance))+1e-9);
+ }
+});
