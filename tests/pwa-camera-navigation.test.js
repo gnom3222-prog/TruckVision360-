@@ -20,3 +20,15 @@ test('installed PWA camera flow does not open external link sheets', () => {
       file + ' must not open a secondary browsing context from the installed app flow');
   }
 });
+
+test('iPhone camera preview remains inline and muted', () => {
+  // WebKit can route a playing video without playsinline into its native
+  // full-screen player. Keep the preview element configured for inline use.
+  const html = read('index.html');
+  const video = html.match(/<video\b[^>]*\bid=["']measureVideo["'][^>]*>/i);
+  assert.ok(video, 'index.html must contain the measureVideo preview element');
+  assert.match(video[0], /\bplaysinline\b/i,
+    'measureVideo must request inline playback on iPhone');
+  assert.match(video[0], /\bmuted\b/i,
+    'measureVideo must be muted for inline autoplay compatibility');
+});
