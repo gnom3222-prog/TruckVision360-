@@ -4855,5 +4855,6 @@ test('planner reports independent left and right mirror obstacle clearances',()=
  assert.equal(left.obstacle,'left mirror test obstacle');
  assert.ok(Number.isFinite(left.horizontalDistance));
  assert.ok(left.horizontalDistance<right.horizontalDistance);
- assert.equal(right.obstacle,null);
+ assert.equal(right.obstacle,'left mirror test obstacle');
+ assert.ok(right.horizontalDistance>left.horizontalDistance,'right mirror must have a larger clearance to the same obstacle');
 });
