@@ -4951,9 +4951,9 @@ test('near-equal candidates with first-turn distances inside tolerance retain a 
  ];
  const nearbyTurn=[
   {x:0,y:0,gear:1,steer:0},
-  {x:0.4,y:0,gear:1,steer:0},
-  {x:0.9,y:0.02,gear:1,steer:0.12},
-  {x:1.4,y:0.05,gear:1,steer:0.12}
+  {x:0.2,y:0,gear:1,steer:0},
+  {x:0.7,y:0.02,gear:1,steer:0.12},
+  {x:1.2,y:0.05,gear:1,steer:0.12}
  ];
  const result=planner.compareStartCandidates([
   {states:earlyTurn,cost:10,label:'ранний поворот'},
