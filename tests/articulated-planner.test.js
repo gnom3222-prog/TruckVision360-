@@ -4915,3 +4915,33 @@ test('trailer rear overhang contributes to the articulated trailer swept-displac
  assert.ok(longer>nominal,
   'when the rear corner is the limiting envelope, a longer measured rear overhang must increase its conservative sweep rate');
 });
+
+
+test('candidate route score keeps tridem lateral-travel diagnostic outside the uncalibrated cost',()=>{
+ const start={x:0,y:0,psi:0,psiT:0,gear:1,steer:0,
+  gearKnown:true,steerKnown:true,stepDistance:0};
+ const spacingA={...params,trailerAxleSpacing12:1.0,trailerAxleSpacing23:1.2};
+ const spacingB={...params,trailerAxleSpacing12:1.5,trailerAxleSpacing23:1.8};
+ const dt=0.1,speed=0.7,steer=0.18;
+ const first=physics.rk4(start,speed,steer,dt,spacingA);
+ const second=physics.rk4(first,speed,steer,dt,spacingA);
+ const states=[
+  start,
+  {...first,gear:1,steer,gearKnown:true,steerKnown:true,stepDistance:speed*dt},
+  {...second,gear:1,steer,gearKnown:true,steerKnown:true,stepDistance:speed*dt}
+ ];
+ const route={states,minimumClearanceLowerBound:2,requiredClearance:0.5};
+ const scoreA=planner.scoreCandidateRoute(route,spacingA);
+ const scoreB=planner.scoreCandidateRoute(route,spacingB);
+ assert.equal(scoreA.status,'complete');
+ assert.equal(scoreB.status,'complete');
+ assert.equal(scoreA.axleScrubExposure.status,'complete');
+ assert.equal(scoreB.axleScrubExposure.status,'complete');
+ assert.equal(scoreA.axleScrubExposure.cumulativeAbsoluteLateralTravelByAxle.length,3);
+ assert.equal(scoreB.axleScrubExposure.cumulativeAbsoluteLateralTravelByAxle.length,3);
+ assert.equal(scoreA.axleScrubExposure.includedInCandidateCost,false);
+ assert.equal(scoreB.axleScrubExposure.includedInCandidateCost,false);
+ assert.equal(scoreA.cost,scoreB.cost,
+  'changing unvalidated tridem spacing must not silently change the heuristic route score');
+ assert.deepEqual(scoreA.components,scoreB.components);
+});
