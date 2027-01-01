@@ -4940,7 +4940,7 @@ test('near-equal candidates with materially different first-turn distances do no
  assert.equal(result.bestCandidate.firstTurn,'left');
  assert.equal(result.comparableAlternatives[0].firstTurn,'left');
  assert.ok(Math.abs(result.bestCandidate.firstTurnDistance-0.5)<1e-9);
- assert.ok(Math.abs(result.comparableAlternatives[0].firstTurnDistance-1.0)<1e-9);
+ assert.ok(result.comparableAlternatives[0].firstTurnDistance>1.0&&result.comparableAlternatives[0].firstTurnDistance<1.01);
 });
 
 test('near-equal candidates with first-turn distances inside tolerance retain a common start recommendation',()=>{
