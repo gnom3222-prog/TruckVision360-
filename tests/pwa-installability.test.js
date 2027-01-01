@@ -22,6 +22,8 @@ test('mobile viewport preserves user pinch zoom', () => {
   assert.ok(viewport, 'index.html must declare a viewport');
   assert.match(viewport[1], /(?:^|,)width=device-width(?:,|$)/);
   assert.match(viewport[1], /(?:^|,)initial-scale=1(?:,|$)/);
+  assert.match(viewport[1], /(?:^|,)viewport-fit=cover(?:,|$)/,
+    'iPhone safe-area insets must be available to the responsive shell');
   assert.doesNotMatch(viewport[1], /(?:^|,)maximum-scale\s*=/i,
     'a fixed maximum scale must not prevent user zoom');
   assert.doesNotMatch(viewport[1], /(?:^|,)user-scalable\s*=\s*no(?:,|$)/i,
