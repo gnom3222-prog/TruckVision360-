@@ -49,3 +49,25 @@ Reference: [WebKit Features for Safari 27.3](https://webkit.org/blog/18661/webki
 - Do not claim the app has fixed permission persistence based on this lifecycle handler or automated tests. Keep the existing no-auto-retry behavior and user-visible recovery guidance for NotAllowedError.
 
 Reference: [WebKit Bugzilla #280394](https://bugs.webkit.org/show_bug.cgi?id=280394), checked 2027-01-01.
+
+## Reproduction detail refresh — checked 2027-01-01
+
+The live Bugzilla pages still show **NEW** for reports #332895, #327237, and #280394.
+
+- **#332895**: the reporter's test device is an iPhone 15 Pro Max running iOS 27.2.1 (build 24B156). The reported sequence is: launch the installed Home Screen web app; grant a microphone request; open and dismiss a `target="_blank"` in-app link sheet; then explicitly request the camera. The next `getUserMedia({video:true})` reportedly rejects with `NotAllowedError` in 5–19 ms without presenting a prompt. The reporter recorded the lock in 3/3 test runs and a normal prompt in the 1/1 control run. Force-quitting and relaunching cleared the observed condition. These are the reporter's results, not TruckVision test results. The report's internal SafariServices explanation is explicitly static analysis, not a confirmed device diagnosis.
+- **#327237**: comments dated 2026-12-25 and 2026-12-28 report repeated cold-launch prompts on iOS 26 and iOS 27.0.1 respectively; the 2026-12-30 comment links a separate Motion/Orientation permission report (#337957). The report remains NEW on the page checked 2027-01-01.
+- **#280394**: comments dated 2026-03-24 and 2026-05-22 describe recurring prompts in standalone PWA use and a lock/resume case where stopping the stream before suspension avoided a prompt in that reporter's test. The report remains NEW; the page's last-modified date is 2026-07-08.
+
+### Additional device QA case for #332895
+
+On a physical iPhone, compare a normal Safari tab and an installed Home Screen PWA using the same HTTPS origin:
+
+1. In the PWA, start camera only from the visible user button and grant the prompt.
+2. Open and dismiss a harmless external `target="_blank"` link sheet, without leaving the app running.
+3. Tap the camera button again. Record elapsed time to rejection, exact error name, whether a permission prompt appeared, and whether a fresh video frame arrived.
+4. Repeat in a normal Safari tab as a control.
+5. If the PWA reports `NotAllowedError` without a prompt, show the existing recovery guidance and do not automatically retry. Record force-quit/relaunch only as a user recovery observation, not as an app-controlled reset.
+
+Do not infer the underlying Safari shell cause from the Bugzilla reporter's static analysis. Do not claim a runtime fix without repeatable physical-device results.
+
+References: [WebKit #332895](https://bugs.webkit.org/show_bug.cgi?id=332895), [WebKit #327237](https://bugs.webkit.org/show_bug.cgi?id=327237), [WebKit #280394](https://bugs.webkit.org/show_bug.cgi?id=280394), checked 2027-01-01.
