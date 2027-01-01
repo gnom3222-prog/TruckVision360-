@@ -33,3 +33,19 @@ https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fh42tla2_gbr_eng.pdf
 That configuration sheet lists wheelbases of 3700 and 3800 mm, overall chassis lengths of 6080 and 6180 mm, rear-axle-centre-to-cab-rear dimensions of 2643 and 2743 mm, and a fifth-wheel position reference F = 575 mm. It also shows a 3463 mm overall height and 2500 mm cab width for the depicted configuration. These values belong to the gas-powered FH 42T LA2 source variant and must not be mixed into the FH 42T 3A diesel reference table above.
 
 This cross-check reinforces the calibration rule: a shared model name and 4x2 axle layout do not identify the exact chassis, cab, suspension, coupling or installed fifth-wheel datum. Do not copy the LA2 values into runtime parameters or infer the user's VIN-specific geometry from this sheet. Confirm the vehicle's build identity and actual datum-to-datum dimensions before any parameter is marked measured. The manufacturer's model-range drawing is a reference, not a bodybuilder drawing or physical measurement; it does not supply the semi-trailer's kingpin-to-axle dimensions, three adjacent axle spacings, tyre envelope, loaded suspension state, or actual mirror envelope.
+
+
+## Theoretical turning-diameter cross-check — FH 42T LA2 gas-powered variant only
+
+The same Volvo FH 42T LA2 model-range sheet (reference **FH 42T LA201 ENG**, dated 2026-09-25) publishes the following theoretical turning diameters:
+
+| Wheelbase | Kerb-to-kerb turning circle diameter | Wall-to-wall turning circle diameter |
+|---:|---:|---:|
+| 3700 mm | 13400 mm | 14700 mm |
+| 3800 mm | 13700 mm | 15000 mm |
+
+Volvo labels these diameters as **theoretically calculated** and states that the dimensions are for an **unladen chassis**. They are therefore a configuration-scoped reference for a coarse plausibility comparison only. They are not measured turning tests, do not describe the articulated tractor–semi-trailer swept envelope, and do not validate reverse manoeuvres, trailer off-tracking, articulation limits, obstacle clearance, or any safety margin. Do not use these values as a runtime turning-radius constant or as a pass/fail safety threshold.
+
+For a meaningful vehicle-specific comparison, first confirm that the actual FH variant, wheelbase, cab, tyres, suspension, steering stops, fifth-wheel position and load state match the source sheet; then compare like-for-like tractor-only low-speed turning tests with documented measurement method and uncertainty. Trailer swept-path validation remains a separate test using the measured kingpin-to-axle and tridem geometry.
+
+Source: Volvo Trucks, [FH Gas powered 4x2 Tractor, rear air — FH 42T LA2](https://stpi.it.volvo.com/STPIFiles/Volvo/ModelRange/fh42tla2_gbr_eng.pdf), page 1, reference FH 42T LA201 ENG, 2026-09-25.
