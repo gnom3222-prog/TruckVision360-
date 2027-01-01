@@ -71,3 +71,12 @@ On a physical iPhone, compare a normal Safari tab and an installed Home Screen P
 Do not infer the underlying Safari shell cause from the Bugzilla reporter's static analysis. Do not claim a runtime fix without repeatable physical-device results.
 
 References: [WebKit #332895](https://bugs.webkit.org/show_bug.cgi?id=332895), [WebKit #327237](https://bugs.webkit.org/show_bug.cgi?id=327237), [WebKit #280394](https://bugs.webkit.org/show_bug.cgi?id=280394), checked 2027-01-01.
+
+
+## Related motion/orientation permission report — checked 2027-01-01
+
+- [WebKit 337957](https://bugs.webkit.org/show_bug.cgi?id=337957) — reported 2026-12-30; status NEW when checked 2027-01-01; latest visible comment 2026-12-31 23:53 PST. The report describes Home Screen web apps losing the DeviceMotionEvent / DeviceOrientationEvent permission decision across cold launches and prompting again after relaunch. Its reporter lists an iPhone 14 running iOS 27.2 and states that there is no persistent user setting for this permission in the Home Screen web app.
+- This is a related platform permission-persistence issue, not evidence of a current TruckVision defect: a repository code search for `DeviceOrientationEvent`, `deviceorientation`, and `requestPermission` found no current use of those APIs. The camera measurement path uses `getUserMedia`; do not add motion-sensor dependence merely to work around camera behavior.
+- If motion/orientation sensing is introduced later, require an explicit user gesture, handle missing APIs and `NotAllowedError`, and add Safari-tab versus Home Screen PWA cold-launch tests on physical devices. Do not promise persistent permission or infer permission state from an unsupported Permissions API query.
+
+Reference: [WebKit Bugzilla #337957](https://bugs.webkit.org/show_bug.cgi?id=337957), checked 2027-01-01.
