@@ -4915,3 +4915,52 @@ test('trailer rear overhang contributes to the articulated trailer swept-displac
  assert.ok(longer>nominal,
   'when the rear corner is the limiting envelope, a longer measured rear overhang must increase its conservative sweep rate');
 });
+
+
+test('near-equal candidates with materially different first-turn distances do not produce a precise start recommendation',()=>{
+ const earlyTurn=[
+  {x:0,y:0,gear:1,steer:0},
+  {x:0.5,y:0,gear:1,steer:0.12},
+  {x:1,y:0.02,gear:1,steer:0.12}
+ ];
+ const lateTurn=[
+  {x:0,y:0,gear:1,steer:0},
+  {x:0.5,y:0,gear:1,steer:0},
+  {x:1,y:-0.02,gear:1,steer:0.12},
+  {x:1.5,y:-0.05,gear:1,steer:0.12}
+ ];
+ const result=planner.compareStartCandidates([
+  {states:earlyTurn,cost:10,label:'ранний поворот'},
+  {states:lateTurn,cost:10.1,label:'поздний поворот'}
+ ],{costTolerance:0.25,firstTurnDistanceTolerance:0.25});
+ assert.equal(result.ok,true,JSON.stringify(result));
+ assert.equal(result.status,'ambiguous');
+ assert.equal(result.recommendation,null);
+ assert.ok(result.ambiguousFields.includes('firstTurnDistance'));
+ assert.equal(result.bestCandidate.firstTurn,'left');
+ assert.equal(result.comparableAlternatives[0].firstTurn,'left');
+ assert.ok(Math.abs(result.bestCandidate.firstTurnDistance-0.5)<1e-9);
+ assert.ok(Math.abs(result.comparableAlternatives[0].firstTurnDistance-1.0)<1e-9);
+});
+
+test('near-equal candidates with first-turn distances inside tolerance retain a common start recommendation',()=>{
+ const earlyTurn=[
+  {x:0,y:0,gear:1,steer:0},
+  {x:0.5,y:0,gear:1,steer:0.12},
+  {x:1,y:0.02,gear:1,steer:0.12}
+ ];
+ const nearbyTurn=[
+  {x:0,y:0,gear:1,steer:0},
+  {x:0.4,y:0,gear:1,steer:0},
+  {x:0.9,y:0.02,gear:1,steer:0.12},
+  {x:1.4,y:0.05,gear:1,steer:0.12}
+ ];
+ const result=planner.compareStartCandidates([
+  {states:earlyTurn,cost:10,label:'ранний поворот'},
+  {states:nearbyTurn,cost:10.1,label:'сопоставимый поворот'}
+ ],{costTolerance:0.25,firstTurnDistanceTolerance:0.25});
+ assert.equal(result.ok,true,JSON.stringify(result));
+ assert.equal(result.status,'preferred');
+ assert.equal(result.recommendation.firstTurn,'left');
+ assert.ok(!result.ambiguousFields.includes('firstTurnDistance'));
+});
