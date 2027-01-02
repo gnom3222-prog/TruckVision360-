@@ -2814,6 +2814,14 @@ function createGateObstaclesInternal(gate,allowNominalZeroUncertainty=false){
        !Number.isFinite(articulation)||articulation<0){
      return {...base,reason:'invalid-scenario-score-evidence',candidateIndex:record.index,scenario:scenarioNames[scenarioIndex]};
     }
+    if(clearance!==Infinity&&clearance+1e-9<record.requiredClearance){
+     return {
+      ...base,reason:'clearance-below-required',candidateIndex:record.index,
+      scenario:scenarioNames[scenarioIndex],
+      minimumClearanceLowerBound:clearance,
+      requiredClearance:record.requiredClearance
+     };
+    }
     const clearancePenalty=clearance===Infinity?0:
      0.20/Math.max(0.05,clearance-record.requiredClearance+0.05);
     const gearChangePenalty=record.metrics.gearChanges*0.75;
