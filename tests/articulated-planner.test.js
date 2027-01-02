@@ -4915,3 +4915,17 @@ test('trailer rear overhang contributes to the articulated trailer swept-displac
  assert.ok(longer>nominal,
   'when the rear corner is the limiting envelope, a longer measured rear overhang must increase its conservative sweep rate');
 });
+
+
+test('initial-pose recommendation comparison rejects clearance evidence below the required margin',()=>{
+ const left=makePoseRecommendationCandidate('вперёд-влево',10,'left',(name)=>(
+  name==='corner-07'?{minimumClearanceLowerBound:0.20}:{}
+ ));
+ const right=makePoseRecommendationCandidate('вперёд-вправо',11,'right');
+ const result=planner.compareCandidateRecommendationAcrossPoseScenarios([left,right]);
+ assert.equal(result.ok,false,JSON.stringify(result));
+ assert.equal(result.reason,'clearance-below-required');
+ assert.equal(result.scenario,'corner-07');
+ assert.equal(result.minimumClearanceLowerBound,0.20);
+ assert.equal(result.requiredClearance,0.30);
+});
