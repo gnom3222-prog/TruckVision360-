@@ -4915,3 +4915,49 @@ test('trailer rear overhang contributes to the articulated trailer swept-displac
  assert.ok(longer>nominal,
   'when the rear corner is the limiting envelope, a longer measured rear overhang must increase its conservative sweep rate');
 });
+
+
+test('stable start action reports a changed limiting clearance source separately',()=>{
+ const action={
+  initialGear:-1,firstTurn:'right',firstTurnGear:-1,
+  tractorYawDirection:'left',firstTurnAfterGearChange:false,
+  firstTurnDistance:0.6
+ };
+ const nominal={
+  ok:true,recommendation:{...action},
+  minimumClearanceLowerBound:0.42,
+  minimumClearanceDetail:{
+   distance:0.48,obstacle:'left gate post',
+   vehiclePart:'тягач',component:'левое зеркало'
+  },
+  sweptClearanceDetail:{
+   kind:'segment-lower-bound',lowerBound:0.42,
+   referenceObstacle:'left gate post',referenceVehiclePart:'тягач'
+  }
+ };
+ const reserve={
+  ok:true,recommendation:{...action},
+  minimumClearanceLowerBound:0.31,
+  minimumClearanceDetail:{
+   distance:0.36,obstacle:'right fence',
+   vehiclePart:'полуприцеп',component:'правое колесо третьей оси'
+  },
+  sweptClearanceDetail:{
+   kind:'segment-lower-bound',lowerBound:0.31,
+   referenceObstacle:'right fence',referenceVehiclePart:'полуприцеп'
+  }
+ };
+ const result=planner.compareRecommendationSensitivity(nominal,reserve);
+ assert.equal(result.ok,true);
+ assert.equal(result.status,'stable');
+ assert.equal(result.stable,true);
+ assert.deepEqual(result.changedFields,[]);
+ assert.equal(result.clearanceEvidence.limitingObstacleChanged,true);
+ assert.equal(result.clearanceEvidence.limitingVehiclePartChanged,true);
+ assert.equal(result.clearanceEvidence.nominal.limitingObstacle,'left gate post');
+ assert.equal(result.clearanceEvidence.reserve.limitingObstacle,'right fence');
+ assert.equal(result.clearanceEvidence.nominal.limitingVehiclePart,'тягач');
+ assert.equal(result.clearanceEvidence.reserve.limitingVehiclePart,'полуприцеп');
+ assert.equal(result.clearanceEvidence.nominal.minimumClearanceLowerBound,0.42);
+ assert.equal(result.clearanceEvidence.reserve.minimumClearanceLowerBound,0.31);
+});
