@@ -4915,3 +4915,26 @@ test('trailer rear overhang contributes to the articulated trailer swept-displac
  assert.ok(longer>nominal,
   'when the rear corner is the limiting envelope, a longer measured rear overhang must increase its conservative sweep rate');
 });
+
+
+test('near-equal candidates with the same steering side but opposite travel gear do not share a start recommendation',()=>{
+ const forward=[
+  {x:0,y:0,gear:1,steer:0},
+  {x:0.5,y:0.01,gear:1,steer:0.12}
+ ];
+ const reverse=[
+  {x:0,y:0,gear:-1,steer:0},
+  {x:-0.5,y:0.01,gear:-1,steer:0.12}
+ ];
+ const result=planner.compareStartCandidates([
+  {states:forward,cost:10,label:'вперёд, руль влево'},
+  {states:reverse,cost:10.1,label:'назад, руль влево'}
+ ],{costTolerance:0.25});
+ assert.equal(result.ok,true);
+ assert.equal(result.status,'ambiguous');
+ assert.equal(result.recommendation,null);
+ assert.ok(result.ambiguousFields.includes('initialGear'));
+ assert.ok(result.ambiguousFields.includes('turnGear'));
+ assert.ok(result.ambiguousFields.includes('tractorYawDirection'));
+ assert.equal(result.candidatesCompared,2);
+});
