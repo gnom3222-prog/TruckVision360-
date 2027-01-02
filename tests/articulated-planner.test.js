@@ -4915,3 +4915,17 @@ test('trailer rear overhang contributes to the articulated trailer swept-displac
  assert.ok(longer>nominal,
   'when the rear corner is the limiting envelope, a longer measured rear overhang must increase its conservative sweep rate');
 });
+
+test('swept-displacement bounds are invariant under mirrored steering and articulation sign',()=>{
+ const left=planner.sweptDisplacementRatesPerMeter(
+  0.3,params,{x:0,y:0,psi:0.12,psiT:-0.08},0.05
+ );
+ const right=planner.sweptDisplacementRatesPerMeter(
+  -0.3,params,{x:0,y:0,psi:-0.12,psiT:0.08},0.05
+ );
+ for(const component of ['tractor','cab','trailer']){
+  assert.ok(Number.isFinite(left[component])&&Number.isFinite(right[component]));
+  assert.ok(Math.abs(left[component]-right[component])<1e-10,
+   component+' sweep bound must be symmetric under left/right reflection');
+ }
+});
