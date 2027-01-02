@@ -4934,7 +4934,7 @@ test('near-equal candidates with the same steering side but opposite travel gear
  assert.equal(result.status,'ambiguous');
  assert.equal(result.recommendation,null);
  assert.ok(result.ambiguousFields.includes('initialGear'));
- assert.ok(result.ambiguousFields.includes('firstTurnGear'));
+ assert.ok(result.ambiguousFields.includes('turnGear'));
  assert.ok(result.ambiguousFields.includes('tractorYawDirection'));
  assert.equal(result.candidatesCompared,2);
 });
